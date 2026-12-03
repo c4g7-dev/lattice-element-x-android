@@ -42,36 +42,46 @@ class ComposerMetricsTest {
     }
 
     @Test
-    fun `only a field of one line is taken as the measure`() {
-        val estimated = ComposerMetrics.estimatedFieldHeight(1f)
-        assertThat(ComposerMetrics.isOneLine(43.dp, estimated)).isTrue()
-        // A font with taller lines than its size says.
-        assertThat(ComposerMetrics.isOneLine(52.dp, estimated)).isTrue()
-        // Two lines, three lines, nothing.
-        assertThat(ComposerMetrics.isOneLine(66.dp, estimated)).isFalse()
-        assertThat(ComposerMetrics.isOneLine(89.dp, estimated)).isFalse()
-        assertThat(ComposerMetrics.isOneLine(0.dp, estimated)).isFalse()
-    }
-
-    @Test
     fun `the buttons keep their touch target and never go below the row`() {
         assertThat(ComposerMetrics.sideButtonSize).isEqualTo(48.dp)
         assertThat(ComposerMetrics.sideButtonBottomPadding(20.dp)).isAtLeast(0.dp)
     }
 
     @Test
-    fun `the field's height is the estimate until a field of one line was measured, then the smallest one measured`() {
+    fun `the field's height is the estimate until it was measured, then the smallest height measured`() {
         val fieldHeight = ComposerFieldHeight(estimated = 43.dp)
         assertThat(fieldHeight.value).isEqualTo(43.dp)
-        // A draft of three lines says nothing about one line.
-        fieldHeight.onMeasured(89.dp)
-        assertThat(fieldHeight.value).isEqualTo(43.dp)
-        // The device's font has taller lines than the estimate.
-        fieldHeight.onMeasured(50.dp)
+        // A draft of three lines, before the empty field was seen: one line is taken for no more than 1.3 estimates.
+        fieldHeight.onMeasured(89.dp, isEmpty = false)
+        assertThat(fieldHeight.value).isEqualTo(ComposerMetrics.maxOneLineGuess(43.dp))
+        fieldHeight.onMeasured(50.dp, isEmpty = false)
         assertThat(fieldHeight.value).isEqualTo(50.dp)
-        fieldHeight.onMeasured(52.dp)
+        // A second line does not raise it.
+        fieldHeight.onMeasured(73.dp, isEmpty = false)
         assertThat(fieldHeight.value).isEqualTo(50.dp)
-        fieldHeight.onMeasured(47.dp)
-        assertThat(fieldHeight.value).isEqualTo(47.dp)
+        fieldHeight.onMeasured(0.dp, isEmpty = true)
+        assertThat(fieldHeight.value).isEqualTo(50.dp)
+    }
+
+    @Test
+    fun `once the empty field was measured, a field with text is believed below it`() {
+        val fieldHeight = ComposerFieldHeight(estimated = 43.dp)
+        fieldHeight.onMeasured(61.dp, isEmpty = true)
+        // Two lines of that font: taller, so not one line.
+        fieldHeight.onMeasured(95.dp, isEmpty = false)
+        assertThat(fieldHeight.value).isEqualTo(61.dp)
+        fieldHeight.onMeasured(60.dp, isEmpty = false)
+        assertThat(fieldHeight.value).isEqualTo(60.dp)
+    }
+
+    @Test
+    fun `an empty field is one line however tall it is, also far from the estimate`() {
+        val fieldHeight = ComposerFieldHeight(estimated = 43.dp)
+        // What 26.11.1-intercom.15 refused: more than 1.3 times the estimate.
+        fieldHeight.onMeasured(61.dp, isEmpty = true)
+        assertThat(fieldHeight.value).isEqualTo(61.dp)
+        // The font was made larger while the app ran: the empty field is believed again.
+        fieldHeight.onMeasured(70.dp, isEmpty = true)
+        assertThat(fieldHeight.value).isEqualTo(70.dp)
     }
 }

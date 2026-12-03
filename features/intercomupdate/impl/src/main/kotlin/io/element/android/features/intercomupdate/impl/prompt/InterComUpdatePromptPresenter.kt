@@ -64,13 +64,14 @@ class InterComUpdatePromptPresenter(
         var hiddenFailure by remember { mutableStateOf<UpdateState?>(null) }
         val autoInstallFailedVersionCode by produceState(0L, updateState) { value = store.autoInstallFailedVersionCode() }
         val whatsNew by remember { store.whatsNew }.collectAsState(initial = null)
-        // Counts the returns to the app, so that each one starts the wait below anew.
-        var resumes by remember { mutableIntStateOf(0) }
-
-        // Android asked to confirm, and the user is back in the app with nothing installed: after a moment, in
-        // which an installation that was confirmed would have closed the app, it counts as not installed. On a
-        // Samsung phone that is what Auto Blocker looks like from here.
         val awaitsConfirmation = updateState is UpdateState.AwaitingConfirmation
+        // Counts the returns to the app since Android asked, so that each one starts the wait below anew, and a
+        // question that is asked again starts without any.
+        var resumes by remember(awaitsConfirmation) { mutableIntStateOf(0) }
+
+        // Android asked to confirm, and the user is back in the app with nothing installed: after a moment the
+        // updater is asked what became of it. Unless the system is installing it, which can take longer than the
+        // moment, it counts as not confirmed. On a Samsung phone that is what Auto Blocker looks like from here.
         LaunchedEffect(awaitsConfirmation, resumes) {
             if (awaitsConfirmation && resumes > 0) {
                 delay(CONFIRMATION_PATIENCE)

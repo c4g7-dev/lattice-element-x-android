@@ -29,10 +29,18 @@ interface ApkInstaller {
     fun isAllowedToInstall(): Boolean
 
     /**
-     * Starts the installation of [apk]. It returns once the system has taken the file; the outcome arrives
-     * later at [InterComUpdateReceiver].
+     * Starts the installation of [apk]. It returns once the system has taken the file; the outcome arrives later at
+     * [InterComUpdateReceiver], with the id of the install session. That id is given to [onSessionCreated] before
+     * the session is committed: the system's first answer about it can arrive before this returns.
      */
-    suspend fun install(apk: File, candidate: UpdateCandidate)
+    suspend fun install(apk: File, candidate: UpdateCandidate, onSessionCreated: (sessionId: Int) -> Unit)
+
+    /**
+     * How far the session [sessionId] has got, in 0..1, or null when the system no longer has it: it was installed,
+     * refused or abandoned. A session that waits for the user's confirmation stays where the commit left it; one
+     * that is being installed moves on.
+     */
+    fun sessionProgress(sessionId: Int): Float?
 }
 
 @ContributesBinding(AppScope::class)
@@ -45,10 +53,14 @@ class DefaultApkInstaller(
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
     }
 
-    override suspend fun install(apk: File, candidate: UpdateCandidate) = withContext(dispatchers.io) {
+    override suspend fun install(apk: File, candidate: UpdateCandidate, onSessionCreated: (sessionId: Int) -> Unit) = withContext(dispatchers.io) {
         val installer = context.packageManager.packageInstaller
-        // A session left over from an attempt that was never confirmed would keep its copy of the APK.
-        installer.mySessions.forEach { runCatchingExceptions { installer.abandonSession(it.sessionId) } }
+        // A session left over from an attempt that was never confirmed would keep its copy of the APK. Its
+        // "aborted" arrives at the receiver with its own id, which is how the updater tells it from this session's.
+        installer.mySessions.forEach {
+            Timber.tag(TAG).i("Abandoning install session ${it.sessionId} (progress ${it.progress}) left from an earlier attempt")
+            runCatchingExceptions { installer.abandonSession(it.sessionId) }
+        }
 
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -64,6 +76,7 @@ class DefaultApkInstaller(
             }
         }
         val sessionId = installer.createSession(params)
+        onSessionCreated(sessionId)
         try {
             installer.openSession(sessionId).use { session ->
                 session.openWrite(candidate.apkName, 0, apk.length()).use { output ->
@@ -84,6 +97,10 @@ class DefaultApkInstaller(
             runCatchingExceptions { installer.abandonSession(sessionId) }
             throw e
         }
+    }
+
+    override fun sessionProgress(sessionId: Int): Float? {
+        return runCatchingExceptions { context.packageManager.packageInstaller.getSessionInfo(sessionId)?.progress }.getOrNull()
     }
 
     private companion object {

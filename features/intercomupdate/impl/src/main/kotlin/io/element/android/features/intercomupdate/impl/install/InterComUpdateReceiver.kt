@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import io.element.android.features.intercomupdate.impl.InterComUpdateBindings
+import io.element.android.features.intercomupdate.impl.InterComUpdater
 import io.element.android.libraries.architecture.bindings
 import timber.log.Timber
 
@@ -27,9 +28,10 @@ class InterComUpdateReceiver : BroadcastReceiver() {
             ACTION_INSTALL_STATUS -> {
                 val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                Timber.tag(TAG).i("Install status $status: $message")
+                val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, InterComUpdater.NO_SESSION)
+                Timber.tag(TAG).i("Install session $sessionId: status $status (${InstallFailure.of(status)}), message: $message")
                 val confirmation = if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) intent.confirmationIntent() else null
-                updater.onInstallStatus(status, message, confirmation)
+                updater.onInstallStatus(status, message, confirmation, sessionId)
             }
             ACTION_UPDATE -> updater.requestUpdate()
             Intent.ACTION_MY_PACKAGE_REPLACED -> updater.onAppReplaced()

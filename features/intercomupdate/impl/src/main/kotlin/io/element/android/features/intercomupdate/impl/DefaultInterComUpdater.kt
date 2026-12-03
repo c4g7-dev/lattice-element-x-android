@@ -53,10 +53,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.seconds
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
@@ -84,6 +87,20 @@ class DefaultInterComUpdater(
 
     // True when nothing is known, after a restart: then nothing is concluded about automatic installations.
     @Volatile private var lastRunWasUserInitiated = true
+
+    /** The user asked for the update and its run has not begun: a second tap is not a second update. */
+    private val isRequested = AtomicBoolean(false)
+
+    /** The install session that was last handed to the system, whose answers are the ones that count. */
+    @Volatile private var session: InstallSession? = null
+
+    private class InstallSession(
+        val id: Int,
+        /** Android's question for this session, to be shown again; null until it asks. */
+        val confirmation: Intent? = null,
+        /** How far the session was when Android asked: further than that, it is being installed. */
+        val progressWhenAsked: Float? = null,
+    )
     override val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     override val isSupported: Boolean = buildMeta.buildType == BuildType.RELEASE
@@ -273,11 +290,40 @@ class DefaultInterComUpdater(
         if (!isSupported) return
         // An update that is under way is the one that was asked for; replacing its work would only stop it.
         if (_state.value.isBusy) return
+        if (askAgainToConfirm()) return
+        // Neither is one that was asked for a moment ago and has not begun: a second tap would replace its work,
+        // which stops it if it has started meanwhile.
+        if (!isRequested.compareAndSet(false, true)) return
+        // Under way from now on, for whoever shows the state and for the next tap. Without a release in memory, in
+        // a process started from the notification, the run itself finds it in the store.
+        _state.update { current ->
+            val candidate = current.candidate
+            if (candidate != null && !current.isBusy) UpdateState.Downloading(candidate, null) else current
+        }
         coroutineScope.launch { scheduler.enqueueUpdate(store.settings.first(), userInitiated = true) }
     }
 
+    /**
+     * Android asked to confirm, the user came back without an answer, and asks for the update again: the question
+     * is shown again for the session that still waits. A new session would abandon that one.
+     */
+    private fun askAgainToConfirm(): Boolean {
+        val failed = _state.value as? UpdateState.Failed ?: return false
+        val candidate = failed.candidate ?: return false
+        val waiting = session ?: return false
+        val confirmation = waiting.confirmation ?: return false
+        if (failed.error != UpdateError.NotConfirmed || installer.sessionProgress(waiting.id) == null) return false
+        Timber.tag(TAG).i("Install session ${waiting.id} still waits to be confirmed: asking again")
+        _state.value = UpdateState.AwaitingConfirmation(candidate)
+        notifier.askForConfirmation(confirmation, candidate)
+        return true
+    }
+
     override suspend fun downloadAndInstall(userInitiated: Boolean): UpdateRun {
-        if (!isSupported || !updateMutex.tryLock()) return UpdateRun.Done
+        if (!isSupported) return UpdateRun.Done
+        // Taken by this run, whether or not it gets anywhere: a request must not outlive the work it enqueued.
+        val wasRequested = userInitiated && isRequested.getAndSet(false)
+        if (!updateMutex.tryLock()) return UpdateRun.Done
         try {
             if (_state.value.candidate == null) {
                 // Started from the notification in a new process: the candidate is in the store only.
@@ -285,7 +331,15 @@ class DefaultInterComUpdater(
                 _state.update { if (it is UpdateState.Idle || it is UpdateState.UpToDate) UpdateState.Available(known) else it }
             }
             if (!userInitiated && callMonitor.isInCall()) return UpdateRun.Postponed
-            val started = dispatch(UpdateEvent.DownloadStarted) as? UpdateState.Downloading ?: return UpdateRun.Done
+            // A check that is running, as one does when the app is opened, is waited for: started during it, the
+            // download would not start at all, and the dialog that asked for it would wait for nothing.
+            if (_state.value is UpdateState.Checking) withTimeoutOrNull(CHECK_PATIENCE) { _state.first { it !is UpdateState.Checking } }
+            val requested = (_state.value as? UpdateState.Downloading)?.takeIf { wasRequested }
+            val started = requested ?: dispatch(UpdateEvent.DownloadStarted) as? UpdateState.Downloading
+            if (started == null) {
+                Timber.tag(TAG).w("The update did not start from ${_state.value::class.simpleName}")
+                return UpdateRun.Done
+            }
             val candidate = started.candidate
             lastRunWasUserInitiated = userInitiated
             val outcome = run(candidate, userInitiated)
@@ -302,8 +356,14 @@ class DefaultInterComUpdater(
             }
             return UpdateRun.Done
         } finally {
+            if (wasRequested) releaseRequest()
             updateMutex.unlock()
         }
+    }
+
+    /** A requested run that ended before it handed anything over leaves nothing "downloading". */
+    private fun releaseRequest() {
+        _state.update { if (it is UpdateState.Downloading && it.progress == null) UpdateState.Available(it.candidate) else it }
     }
 
     /** How a run ended: with [error], [postponed], or with neither once the system's installer has the APK. */
@@ -346,7 +406,10 @@ class DefaultInterComUpdater(
             // The installation closes the app. Nobody asked for this one, so it does not end a call.
             if (!userInitiated && callMonitor.isInCall()) return Outcome(postponed = true)
             dispatch(UpdateEvent.Verified)
-            installer.install(apk, candidate)
+            // While the new session is being made, the answers of the ones it replaces are already not this update's;
+            // and its own id is known before it is committed, since the system may answer before install() returns.
+            session = InstallSession(SESSION_BEING_MADE)
+            installer.install(apk, candidate) { id -> session = InstallSession(id) }
             return Outcome()
         } catch (e: CancellationException) {
             fail(UpdateError.Network(null), notify = false)
@@ -366,10 +429,20 @@ class DefaultInterComUpdater(
         if (notify) notifier.showFailed(error, state.candidate) else notifier.cancel()
     }
 
-    override fun onInstallStatus(status: Int, message: String?, confirmation: Intent?) {
+    override fun onInstallStatus(status: Int, message: String?, confirmation: Intent?, sessionId: Int) {
+        val current = session
+        if (sessionId != InterComUpdater.NO_SESSION && current != null && sessionId != current.id) {
+            // An earlier attempt's session, abandoned when this one was made: its "aborted" says nothing about
+            // the update that is under way, and taking it for that would offer to try again, which abandons this one.
+            Timber.tag(TAG).i("Ignoring status $status (${InstallFailure.of(status)}) of install session $sessionId: the current one is ${current.id}")
+            return
+        }
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val state = dispatch(UpdateEvent.ConfirmationRequested)
+                // After a restart nothing is in memory: the session is the one the system names.
+                val id = sessionId.takeIf { it != InterComUpdater.NO_SESSION } ?: current?.id
+                if (id != null) session = InstallSession(id, confirmation, installer.sessionProgress(id))
                 if (confirmation != null) notifier.askForConfirmation(confirmation, state.candidate)
             }
             PackageInstaller.STATUS_SUCCESS -> {
@@ -379,7 +452,7 @@ class DefaultInterComUpdater(
             }
             else -> {
                 Timber.tag(TAG).w(
-                    "PackageInstaller refused the update: status=$status (${InstallFailure.of(status)}) message=$message " +
+                    "PackageInstaller refused the update: session=$sessionId status=$status (${InstallFailure.of(status)}) message=$message " +
                         "device=${deviceInfo.manufacturer} sdk=${deviceInfo.sdkInt}"
                 )
                 val error = UpdateError.Install(status, message)
@@ -403,10 +476,20 @@ class DefaultInterComUpdater(
 
     override fun onConfirmationAbandoned() {
         if (_state.value !is UpdateState.AwaitingConfirmation) return
+        val waiting = session
+        val progress = waiting?.let { installer.sessionProgress(it.id) }
+        val asked = waiting?.progressWhenAsked
+        if (progress != null && asked != null && progress > asked) {
+            // Confirmed, and being installed: that takes its time for an APK of this size, and ends with the app
+            // being replaced or with the installer's own answer.
+            Timber.tag(TAG).i("Install session ${waiting.id} is being installed ($asked -> $progress): waiting for it")
+            return
+        }
         Timber.tag(TAG).w(
-            "The update was not installed after Android asked to confirm it: device=${deviceInfo.manufacturer} sdk=${deviceInfo.sdkInt}"
+            "The update was not installed after Android asked to confirm it: session=${waiting?.id} progress=$progress " +
+                "device=${deviceInfo.manufacturer} sdk=${deviceInfo.sdkInt}"
         )
-        // The release stays on offer; asking again starts a new session, which abandons this one.
+        // The release stays on offer, and the session stays too: asking again shows Android's question again.
         _state.update { if (it is UpdateState.AwaitingConfirmation) UpdateState.Failed(UpdateError.NotConfirmed, it.candidate) else it }
         notifier.cancel()
     }
@@ -430,5 +513,11 @@ class DefaultInterComUpdater(
     private companion object {
         const val TAG = "InterComUpdate"
         const val FREE_SPACE_FACTOR = 3
+
+        /** No session has this id: stands for the one that is being created. */
+        const val SESSION_BEING_MADE = -2
+
+        /** How long a requested update waits for a running check, which itself gives up on the network sooner. */
+        val CHECK_PATIENCE = 30.seconds
     }
 }

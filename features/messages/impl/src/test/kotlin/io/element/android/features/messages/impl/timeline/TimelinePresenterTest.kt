@@ -886,6 +886,33 @@ class TimelinePresenterTest {
     }
 
     @Test
+    fun `present - MarkAllAsRead moves the fully-read marker and sends the read receipt`() = runTest {
+        val timeline = FakeTimeline(getLatestEventIdResult = { Result.success(AN_EVENT_ID_2) })
+        val markAsReadResult = lambdaRecorder<ReceiptType, Result<Unit>> { Result.success(Unit) }
+        val room = FakeJoinedRoom(
+            liveTimeline = timeline,
+            baseRoom = FakeBaseRoom(roomPermissions = roomPermissions(), markAsReadResult = markAsReadResult),
+            roomCoroutineScope = backgroundScope,
+        )
+        val markedFullyRead = mutableListOf<EventId>()
+        val presenter = createTimelinePresenter(
+            timeline = timeline,
+            room = room,
+            sessionPreferencesStore = InMemorySessionPreferencesStore(isSendPublicReadReceiptsEnabled = false),
+            markAsFullyRead = FakeMarkAsFullyRead { _, eventId -> markedFullyRead += eventId },
+        )
+        presenter.test {
+            awaitFirstItem().eventSink(TimelineEvent.MarkAllAsRead)
+            runCurrent()
+            // The marker places the "new messages" line; the receipt clears the room's unread count in the list, which
+            // the timeline sends by itself only while it is at its newest message.
+            assertThat(markedFullyRead).containsExactly(AN_EVENT_ID_2)
+            markAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.READ_PRIVATE))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - collapses a run of three or more redacted events into a single group`() = runTest {
         val timeline = FakeTimeline(
             timelineItems = flowOf(

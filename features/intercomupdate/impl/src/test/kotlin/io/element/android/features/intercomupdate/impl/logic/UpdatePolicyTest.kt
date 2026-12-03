@@ -106,12 +106,17 @@ class UpdatePolicyTest {
         val states = listOf(
             UpdateState.Idle,
             UpdateState.UpToDate,
-            UpdateState.Checking(candidate),
+            UpdateState.Checking(),
             UpdateState.Downloading(candidate, 0.5f),
             UpdateState.Installing(candidate),
             UpdateState.Failed(UpdateError.NoSpace, candidate),
         )
         states.forEach { assertThat(shouldPrompt(state = it)).isFalse() }
+    }
+
+    @Test
+    fun `a release on offer stays on offer while the releases are looked at again`() {
+        assertThat(shouldPrompt(state = UpdateState.Checking(candidate))).isTrue()
     }
 
     @Test

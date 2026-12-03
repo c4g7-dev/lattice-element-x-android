@@ -129,7 +129,11 @@ class FakeReleaseSource(
     }
     var onDownload: () -> Unit = {}
 
+    /** Held before the releases are answered, for a test to act while a check runs. */
+    var beforeReleases: suspend () -> Unit = {}
+
     override suspend fun releases(): List<GitHubRelease> {
+        beforeReleases()
         releaseRequests++
         failure?.let { throw it }
         return releases
@@ -163,9 +167,32 @@ class FakeApkInstaller(
     var isAllowed: Boolean = true,
 ) : ApkInstaller {
     val installed = mutableListOf<Pair<File, UpdateCandidate>>()
+
+    /** How far each session is, by its id; a session that is not in it is gone. The ids count up from 101. */
+    val sessions = mutableMapOf<Int, Float>()
+
+    /** Run while a session is being made, as the system's answers about older ones may arrive then. */
+    var whileInstalling: () -> Unit = {}
+
+    /** Run once the new session is committed and before install returns, as the system's first answer about it may arrive then. */
+    var afterCommit: (sessionId: Int) -> Unit = {}
     override fun isAllowedToInstall() = isAllowed
-    override suspend fun install(apk: File, candidate: UpdateCandidate) {
+    override suspend fun install(apk: File, candidate: UpdateCandidate, onSessionCreated: (sessionId: Int) -> Unit) {
+        // As the real one does: what was there is abandoned.
+        sessions.clear()
+        whileInstalling()
         installed += apk to candidate
+        val id = FIRST_SESSION + installed.size - 1
+        onSessionCreated(id)
+        sessions[id] = COMMITTED
+        afterCommit(id)
+    }
+
+    override fun sessionProgress(sessionId: Int): Float? = sessions[sessionId]
+
+    companion object {
+        const val FIRST_SESSION = 101
+        const val COMMITTED = 0.8f
     }
 }
 
@@ -234,7 +261,7 @@ class FakeInterComUpdater(
     }
 
     override suspend fun downloadAndInstall(userInitiated: Boolean) = UpdateRun.Done
-    override fun onInstallStatus(status: Int, message: String?, confirmation: Intent?) = Unit
+    override fun onInstallStatus(status: Int, message: String?, confirmation: Intent?, sessionId: Int) = Unit
     override fun onConfirmationAbandoned() {
         calls += "onConfirmationAbandoned"
         state.value = UpdateState.Failed(UpdateError.NotConfirmed, state.value.candidate)

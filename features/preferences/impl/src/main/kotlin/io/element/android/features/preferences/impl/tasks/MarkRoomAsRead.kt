@@ -17,6 +17,7 @@ import io.element.android.libraries.preferences.api.store.SessionPreferencesStor
 import io.element.android.libraries.push.api.notifications.NotificationCleaner
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 interface MarkRoomAsRead {
     suspend operator fun invoke(roomId: RoomId): Result<Unit>
@@ -39,7 +40,12 @@ class DefaultMarkRoomAsRead(
             } else {
                 ReceiptType.READ_PRIVATE
             }
-            it.markAsRead(receiptType)
+            it.markAsRead(receiptType).onSuccess { _ ->
+                // InterCom: the fully-read marker too. The receipt clears the room's unread count; the marker is what
+                // places the "new messages" line and the jump to it in the room, which would otherwise come back at
+                // the old place on the next visit.
+                it.markAsRead(ReceiptType.FULLY_READ).onFailure { e -> Timber.w(e, "Could not move the fully-read marker of $roomId") }
+            }
         }
     }
 }

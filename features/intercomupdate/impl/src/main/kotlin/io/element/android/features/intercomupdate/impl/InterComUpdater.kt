@@ -50,14 +50,24 @@ interface InterComUpdater {
      */
     suspend fun downloadAndInstall(userInitiated: Boolean): UpdateRun
 
-    /** The installer's answer: a `PackageInstaller.STATUS_*`, its message, and what to show the user if it asks. */
-    fun onInstallStatus(status: Int, message: String?, confirmation: Intent?)
+    /**
+     * The installer's answer: a `PackageInstaller.STATUS_*`, its message, what to show the user if it asks, and
+     * the install session it is about. An answer about a session other than the one that was last handed over is
+     * an earlier attempt's, abandoned since, and changes nothing.
+     */
+    fun onInstallStatus(status: Int, message: String?, confirmation: Intent?, sessionId: Int = NO_SESSION)
 
     /**
-     * The user is back in the app some time after Android asked to confirm the update, and it is not installed:
-     * the update counts as not confirmed, and can be asked for again.
+     * The user is back in the app some time after Android asked to confirm the update, and it is not installed.
+     * While the system is installing it, which can take longer than that, nothing changes. Otherwise the update
+     * counts as not confirmed; asking for it again shows Android's question again, for the same session.
      */
     fun onConfirmationAbandoned()
+
+    companion object {
+        /** An installer's answer that does not say which session it is about. */
+        const val NO_SESSION = -1
+    }
 
     /** "What's new" was seen. */
     suspend fun dismissWhatsNew()

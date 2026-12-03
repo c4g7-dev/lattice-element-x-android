@@ -136,6 +136,10 @@ class NotificationBroadcastReceiverHandler(
             ?.onFailure {
                 Timber.e(it, "Fails to mark as read with receipt type $receiptType")
             }
+        if (threadId == null) {
+            // InterCom: and the fully-read marker, which places the "new messages" line in the room.
+            room.markAsRead(ReceiptType.FULLY_READ).onFailure { Timber.e(it, "Fails to move the fully-read marker") }
+        }
         if (timeline?.mode != Timeline.Mode.Live) {
             timeline?.close()
         }

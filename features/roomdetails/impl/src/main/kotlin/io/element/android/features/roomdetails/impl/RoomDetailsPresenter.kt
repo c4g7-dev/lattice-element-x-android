@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @AssistedInject
 class RoomDetailsPresenter(
@@ -289,6 +290,8 @@ class RoomDetailsPresenter(
         room.markAsRead(receiptType)
             .onSuccess {
                 analyticsService.captureInteraction(name = Interaction.Name.MobileRoomListRoomContextMenuUnreadToggle)
+                // InterCom: and the fully-read marker, which places the "new messages" line in the room.
+                room.markAsRead(ReceiptType.FULLY_READ).onFailure { Timber.w(it, "Could not move the fully-read marker") }
             }
     }
 

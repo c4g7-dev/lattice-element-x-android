@@ -8,6 +8,7 @@
 package io.element.android.features.intercomupdate.impl.prompt
 
 import android.content.pm.PackageInstaller
+import app.cash.turbine.Event
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.intercomupdate.impl.FakeApkInstaller
@@ -115,6 +116,61 @@ class InterComUpdatePromptPresenterTest {
         createInterComUpdatePromptPresenter(FakeInterComUpdater(failed)).test {
             assertThat(awaitItem().mode).isEqualTo(Mode.Hidden)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the offer's summary is the first three points of the newest release, without their markup`() {
+        val newest = ReleaseNote(
+            "26.11.1-intercom.6",
+            2_026_110_126,
+            """
+            `android-v26.11.1-intercom.6`, based on Element X.
+
+            - **One.** The first, with a [link](https://example.org).
+              - a point below it
+            - Two
+            - Three
+            - Four
+            """.trimIndent(),
+        )
+        assertThat(whatsNewSummary(listOf(newest) + notes)).containsExactly("One. The first, with a link.", "Two", "Three").inOrder()
+        // Notes without a list: their first paragraphs. No notes: nothing.
+        assertThat(whatsNewSummary(listOf(ReleaseNote("x", 1, "Only a sentence.")))).containsExactly("Only a sentence.")
+        assertThat(whatsNewSummary(emptyList())).isEmpty()
+    }
+
+    @Test
+    fun `closing the dialog while the update downloads neither stops it nor asks for anything else`() = runTest {
+        val candidate = anUpdateCandidate()
+        val updater = FakeInterComUpdater(UpdateState.Available(candidate))
+        createInterComUpdatePromptPresenter(updater).test {
+            val offer = awaitMode { it is Mode.Offer }
+            offer.eventSink(InterComUpdatePromptEvent.UpdateNow)
+            updater.state.value = UpdateState.Downloading(candidate, 0.4f)
+            val progress = awaitMode { it is Mode.Progress }
+            progress.eventSink(InterComUpdatePromptEvent.Hide)
+            awaitMode { it == Mode.Hidden }
+            // The updater goes on by itself; the dialog stays away, and nothing was asked of the updater but the update.
+            updater.state.value = UpdateState.Verifying(candidate)
+            updater.state.value = UpdateState.Installing(candidate)
+            runCurrent()
+            val modes = cancelAndConsumeRemainingEvents().filterIsInstance<Event.Item<InterComUpdatePromptState>>().map { it.value.mode }
+            assertThat(modes.all { it == Mode.Hidden }).isTrue()
+            assertThat(updater.calls).containsExactly("requestUpdate")
+        }
+    }
+
+    @Test
+    fun `the offer stays while the app looks for releases again`() = runTest {
+        val candidate = anUpdateCandidate()
+        val updater = FakeInterComUpdater(UpdateState.Available(candidate))
+        createInterComUpdatePromptPresenter(updater).test {
+            awaitMode { it is Mode.Offer }
+            updater.state.value = UpdateState.Checking(candidate)
+            runCurrent()
+            val modes = cancelAndConsumeRemainingEvents().filterIsInstance<Event.Item<InterComUpdatePromptState>>().map { it.value.mode }
+            assertThat(modes.all { it is Mode.Offer }).isTrue()
         }
     }
 

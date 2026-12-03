@@ -7,6 +7,7 @@
 
 package io.element.android.features.intercomupdate.impl
 
+import android.content.Intent
 import android.content.pm.PackageInstaller
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.intercomupdate.impl.data.UpdateSettings
@@ -27,7 +28,9 @@ import io.element.android.libraries.core.meta.BuildType
 import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -635,6 +638,145 @@ class DefaultInterComUpdaterTest {
         updater.requestUpdate()
         runCurrent()
         assertThat(scheduler.events).contains("update asked")
+    }
+
+    @Test
+    fun `the answer of a session that was abandoned for a new one does not fail the new one`() = runTest {
+        val updater = createUpdater()
+        updater.check(CheckTrigger.Manual)
+        updater.downloadAndInstall(userInitiated = true)
+        val first = FakeApkInstaller.FIRST_SESSION
+        // Android asks, the user comes back without an answer, and the update is asked for anew from a failure
+        // that is not "not confirmed": that makes a second session, which abandons the first.
+        updater.onInstallStatus(PackageInstaller.STATUS_PENDING_USER_ACTION, null, null, first)
+        updater.onInstallStatus(PackageInstaller.STATUS_FAILURE_STORAGE, "no space", null, first)
+        assertThat(updater.state.value).isInstanceOf(UpdateState.Failed::class.java)
+        // The first session's "aborted" arrives while the second is being made, and again once it is committed.
+        installer.whileInstalling = { updater.onInstallStatus(PackageInstaller.STATUS_FAILURE_ABORTED, "Session was abandoned", null, first) }
+        updater.downloadAndInstall(userInitiated = true)
+        assertThat(installer.installed).hasSize(2)
+        assertThat(updater.state.value).isInstanceOf(UpdateState.Installing::class.java)
+        updater.onInstallStatus(PackageInstaller.STATUS_FAILURE_ABORTED, "Session was abandoned", null, first)
+        assertThat(updater.state.value).isInstanceOf(UpdateState.Installing::class.java)
+        // The second session's own answer counts.
+        updater.onInstallStatus(PackageInstaller.STATUS_FAILURE_ABORTED, "User rejected permissions", null, first + 1)
+        val failed = updater.state.value as UpdateState.Failed
+        assertThat(failed.error).isEqualTo(UpdateError.Install(PackageInstaller.STATUS_FAILURE_ABORTED, "User rejected permissions"))
+    }
+
+    @Test
+    fun `Android's question about the new session counts also when it arrives before the installer has returned`() = runTest {
+        val updater = createUpdater()
+        updater.check(CheckTrigger.Manual)
+        updater.downloadAndInstall(userInitiated = true)
+        // A first session, abandoned by the second one; its "aborted" arrives while the second is made.
+        updater.onInstallStatus(PackageInstaller.STATUS_FAILURE_STORAGE, "no space", null, FakeApkInstaller.FIRST_SESSION)
+        installer.whileInstalling = {
+            updater.onInstallStatus(PackageInstaller.STATUS_FAILURE_ABORTED, "Session was abandoned", null, FakeApkInstaller.FIRST_SESSION)
+        }
+        // The system asks about the second session at once, before install() is back.
+        installer.afterCommit = { id -> updater.onInstallStatus(PackageInstaller.STATUS_PENDING_USER_ACTION, null, Intent(), id) }
+        updater.downloadAndInstall(userInitiated = true)
+        assertThat(installer.installed).hasSize(2)
+        assertThat(updater.state.value).isInstanceOf(UpdateState.AwaitingConfirmation::class.java)
+        assertThat(notifier.events.last()).isEqualTo("confirm")
+    }
+
+    @Test
+    fun `asking again after a confirmation that was not given shows Android's question again, without a new session`() = runTest {
+        val updater = createUpdater()
+        updater.check(CheckTrigger.Manual)
+        updater.downloadAndInstall(userInitiated = true)
+        val id = FakeApkInstaller.FIRST_SESSION
+        updater.onInstallStatus(PackageInstaller.STATUS_PENDING_USER_ACTION, null, Intent(), id)
+        assertThat(notifier.events).containsExactly("confirm")
+        updater.onConfirmationAbandoned()
+        assertThat((updater.state.value as UpdateState.Failed).error).isEqualTo(UpdateError.NotConfirmed)
+
+        updater.requestUpdate()
+        runCurrent()
+        assertThat(updater.state.value).isInstanceOf(UpdateState.AwaitingConfirmation::class.java)
+        assertThat(notifier.events).containsExactly("confirm", "confirm").inOrder()
+        assertThat(installer.installed).hasSize(1)
+        assertThat(scheduler.events).doesNotContain("update asked")
+
+        // Once the system no longer has the session, asking again is a new update.
+        updater.onConfirmationAbandoned()
+        installer.sessions.clear()
+        updater.requestUpdate()
+        runCurrent()
+        assertThat(scheduler.events).contains("update asked")
+    }
+
+    @Test
+    fun `an update that Android is installing is not taken for one that was not confirmed`() = runTest {
+        val updater = createUpdater()
+        updater.check(CheckTrigger.Manual)
+        updater.downloadAndInstall(userInitiated = true)
+        val id = FakeApkInstaller.FIRST_SESSION
+        updater.onInstallStatus(PackageInstaller.STATUS_PENDING_USER_ACTION, null, Intent(), id)
+        // Confirmed: the session moves on, for longer than the dialog waits.
+        installer.sessions[id] = 0.9f
+        updater.onConfirmationAbandoned()
+        assertThat(updater.state.value).isInstanceOf(UpdateState.AwaitingConfirmation::class.java)
+        // Not confirmed: it is where the commit left it.
+        installer.sessions[id] = FakeApkInstaller.COMMITTED
+        updater.onConfirmationAbandoned()
+        assertThat((updater.state.value as UpdateState.Failed).error).isEqualTo(UpdateError.NotConfirmed)
+    }
+
+    @Test
+    fun `tapping update twice asks for one update, which is under way at once`() = runTest {
+        val updater = createUpdater()
+        updater.check(CheckTrigger.Manual)
+        updater.requestUpdate()
+        // Before the work has begun, the state already says so: to the dialog, and to the second tap.
+        assertThat(updater.state.value).isEqualTo(UpdateState.Downloading((updater.state.value as UpdateState.Downloading).candidate, null))
+        updater.requestUpdate()
+        updater.requestUpdate()
+        runCurrent()
+        assertThat(scheduler.events.count { it == "update asked" }).isEqualTo(1)
+
+        // The work that was enqueued runs it, from the state the request left.
+        updater.downloadAndInstall(userInitiated = true)
+        assertThat(updater.state.value).isInstanceOf(UpdateState.Installing::class.java)
+        assertThat(installer.installed).hasSize(1)
+    }
+
+    @Test
+    fun `an update asked for while the app looks for releases waits for the look and then runs`() = runTest {
+        val updater = createUpdater()
+        updater.check(CheckTrigger.Manual)
+        val gate = CompletableDeferred<Unit>()
+        source.beforeReleases = { gate.await() }
+        val check = launch { updater.check(CheckTrigger.AppOpen) }
+        runCurrent()
+        assertThat(updater.state.value).isInstanceOf(UpdateState.Checking::class.java)
+
+        val run = launch { updater.downloadAndInstall(userInitiated = true) }
+        runCurrent()
+        assertThat(installer.installed).isEmpty()
+        gate.complete(Unit)
+        check.join()
+        run.join()
+        assertThat(updater.state.value).isInstanceOf(UpdateState.Installing::class.java)
+        assertThat(installer.installed).hasSize(1)
+    }
+
+    @Test
+    fun `a requested update that cannot run leaves the release on offer`() = runTest {
+        val updater = createUpdater()
+        updater.check(CheckTrigger.Manual)
+        updater.requestUpdate()
+        runCurrent()
+        installer.isAllowed = false
+        updater.downloadAndInstall(userInitiated = true)
+        assertThat((updater.state.value as UpdateState.Failed).error).isEqualTo(UpdateError.InstallNotAllowed)
+        // And it can be asked for again.
+        installer.isAllowed = true
+        updater.requestUpdate()
+        runCurrent()
+        assertThat(scheduler.events.count { it == "update asked" }).isEqualTo(2)
     }
 
     private fun manifestJson(packageName: String = PACKAGE) = """

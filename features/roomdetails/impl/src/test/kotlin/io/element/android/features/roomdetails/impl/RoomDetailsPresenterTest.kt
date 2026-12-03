@@ -675,7 +675,8 @@ class RoomDetailsPresenterTest {
                 eventSink(RoomDetailsEvent.MarkAsRead)
             }
             assertThat(room.baseRoom.setUnreadFlagCalls).containsExactly(false)
-            markAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.READ))
+            // The receipt, then the fully-read marker, which places the "new messages" line.
+            markAsReadResult.assertions().isCalledExactly(2).withSequence(listOf(value(ReceiptType.READ)), listOf(value(ReceiptType.FULLY_READ)))
             clearMessagesForRoomResult.assertions().isCalledOnce().with(
                 value(room.sessionId),
                 value(room.roomId),
@@ -707,7 +708,8 @@ class RoomDetailsPresenterTest {
                 eventSink(RoomDetailsEvent.MarkAsRead)
             }
             assertThat(room.baseRoom.setUnreadFlagCalls).containsExactly(false)
-            markAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.READ_PRIVATE))
+            // The receipt, then the fully-read marker, which places the "new messages" line.
+            markAsReadResult.assertions().isCalledExactly(2).withSequence(listOf(value(ReceiptType.READ_PRIVATE)), listOf(value(ReceiptType.FULLY_READ)))
             clearMessagesForRoomResult.assertions().isCalledOnce().with(
                 value(room.sessionId),
                 value(room.roomId),

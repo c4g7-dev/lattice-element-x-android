@@ -29,7 +29,7 @@ import org.junit.Test
 
 class MarkRoomAsReadTest {
     @Test
-    fun `invoke - clears notifications, clears unread flag and sends public read receipt`() = runTest {
+    fun `invoke - clears notifications, clears unread flag, sends public read receipt and moves the fully-read marker`() = runTest {
         val markAsReadResult = lambdaRecorder<ReceiptType, Result<Unit>> { Result.success(Unit) }
         val room = FakeBaseRoom(markAsReadResult = markAsReadResult)
         val matrixClient = FakeMatrixClient().apply {
@@ -52,7 +52,8 @@ class MarkRoomAsReadTest {
         clearMessagesForRoomLambda.assertions().isCalledOnce()
             .with(value(A_SESSION_ID), value(A_ROOM_ID))
         assertThat(room.setUnreadFlagCalls).isEqualTo(listOf(false))
-        markAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.READ))
+        // The fully-read marker too: without it the room shows its "new messages" line at the old place on the next visit.
+        markAsReadResult.assertions().isCalledExactly(2).withSequence(listOf(value(ReceiptType.READ)), listOf(value(ReceiptType.FULLY_READ)))
     }
 
     @Test
@@ -74,6 +75,28 @@ class MarkRoomAsReadTest {
         runCurrent()
 
         assertThat(result.isSuccess).isTrue()
-        markAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.READ_PRIVATE))
+        markAsReadResult.assertions().isCalledExactly(2).withSequence(listOf(value(ReceiptType.READ_PRIVATE)), listOf(value(ReceiptType.FULLY_READ)))
+    }
+
+    @Test
+    fun `invoke - a read receipt that fails is the result, and nothing more is sent`() = runTest {
+        val failure = IllegalStateException("offline")
+        val markAsReadResult = lambdaRecorder<ReceiptType, Result<Unit>> { Result.failure(failure) }
+        val room = FakeBaseRoom(markAsReadResult = markAsReadResult)
+        val matrixClient = FakeMatrixClient().apply {
+            givenGetRoomResult(A_ROOM_ID, room)
+        }
+        val markRoomAsRead = DefaultMarkRoomAsRead(
+            client = matrixClient,
+            notificationCleaner = FakeNotificationCleaner(clearMessagesForRoomLambda = { _, _ -> }),
+            sessionPreferencesStore = InMemorySessionPreferencesStore(),
+            coroutineDispatchers = testCoroutineDispatchers(),
+        )
+
+        val result = markRoomAsRead(A_ROOM_ID)
+        runCurrent()
+
+        assertThat(result.exceptionOrNull()).isEqualTo(failure)
+        markAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.READ))
     }
 }

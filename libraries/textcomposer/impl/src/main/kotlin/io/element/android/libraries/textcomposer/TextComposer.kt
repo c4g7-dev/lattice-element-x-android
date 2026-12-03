@@ -142,10 +142,7 @@ fun TextComposer(
     val fontScale = LocalDensity.current.fontScale
     val fieldHeight = remember(fontScale) { ComposerFieldHeight(ComposerMetrics.estimatedFieldHeight(fontScale)) }
 
-    val markdown = when (state) {
-        is TextEditorState.Markdown -> state.state.text.value()
-        is TextEditorState.Rich -> state.richTextEditorState.messageMarkdown
-    }
+    val markdown = state.currentMarkdown()
 
     val onPlayVoiceMessageClick = {
         onVoicePlayerEvent(VoiceMessagePlayerEvent.Play)
@@ -427,6 +424,9 @@ fun TextComposer(
             onVoiceRecorderEvent = onVoiceRecorderEvent,
             onResetComposerMode = onResetComposerMode,
             fieldHeight = fieldHeight,
+            // Read when the field is measured, not when the composer was composed: the text input's view can be laid
+            // out with its new text before the composer is composed again with it.
+            isFieldEmpty = { state.currentMarkdown().isEmpty() },
         )
     }
 
@@ -478,6 +478,7 @@ private fun StandardLayout(
     onVoiceRecorderEvent: (VoiceMessageRecorderEvent) -> Unit,
     onResetComposerMode: () -> Unit,
     fieldHeight: ComposerFieldHeight,
+    isFieldEmpty: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     // InterCom: the buttons beside the field stand on the centre line of its last line of text, whatever the
@@ -547,7 +548,7 @@ private fun StandardLayout(
                     .padding(bottom = 8.dp, top = 8.dp)
                     .weight(1f)
                     .onSizeChanged { size ->
-                        if (measuresField) fieldHeight.onMeasured(with(density) { size.height.toDp() })
+                        if (measuresField) fieldHeight.onMeasured(with(density) { size.height.toDp() }, isEmpty = isFieldEmpty())
                     }
             ) {
                 val movableVoiceRecording = remember { movableContentOf { voiceRecording() } }
@@ -580,6 +581,12 @@ private fun StandardLayout(
             )
         }
     }
+}
+
+/** The composer's text as markdown, as it is now. */
+private fun TextEditorState.currentMarkdown(): CharSequence = when (this) {
+    is TextEditorState.Markdown -> state.text.value()
+    is TextEditorState.Rich -> richTextEditorState.messageMarkdown
 }
 
 @Composable
@@ -681,6 +688,7 @@ private fun TextInputBox(
             .background(color = bgColor)
             .requiredHeightIn(min = 42.dp)
             .fillMaxSize()
+            .testTag(TestTags.composerField)
             .then(modifier),
     ) {
         if (composerMode is MessageComposerMode.Special) {

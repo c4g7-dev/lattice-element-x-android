@@ -49,8 +49,10 @@ fun LatticeLoadingIndicator(
     modifier: Modifier = Modifier,
     size: Dp = 72.dp,
     showDots: Boolean = true,
+    /** Off, it is the app's mark, standing still. */
+    animated: Boolean = true,
 ) {
-    val seconds = rememberLatticeSeconds()
+    val seconds = if (animated) rememberLatticeSeconds() else null
     val side = ElementTheme.colors.bgAccentRest
     val middle = ElementTheme.colors.textPrimary
     Canvas(

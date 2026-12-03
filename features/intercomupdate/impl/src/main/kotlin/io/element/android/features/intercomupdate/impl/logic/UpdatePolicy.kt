@@ -144,7 +144,9 @@ object UpdatePolicy {
         isMetered: Boolean,
         autoInstallFailedVersionCode: Long,
     ): Boolean {
-        val candidate = (state as? UpdateState.Available)?.candidate ?: return false
+        // Also while a check runs for a release that is already on offer, as one does when the app is opened: the
+        // dialog would go away and come back, under the finger that is about to tap it.
+        val candidate = state.candidate?.takeIf { state is UpdateState.Available || state is UpdateState.Checking } ?: return false
         if (isSnoozed(snooze, candidate.versionCode, nowMillis)) return false
         val installsItself = onFound(settings, candidate.versionCode, isAllowedToInstall, autoInstallFailedVersionCode) == OnFound.AutoInstall &&
             !(isMetered && !settings.allowMetered)

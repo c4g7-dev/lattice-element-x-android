@@ -37,7 +37,8 @@ What differs from upstream Element X Android:
   - an **equal grid** layout (call settings → Preferences → Layout): every tile the same size, shared screens shown whole;
   - **alone in a call of a direct chat, the call goes on for five minutes** with a countdown, *Stay* and *Leave
     now*, where upstream ends it the moment the other person leaves (`ElementCallOptions.aloneTimeout`, set in
-    `features/callnative/…/ElementCallControllers.kt`). Left for being alone, the app says so afterwards
+    `features/callnative/…/ElementCallControllers.kt`). The time can be chosen in the call's Preferences: 3, 5 or
+    10 minutes, or never. Left for being alone, the app says so afterwards
     (`DefaultNativeCallAloneNotice`). A room's call is never left this way;
   - a **camera that cannot be used** is drawn as such: a no-entry badge on the camera button when its permission
     was refused (a tap asks again, or leads to the settings) or the phone has none.
@@ -72,6 +73,15 @@ What differs from upstream Element X Android:
   - The release's side of it is `tools/android-release.sh` and `docs/BUILDING.md` of the main repository. A
     build for another repository or application id changes `ReleaseSelector.DOWNLOAD_PREFIXES`,
     `DefaultReleaseSource.RELEASES_URL` and `ReleaseFeed.URL`; a debug build does not update itself.
+  - The dialog when the app is opened is a card in Lattice's look (`prompt/UpdateCard.kt`): "Lattice <version> is
+    ready", the first three points of what is new with "More", the download's progress in the card, one filled
+    button. It shows the updater's state and nothing else: hiding it or leaving the app stops nothing.
+  - An update is one install session, and the system's answers are taken for the session they name
+    (`EXTRA_SESSION_ID`). Up to 26.11.1-intercom.15 every new attempt abandoned the session before it, and that
+    session's "aborted" was taken for the new one's: "The update was cancelled", with trying again as the only
+    way on, which abandoned the next. A session that waits for Android's confirmation is asked about again, not
+    replaced; one that Android is installing is waited for; a second tap on "Update" is not a second update; and
+    an update asked for while the app looks for releases, as it does when it is opened, waits for the look.
   - A release carries the APK twice, as `Lattice-Android-…` and as `InterCom-Android-…`: 26.11.1-intercom.14 and
     older take a release only with the second name, with `android-update.json` naming it, and only from below
     `https://github.com/c4g7-dev/InterCom/releases/download/`. GitHub's API names a renamed repository's files by
@@ -85,16 +95,23 @@ What differs from upstream Element X Android:
   drawn as one grid (`timeline/groups/ImageGalleries.kt`), and a tap opens the viewer that pages through them.
   Several items can be chosen at once in the picker; they are sent as a message each, pictures marked as one batch
   (`libraries/mediaupload/…/ImageBatch.kt`), never as one `m.gallery` message.
+- **"Mark as read" moves the fully-read marker too** (`features/preferences/…/tasks/MarkRoomAsRead.kt`, `RoomDetailsPresenter`,
+  `NotificationBroadcastReceiverHandler`): upstream sends only the read receipt from the room list, the room's settings and
+  a notification, so the room's "new messages" line and the jump to it, which follow `m.fully_read`, came back at the old
+  place on the next visit. In the room, where upstream moves only the marker, the read receipt is sent with it
+  (`TimelinePresenter`, `TimelineEvent.MarkAllAsRead`).
 - **The composer's buttons stay on the text's line.** The attachment button, the send or voice button and the emoji
   button are centred on the field's one line of text and stay on its last line when it grows, whatever the size of
   the font or the height of the device's font (`libraries/textcomposer/…/ComposerMetrics.kt`); upstream lifts them
-  by a fixed 5 dp, which fits the default font only.
+  by a fixed 5 dp, which fits the default font only. The measure is the field as it is laid out (an empty field is
+  one line, whatever its height), and `ComposerAlignmentTest` lays the composer out and compares the centres, with one
+  line at seven font sizes and with three lines.
 - **Lattice's own ringtone** for incoming calls (Settings → Notifications → Call ringtone; "System default" and
   any other tone can be chosen instead). It is Lattice's own sound, worked out from sine waves by
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
 - The version is `<Element X version>-intercom.<n>` with the same `<n>` as the desktop release of the round
   (`INTERCOM_REVISION` in `plugins/src/main/kotlin/Versions.kt`, 1 to 79), and the version code adds `<n>` after
-  the ABI digit: 2026110135 for 26.11.1-intercom.15.
+  the ABI digit: 2026110136 for 26.11.1-intercom.16.
 
 Known limitations:
 

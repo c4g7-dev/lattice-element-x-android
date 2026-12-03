@@ -301,6 +301,11 @@ class TimelinePresenter(
                     } ?: return@launch
                     markAsFullyRead(room.roomId, latestEventId)
                     suppressJumpToUnread.value = true
+                    // InterCom: the read receipt too, which only follows the timeline while it is at its newest
+                    // message: away from it, the room would stay unread in the list.
+                    val sendPublicReadReceipts = sessionPreferencesStore.isSendPublicReadReceiptsEnabled().first()
+                    room.markAsRead(if (sendPublicReadReceipts) ReceiptType.READ else ReceiptType.READ_PRIVATE)
+                        .onFailure { Timber.tag(tag).w(it, "Failed to send the read receipt of mark as read") }
                 }
                 is TimelineEvent.ShowShieldDialog -> messageShieldDialogData.value = event.messageShieldData
                 is TimelineEvent.ShowSendFailureDialog -> {

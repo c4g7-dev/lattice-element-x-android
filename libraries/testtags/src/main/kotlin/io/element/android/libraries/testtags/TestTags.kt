@@ -79,6 +79,11 @@ object TestTags {
     val textEditor = TestTag("text_editor")
 
     /**
+     * InterCom: the composer's field, the rounded box the text is typed in.
+     */
+    val composerField = TestTag("composer_field")
+
+    /**
      * EditText inside the MarkdownTextInput.
      */
     val plainTextEditor = TestTag("plain_text_editor")

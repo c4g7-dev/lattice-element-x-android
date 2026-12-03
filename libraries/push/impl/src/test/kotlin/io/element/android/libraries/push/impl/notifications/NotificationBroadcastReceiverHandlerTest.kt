@@ -223,8 +223,9 @@ class NotificationBroadcastReceiverHandlerTest : RobolectricTest() {
         val clearMessagesForRoomLambda = lambdaRecorder<SessionId, RoomId, Unit> { _, _ -> }
         val markAsReadResult = lambdaRecorder<ReceiptType, Result<Unit>> { Result.success(Unit) }
         val timeline = FakeTimeline(markAsReadResult = markAsReadResult)
+        val roomMarkAsReadResult = lambdaRecorder<ReceiptType, Result<Unit>> { Result.success(Unit) }
         val joinedRoom = FakeJoinedRoom(
-            baseRoom = FakeBaseRoom(),
+            baseRoom = FakeBaseRoom(markAsReadResult = roomMarkAsReadResult),
             liveTimeline = timeline,
             createTimelineResult = { Result.success(timeline) },
         )
@@ -247,6 +248,8 @@ class NotificationBroadcastReceiverHandlerTest : RobolectricTest() {
             .isCalledOnce()
             .with(value(A_SESSION_ID), value(A_ROOM_ID))
         markAsReadResult.assertions().isCalledOnce().with(value(expectedReceiptType))
+        // InterCom: the room's fully-read marker too, which places the "new messages" line in it.
+        roomMarkAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.FULLY_READ))
     }
 
     @Test

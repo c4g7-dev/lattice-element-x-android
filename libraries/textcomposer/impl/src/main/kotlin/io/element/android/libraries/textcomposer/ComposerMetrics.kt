@@ -24,8 +24,9 @@ import androidx.compose.ui.unit.dp
  *
  * The line's height is not known to the layout (the text is an Android view, and the font is the device's), so
  * the height of the field with one line of text is measured: the buttons are centred on that field, and keep that
- * distance to the bottom when it grows. Until a one-line field was measured (a draft of several lines), the height
- * is estimated from the font size.
+ * distance to the bottom when it grows. The measure is the empty field itself, never a guess of what a line should
+ * be: a phone's own font, or a field that the system makes taller than its text, is centred on all the same. Only
+ * before the empty field was measured (a room opened with a draft) is the height estimated from the font size.
  */
 internal object ComposerMetrics {
     /** The height of one line of the composer's text at the default font size. */
@@ -43,18 +44,12 @@ internal object ComposerMetrics {
 
     /**
      * The height the field is expected to have with one line of text: 43 dp at the default font size. An
-     * estimate: the font of the device may have taller lines than the size says, so the layout takes the height it
-     * measures instead where it can, see [isOneLine].
+     * estimate for the first frame only: the font of the device may have taller lines than the size says, so the
+     * layout takes the height it measures, see [ComposerFieldHeight].
      */
     fun estimatedFieldHeight(fontScale: Float): Dp {
         return (boxPadding + inputPadding + textLineHeight * fontScale.coerceAtLeast(MIN_FONT_SCALE)).coerceAtLeast(minFieldHeight)
     }
-
-    /**
-     * Whether a field of the height [measured] holds one line of text: it is not much taller than [estimated].
-     * With two lines it is taller by a whole line, half of its height again.
-     */
-    fun isOneLine(measured: Dp, estimated: Dp): Boolean = measured > 0.dp && measured <= estimated * ONE_LINE_TOLERANCE
 
     /**
      * The padding below a button beside a field that is [fieldHeight] tall with one line of text, which puts the
@@ -77,25 +72,45 @@ internal object ComposerMetrics {
         return boxBottomPadding + ((inputLineHeight(fieldHeight) - emojiButtonBoxHeight) / 2).coerceAtLeast(0.dp)
     }
 
+    /**
+     * The most a field with text is taken for while the empty field was not measured yet: a draft of several lines
+     * says nothing about one line, and one a little taller than [estimated] is still one line of a taller font.
+     */
+    fun maxOneLineGuess(estimated: Dp): Dp = estimated * ONE_LINE_TOLERANCE
+
     private const val MIN_FONT_SCALE = 0.85f
     private const val ONE_LINE_TOLERANCE = 1.3f
 }
 
 /**
- * InterCom: the height of the composer's field with one line of text: [estimated] until a field of one line was
- * measured, then the smallest such height that was measured.
+ * InterCom: the height of the composer's field with one line of text: [estimated] until the field was measured,
+ * then what was measured. A field without text is one line, whatever its height, and is taken as it is. A field
+ * with text may hold several lines, so it only ever lowers the measure: a field is never shorter than one line,
+ * and the smallest height seen is the nearest to it; and before the empty field was seen it counts for no more
+ * than [ComposerMetrics.maxOneLineGuess], so that a draft of several lines does not centre the buttons on all of
+ * them. Up to 26.11.1-intercom.15 a measured height counted only when it was near the estimate, the empty field's
+ * too; on a phone whose field is taller than that, the estimate stayed, and the buttons with it below the middle
+ * of the field.
  */
 @Stable
 internal class ComposerFieldHeight(private val estimated: Dp) {
     var value: Dp by mutableStateOf(estimated)
         private set
     private var isMeasured = false
+    private var isMeasuredEmpty = false
 
-    fun onMeasured(height: Dp) {
-        if (!ComposerMetrics.isOneLine(height, estimated)) return
-        if (!isMeasured || height < value) {
+    fun onMeasured(height: Dp, isEmpty: Boolean) {
+        if (height <= 0.dp) return
+        if (isEmpty) {
             isMeasured = true
+            isMeasuredEmpty = true
             value = height
+            return
+        }
+        val oneLine = if (isMeasuredEmpty) height else minOf(height, ComposerMetrics.maxOneLineGuess(estimated))
+        if (!isMeasured || oneLine < value) {
+            isMeasured = true
+            value = oneLine
         }
     }
 }
