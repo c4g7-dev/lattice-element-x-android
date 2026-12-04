@@ -18,6 +18,7 @@ import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.ProgressCallback
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -82,8 +83,11 @@ class DefaultMediaSender(
     private val room: JoinedRoom,
     private val timelineMode: Timeline.Mode,
     private val mediaOptimizationConfigProvider: MediaOptimizationConfigProvider,
-    /** InterCom: uploads a file and returns its `mxc://` address. Without it, a batch of pictures is sent unmarked. */
-    private val uploadMedia: (suspend (mimeType: String, data: ByteArray) -> Result<String>)? = null,
+    /**
+     * InterCom: uploads a file and returns its `mxc://` address, telling the callback how far it is. Without it, a
+     * batch of pictures is sent unmarked.
+     */
+    private val uploadMedia: (suspend (mimeType: String, data: ByteArray, progress: ProgressCallback?) -> Result<String>)? = null,
     private val newBatchId: () -> String = { UUID.randomUUID().toString() },
 ) : MediaSender {
     private val ongoingUploadJobs = ConcurrentHashMap<Job.Key, MediaUploadHandler>()
@@ -210,6 +214,7 @@ class DefaultMediaSender(
         mediaUploadInfos: List<MediaUploadInfo>,
         caption: String?,
         inReplyToEventId: EventId?,
+        onProgress: ((index: Int, progress: Float) -> Unit)?,
     ): Result<Unit> {
         val images = mediaUploadInfos.filterIsInstance<MediaUploadInfo.Image>()
         // The mark is for pictures in the room's own timeline: a reply stays a message of its own on the desktop
@@ -226,7 +231,9 @@ class DefaultMediaSender(
             val batchId = newBatchId()
             Timber.d("Sending a batch of ${images.size} pictures, encrypted: $isEncrypted")
             for ((index, image) in images.withIndex()) {
-                val result = sendMarkedImage(batchId, index, images.size, image, caption.takeIf { index == 0 }, isEncrypted)
+                val result = sendMarkedImage(batchId, index, images.size, image, caption.takeIf { index == 0 }, isEncrypted) { progress ->
+                    onProgress?.invoke(index, progress)
+                }
                 if (result.isFailure) {
                     val error = result.exceptionOrNull()
                     if (error is CancellationException) throw error
@@ -256,16 +263,30 @@ class DefaultMediaSender(
         image: MediaUploadInfo.Image,
         caption: String?,
         encrypt: Boolean,
+        onProgress: (Float) -> Unit,
     ): Result<Unit> = runCatchingExceptions {
         val upload = requireNotNull(uploadMedia)
+        // Lattice: the thumbnail and the picture as one upload, for the progress.
+        val totalBytes = (image.thumbnailFile?.length() ?: 0L) + image.file.length()
+        var doneBytes = 0L
         suspend fun uploadFile(file: File, mimeType: String?): ImageBatch.Uploaded {
             val bytes = file.readBytes()
-            return if (encrypt) {
-                val encrypted = EncryptedAttachment.encrypt(bytes)
-                ImageBatch.Uploaded(upload("application/octet-stream", encrypted.data).getOrThrow(), encrypted)
-            } else {
-                ImageBatch.Uploaded(upload(mimeType ?: "application/octet-stream", bytes).getOrThrow(), null)
+            val before = doneBytes
+            val progress = object : ProgressCallback {
+                override fun onProgress(current: Long, total: Long) {
+                    // The encrypted file is a little larger than the file: measured against its own total.
+                    val fileBytes = if (total > 0) current * bytes.size / total else 0L
+                    if (totalBytes > 0) onProgress(((before + fileBytes).toFloat() / totalBytes).coerceIn(0f, 1f))
+                }
             }
+            val uploaded = if (encrypt) {
+                val encrypted = EncryptedAttachment.encrypt(bytes)
+                ImageBatch.Uploaded(upload("application/octet-stream", encrypted.data, progress).getOrThrow(), encrypted)
+            } else {
+                ImageBatch.Uploaded(upload(mimeType ?: "application/octet-stream", bytes, progress).getOrThrow(), null)
+            }
+            doneBytes = before + bytes.size
+            return uploaded
         }
         val thumbnail = image.thumbnailFile?.let { uploadFile(it, image.imageInfo.thumbnailInfo?.mimetype) }
         val uploaded = uploadFile(image.file, image.imageInfo.mimetype)

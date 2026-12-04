@@ -44,4 +44,7 @@ sealed interface MessageComposerEvent {
 
     /** Lattice: the ✕ of an item in the attachment tray. */
     data class RemoveAttachment(val id: Long) : MessageComposerEvent
+
+    /** Lattice: the retry button of an item of the attachment tray that could not be sent: it is sent again, on its own. */
+    data class RetryAttachment(val id: Long) : MessageComposerEvent
 }

@@ -36,7 +36,7 @@ data class ComposerAttachment(
     val canBeSent: Boolean get() = status == ComposerAttachmentStatus.Ready || status == ComposerAttachmentStatus.Failed
 
     /** Being made ready or sent: it can no longer be removed. */
-    val isSending: Boolean get() = status == ComposerAttachmentStatus.Processing || status == ComposerAttachmentStatus.Uploading
+    val isSending: Boolean get() = status == ComposerAttachmentStatus.Processing || status is ComposerAttachmentStatus.Uploading
 }
 
 sealed interface ComposerAttachmentStatus {
@@ -46,10 +46,15 @@ sealed interface ComposerAttachmentStatus {
     /** Being made ready to send: made smaller, its metadata removed, its thumbnail made. */
     data object Processing : ComposerAttachmentStatus
 
-    /** Being uploaded to the room. */
-    data object Uploading : ComposerAttachmentStatus
+    /**
+     * Being uploaded to the room.
+     *
+     * @property progress how much of it is uploaded, from 0 to 1, where that is known: a picture of a gallery is
+     *     uploaded here; any other item is handed to the room's send queue, and its progress is shown in the timeline.
+     */
+    data class Uploading(val progress: Float? = null) : ComposerAttachmentStatus
 
-    /** It could not be sent; the next send tries again. */
+    /** It could not be sent; its retry button, or the next send, tries again. */
     data object Failed : ComposerAttachmentStatus
 
     /** Larger than the server takes, also once made smaller. */
@@ -58,7 +63,8 @@ sealed interface ComposerAttachmentStatus {
 
 /**
  * Lattice: the items of the attachment tray. Snapshot state: the composer's presenter shows them, and the coroutines
- * that send them change their status.
+ * that send them change their status, as does an upload's own thread for its progress: each change is made whole
+ * before another starts.
  */
 internal class ComposerAttachmentTray {
     private val attachments = mutableStateListOf<ComposerAttachment>()
@@ -70,6 +76,7 @@ internal class ComposerAttachmentTray {
      * Adds a picked item. A file over [maxUploadSize] is marked too large at once; a picture or a video is made smaller
      * before it is sent, so it is measured then.
      */
+    @Synchronized
     fun add(localMedia: LocalMedia, sendAsFile: Boolean, maxUploadSize: Long?): ComposerAttachment {
         val info = localMedia.info
         val isCompressed = !sendAsFile && (info.mimeType.isMimeTypeImage() || info.mimeType.isMimeTypeVideo())
@@ -84,6 +91,7 @@ internal class ComposerAttachmentTray {
     }
 
     /** Removes an item, unless it is being sent; returns it if it was removed. */
+    @Synchronized
     fun remove(id: Long): ComposerAttachment? {
         val index = attachments.indexOfFirst { it.id == id }
         if (index < 0 || attachments[index].isSending) return null
@@ -91,14 +99,44 @@ internal class ComposerAttachmentTray {
     }
 
     /** Removes items that were sent. */
+    @Synchronized
     fun removeSent(ids: Collection<Long>) {
         attachments.removeAll { it.id in ids }
     }
 
+    /** The item's status, if it is still in the tray. */
+    @Synchronized
+    fun statusOf(id: Long): ComposerAttachmentStatus? = attachments.firstOrNull { it.id == id }?.status
+
+    @Synchronized
     fun setStatus(ids: Collection<Long>, status: ComposerAttachmentStatus) {
         for (index in attachments.indices) {
             val attachment = attachments[index]
             if (attachment.id in ids) attachments[index] = attachment.copy(status = status)
+        }
+    }
+}
+
+/**
+ * Lattice: shows in the tray how far each picture of a gallery is uploaded. Told from the upload's thread; a change of
+ * less than a percent is not shown, so that the tray is not drawn anew for every chunk of a file.
+ *
+ * @param ids the tray's items, in the order of the upload.
+ * @param tray the tray whose items they are.
+ */
+internal class UploadProgressReporter(
+    private val ids: List<Long>,
+    private val tray: ComposerAttachmentTray,
+) {
+    private val shownPercent = IntArray(ids.size) { -1 }
+
+    fun report(index: Int, progress: Float) {
+        val id = ids.getOrNull(index) ?: return
+        val percent = (progress.coerceIn(0f, 1f) * 100).toInt()
+        if (percent == shownPercent[index]) return
+        shownPercent[index] = percent
+        if (tray.statusOf(id) is ComposerAttachmentStatus.Uploading) {
+            tray.setStatus(listOf(id), ComposerAttachmentStatus.Uploading(percent / 100f))
         }
     }
 }

@@ -21,6 +21,9 @@ class FakeMediaSender(
     private val sendVoiceMessageResult: () -> Result<Unit> = { lambdaError() },
     private val sendGalleryResult: () -> Result<Unit> = { lambdaError() },
     private val sendBatchResult: (List<MediaUploadInfo>, String?) -> Result<Unit> = { _, _ -> lambdaError() },
+    /** Lattice: what a batch's upload reports (the item's index and how far it is) before it ends, and a wait before it does. */
+    private val sendBatchProgress: List<Pair<Int, Float>> = emptyList(),
+    private val beforeSendBatchResult: suspend () -> Unit = {},
     private val cleanUpResult: () -> Unit = { lambdaError() },
 ) : MediaSender {
     override suspend fun preProcessMedia(
@@ -64,7 +67,10 @@ class FakeMediaSender(
         mediaUploadInfos: List<MediaUploadInfo>,
         caption: String?,
         inReplyToEventId: EventId?,
+        onProgress: ((index: Int, progress: Float) -> Unit)?,
     ): Result<Unit> {
+        sendBatchProgress.forEach { (index, progress) -> onProgress?.invoke(index, progress) }
+        beforeSendBatchResult()
         return sendBatchResult(mediaUploadInfos, caption)
     }
 

@@ -126,6 +126,7 @@ internal fun MessageComposerView(
             ComposerAttachmentTray(
                 attachments = state.attachments,
                 onRemove = { state.eventSink(MessageComposerEvent.RemoveAttachment(it.id)) },
+                onRetry = { state.eventSink(MessageComposerEvent.RetryAttachment(it.id)) },
             )
         }
         TextComposer(

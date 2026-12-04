@@ -51,6 +51,7 @@ import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventReaction
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
 import io.element.android.libraries.matrix.api.timeline.item.event.ReactionSender
@@ -88,6 +89,7 @@ import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import io.element.android.tests.testutils.waitForPredicate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1699,6 +1701,40 @@ class TimelinePresenterTest {
             sendState = LocalEventSendState.Failed.SendingFromUnverifiedDevice,
             expectedSendFailureType = SendFailureDialogState.SendFailureType.SendingFromUnverifiedDevice,
         )
+    }
+
+    @Test
+    fun `present - the retry button of a media message that failed on the way sends it again at once`() = runTest {
+        val retried = mutableListOf<EventOrTransactionId>()
+        val timeline = FakeTimeline(
+            retrySendResult = {
+                retried += it
+                Result.success(true)
+            },
+        )
+        val presenter = createTimelinePresenter(timeline = timeline)
+        val event = aMessageEvent(sendState = LocalEventSendState.Failed.Unknown("Network error"))
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(TimelineEvent.RetryMediaUpload(event))
+            waitForPredicate { retried.isNotEmpty() }
+            assertThat(retried).containsExactly(event.eventOrTransactionId)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the retry button of a media message that only the user can settle explains it first`() = runTest {
+        val presenter = createTimelinePresenter()
+        val event = aMessageEvent(sendState = LocalEventSendState.Failed.MissingMediaContent)
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(TimelineEvent.RetryMediaUpload(event))
+            assertThat(awaitItem().sendFailureDialogState).isEqualTo(
+                SendFailureDialogState.Show(event = event, sendFailureType = SendFailureDialogState.SendFailureType.MissingMediaContent)
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private fun assertSendFailureType(

@@ -75,7 +75,10 @@ import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
+import io.element.android.features.messages.impl.timeline.components.event.LocalMediaUpload
+import io.element.android.features.messages.impl.timeline.components.event.MediaUploadOverlayState
 import io.element.android.features.messages.impl.timeline.components.event.TimelineItemEventContentView
+import io.element.android.features.messages.impl.timeline.components.event.toMediaUpload
 import io.element.android.features.messages.impl.timeline.components.receipt.ReadReceiptViewState
 import io.element.android.features.messages.impl.timeline.components.receipt.TimelineItemReadReceiptView
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
@@ -919,7 +922,15 @@ private fun MessageEventBubbleContent(
                     traversalIndex = -1f
                 },
                 content = { onContentLayoutChange ->
-                    eventContentView(contentModifier, onContentLayoutChange)
+                    // Lattice: a media message of one's own that is not sent yet shows how far it is, or a retry button.
+                    val upload = remember(event.localSendState, event.content) {
+                        event.localSendState.toMediaUpload()?.takeIf { event.content.isMedia }
+                    }
+                    // Always provided, null once it is sent: the content is not composed anew when the upload ends.
+                    val overlay = upload?.let { MediaUploadOverlayState(upload = it, onRetry = { eventSink(TimelineEvent.RetryMediaUpload(event)) }) }
+                    CompositionLocalProvider(LocalMediaUpload provides overlay) {
+                        eventContentView(contentModifier, onContentLayoutChange)
+                    }
                 }
             )
         }

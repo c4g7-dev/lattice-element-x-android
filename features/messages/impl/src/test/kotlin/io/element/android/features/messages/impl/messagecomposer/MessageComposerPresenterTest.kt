@@ -133,6 +133,7 @@ import io.element.android.tests.testutils.waitForPredicate
 import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -1917,6 +1918,79 @@ class MessageComposerPresenterTest : RobolectricTest() {
             failedState.eventSink(MessageComposerEvent.SendMessage)
             awaitState { it.attachments.isEmpty() }
             assertThat(batchResults).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the retry button of an item that could not be sent sends it again, on its own`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
+        var singleSends = 0
+        val mediaSender = FakeMediaSender(
+            preProcessMediaResult = { Result.success(anImageUploadInfo()) },
+            sendBatchResult = { _, _ -> Result.failure(AN_EXCEPTION) },
+            sendPreProcessedMediaResult = {
+                singleSends++
+                Result.success(Unit)
+            },
+        )
+        val presenter = createPresenter(isRichTextEditorEnabled = false, mediaSender = mediaSender)
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitState { it.attachments.size == 2 }
+            state.eventSink(MessageComposerEvent.SendMessage)
+            val failedState = awaitState { state -> state.attachments.size == 2 && state.attachments.all { it.status == ComposerAttachmentStatus.Failed } }
+            val (first, second) = failedState.attachments
+            failedState.textEditorState.setMarkdown("A draft")
+            failedState.eventSink(MessageComposerEvent.RetryAttachment(first.id))
+            val finalState = awaitState { it.attachments.size == 1 }
+            // The other one waits for its own retry, or the next send; the draft is not sent with it.
+            assertThat(finalState.attachments.single().id).isEqualTo(second.id)
+            assertThat(finalState.attachments.single().status).isEqualTo(ComposerAttachmentStatus.Failed)
+            assertThat(singleSends).isEqualTo(1)
+            assertThat(finalState.textEditorState.messageMarkdown(FakePermalinkBuilder())).isEqualTo("A draft")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the retry button does nothing for an item that is ready, or already being sent`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        val mediaSender = FakeMediaSender(preProcessMediaResult = { Result.success(anImageUploadInfo()) })
+        val presenter = createPresenter(isRichTextEditorEnabled = false, mediaSender = mediaSender)
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitState { it.attachments.size == 1 }
+            state.eventSink(MessageComposerEvent.RetryAttachment(state.attachments.single().id))
+            // The fake sender fails the test if anything is sent.
+            advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the pictures of a gallery show how far they are uploaded`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
+        val uploaded = CompletableDeferred<Unit>()
+        val mediaSender = FakeMediaSender(
+            preProcessMediaResult = { Result.success(anImageUploadInfo()) },
+            sendBatchProgress = listOf(0 to 1f, 1 to 0.256f),
+            beforeSendBatchResult = { uploaded.await() },
+            sendBatchResult = { _, _ -> Result.success(Unit) },
+        )
+        val presenter = createPresenter(isRichTextEditorEnabled = false, mediaSender = mediaSender)
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitState { it.attachments.size == 2 }
+            state.eventSink(MessageComposerEvent.SendMessage)
+            val uploadingState = awaitState { state ->
+                state.attachments.map { it.status } == listOf(ComposerAttachmentStatus.Uploading(1f), ComposerAttachmentStatus.Uploading(0.25f))
+            }
+            assertThat(uploadingState.attachments.all { it.isSending }).isTrue()
+            uploaded.complete(Unit)
+            awaitState { it.attachments.isEmpty() }
             cancelAndIgnoreRemainingEvents()
         }
     }

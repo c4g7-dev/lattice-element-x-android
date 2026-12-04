@@ -348,6 +348,17 @@ class TimelinePresenter(
                         }
                     }
                 }
+                is TimelineEvent.RetryMediaUpload -> {
+                    val (sendTarget, sendState) = event.event.pendingSend() ?: return
+                    if (sendState is LocalEventSendState.Failed.Unknown) {
+                        localScope.launch {
+                            timelineController.retrySend(event.event.eventOrTransactionId, sendTarget)
+                                .onFailure { Timber.tag(tag).e(it, "Could not send the media again") }
+                        }
+                    } else if (sendState is LocalEventSendState.Failed) {
+                        handleEvent(TimelineEvent.ShowSendFailureDialog(event.event))
+                    }
+                }
                 is TimelineEvent.HideSendFailureDialog -> {
                     sendFailureDialogState = SendFailureDialogState.Hidden
                 }

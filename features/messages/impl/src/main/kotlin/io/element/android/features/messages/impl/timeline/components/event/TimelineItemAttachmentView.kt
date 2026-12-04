@@ -80,7 +80,11 @@ private fun TimelineItemAttachmentHeaderView(
                 .background(ElementTheme.colors.bgCanvasDefault, RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (isLoading) {
+            // Lattice: while the file is being sent, how far it is, or a button to send it again.
+            val upload = LocalMediaUpload.current
+            if (upload != null) {
+                FileUploadState(state = upload, iconSize = iconSize)
+            } else if (isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     color = ElementTheme.colors.iconPrimary,

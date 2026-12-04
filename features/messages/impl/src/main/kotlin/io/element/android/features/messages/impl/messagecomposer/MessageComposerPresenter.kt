@@ -324,6 +324,17 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.RemoveAttachment -> {
                     attachmentTray.remove(event.id)?.let { temporaryUriDeleter.delete(it.localMedia.uri) }
                 }
+                is MessageComposerEvent.RetryAttachment -> {
+                    val attachment = attachmentTray.items.firstOrNull { it.id == event.id && it.status == ComposerAttachmentStatus.Failed }
+                    if (attachment != null) {
+                        // Marked at once, so that a second tap does not send it twice.
+                        attachmentTray.setStatus(listOf(attachment.id), ComposerAttachmentStatus.Processing)
+                        // On its own, without the text: that went with the send that failed, or after it.
+                        sessionCoroutineScope.launch {
+                            sendAttachments(listOf(attachment), Message(html = null, markdown = "", intentionalMentions = emptyList()), null)
+                        }
+                    }
+                }
                 is MessageComposerEvent.SendUri -> {
                     val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
                     sessionCoroutineScope.launch {
@@ -806,7 +817,8 @@ class MessageComposerPresenter(
                 if (pictures.size == 1) {
                     mediaSender.sendPreProcessedMedia(pictures.single().second, caption = text, formattedCaption = message.html, inReplyToEventId = replyTo)
                 } else {
-                    mediaSender.sendBatch(pictures.map { it.second }, caption = text, inReplyToEventId = replyTo)
+                    val progress = UploadProgressReporter(pictures.map { it.first.id }, attachmentTray)
+                    mediaSender.sendBatch(pictures.map { it.second }, caption = text, inReplyToEventId = replyTo, onProgress = progress::report)
                 }
             }
             if (isSent) {
@@ -861,7 +873,7 @@ class MessageComposerPresenter(
         send: suspend () -> Result<Unit>,
     ): Boolean {
         val ids = items.map { it.first.id }
-        attachmentTray.setStatus(ids, ComposerAttachmentStatus.Uploading)
+        attachmentTray.setStatus(ids, ComposerAttachmentStatus.Uploading())
         val result = runCatchingExceptions { send().getOrThrow() }
         items.forEach { (_, info) -> info.allFiles().forEach { it.safeDelete() } }
         return result.fold(

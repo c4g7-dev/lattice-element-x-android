@@ -123,6 +123,8 @@ fun TimelineItemImageView(
                     )
                 }
             }
+            // Lattice: how far it is uploaded, or a button to send it again.
+            MediaUploadOverlay()
         }
     }
 }

@@ -48,11 +48,11 @@ import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
+import io.element.android.features.messages.impl.timeline.components.event.UploadProgressScrim
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeVideo
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.mediaviewer.api.MediaInfo
@@ -68,12 +68,14 @@ private val ItemShape = RoundedCornerShape(12.dp)
 
 /**
  * Lattice: the attachment tray, above the composer: the items picked from its "+", pictures as thumbnails and other
- * files as chips, each with a ✕ to remove it, a spinner while it is sent, and a red border when it could not be.
+ * files as chips, each with a ✕ to remove it, how far it is uploaded while it is sent (a spinner where that is not
+ * known), and a red border and a retry button when it could not be.
  */
 @Composable
 internal fun ComposerAttachmentTray(
     attachments: ImmutableList<ComposerAttachment>,
     onRemove: (ComposerAttachment) -> Unit,
+    onRetry: (ComposerAttachment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -87,7 +89,7 @@ internal fun ComposerAttachmentTray(
     ) {
         attachments.forEach { attachment ->
             key(attachment.id) {
-                TrayItem(attachment = attachment, onRemove = { onRemove(attachment) })
+                TrayItem(attachment = attachment, onRemove = { onRemove(attachment) }, onRetry = { onRetry(attachment) })
             }
         }
     }
@@ -97,6 +99,7 @@ internal fun ComposerAttachmentTray(
 private fun TrayItem(
     attachment: ComposerAttachment,
     onRemove: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     val info = attachment.localMedia.info
     val status = attachment.status
@@ -128,22 +131,42 @@ private fun TrayItem(
                     }
                 },
         ) {
+            val retryDescription = stringResource(R.string.screen_room_attachment_tray_a11y_retry, info.filename)
             if (attachment.isImage) {
                 ImageThumbnail(uri = attachment.localMedia.uri)
             } else {
-                FileChip(info = info)
+                // A file that could not be sent has the retry button in place of its icon.
+                FileChip(
+                    info = info,
+                    retry = if (status == ComposerAttachmentStatus.Failed) RetryAction(retryDescription, onRetry) else null,
+                )
             }
             when {
-                attachment.isSending -> Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(Color.Black.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(28.dp),
-                        strokeWidth = 3.dp,
-                        color = Color.White,
+                attachment.isSending -> UploadProgressScrim(
+                    progress = (status as? ComposerAttachmentStatus.Uploading)?.progress,
+                    modifier = Modifier.matchParentSize(),
+                    barInset = 6.dp,
+                )
+                status == ComposerAttachmentStatus.Failed -> {
+                    if (attachment.isImage) {
+                        RetryButton(
+                            description = retryDescription,
+                            onClick = onRetry,
+                            // Clear of the "Not sent" band at the bottom.
+                            modifier = Modifier.align(Alignment.Center).padding(bottom = 14.dp),
+                        )
+                    }
+                    Text(
+                        text = statusText.orEmpty(),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(ElementTheme.colors.bgCriticalPrimary)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        style = ElementTheme.typography.fontBodyXsMedium,
+                        color = ElementTheme.colors.textOnSolidPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 statusText != null -> Text(
@@ -168,6 +191,37 @@ private fun TrayItem(
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }
+    }
+}
+
+/** The retry button of a file that could not be sent, which its chip shows in place of its icon. */
+private class RetryAction(val description: String, val onClick: () -> Unit)
+
+/** Sends again a picture that could not be sent: a dark disc over its thumbnail. */
+@Composable
+private fun RetryButton(
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.7f))
+            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            .clickable(onClick = onClick, role = Role.Button)
+            .clearAndSetSemantics {
+                contentDescription = description
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = CompoundIcons.Restart(),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -217,7 +271,7 @@ private fun ImageThumbnail(uri: Uri) {
 }
 
 @Composable
-private fun FileChip(info: MediaInfo) {
+private fun FileChip(info: MediaInfo, retry: RetryAction?) {
     Row(
         modifier = Modifier
             .fillMaxHeight()
@@ -229,13 +283,26 @@ private fun FileChip(info: MediaInfo) {
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(ElementTheme.colors.bgCanvasDefault),
+                .background(ElementTheme.colors.bgCanvasDefault)
+                .then(
+                    if (retry != null) {
+                        Modifier
+                            .clickable(onClick = retry.onClick, role = Role.Button)
+                            .clearAndSetSemantics { contentDescription = retry.description }
+                    } else {
+                        Modifier
+                    }
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (info.mimeType.isMimeTypeVideo()) CompoundIcons.VideoCall() else CompoundIcons.Attachment(),
+                imageVector = when {
+                    retry != null -> CompoundIcons.Restart()
+                    info.mimeType.isMimeTypeVideo() -> CompoundIcons.VideoCall()
+                    else -> CompoundIcons.Attachment()
+                },
                 contentDescription = null,
-                tint = ElementTheme.colors.iconSecondary,
+                tint = if (retry != null) ElementTheme.colors.iconCriticalPrimary else ElementTheme.colors.iconSecondary,
             )
         }
         Column {
@@ -289,7 +356,7 @@ internal fun aComposerAttachment(
 
 internal fun aComposerAttachmentList() = persistentListOf(
     aComposerAttachment(id = 0, filename = "harbour.jpg"),
-    aComposerAttachment(id = 1, filename = "lighthouse.jpg", status = ComposerAttachmentStatus.Uploading),
+    aComposerAttachment(id = 1, filename = "lighthouse.jpg", status = ComposerAttachmentStatus.Uploading(progress = 0.42f)),
     aComposerAttachment(id = 2, filename = "minutes-march.pdf", mimeType = MimeTypes.Pdf, formattedFileSize = "184 KB"),
     aComposerAttachment(id = 3, filename = "rehearsal.mp4", mimeType = MimeTypes.Mp4, formattedFileSize = "48 MB", status = ComposerAttachmentStatus.Failed),
     aComposerAttachment(
@@ -301,11 +368,34 @@ internal fun aComposerAttachmentList() = persistentListOf(
     ),
 )
 
+/** Lattice: an item on its way, one whose progress is not known, and one of each kind that could not be sent. */
+@PreviewsDayNight
+@Composable
+internal fun ComposerAttachmentTrayStatesPreview() = ElementPreview {
+    ComposerAttachmentTray(
+        attachments = persistentListOf(
+            aComposerAttachment(id = 0, filename = "dunes.jpg", status = ComposerAttachmentStatus.Uploading(progress = 0.78f)),
+            aComposerAttachment(id = 1, filename = "pier.jpg", status = ComposerAttachmentStatus.Uploading()),
+            aComposerAttachment(id = 2, filename = "harbour.jpg", status = ComposerAttachmentStatus.Failed),
+            aComposerAttachment(
+                id = 3,
+                filename = "notes.pdf",
+                mimeType = MimeTypes.Pdf,
+                formattedFileSize = "84 KB",
+                status = ComposerAttachmentStatus.Failed,
+            ),
+        ),
+        onRemove = {},
+        onRetry = {},
+    )
+}
+
 @PreviewsDayNight
 @Composable
 internal fun ComposerAttachmentTrayPreview() = ElementPreview {
     ComposerAttachmentTray(
         attachments = aComposerAttachmentList(),
         onRemove = {},
+        onRetry = {},
     )
 }

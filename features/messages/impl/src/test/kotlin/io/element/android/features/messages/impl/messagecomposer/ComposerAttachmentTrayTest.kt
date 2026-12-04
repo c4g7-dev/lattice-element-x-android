@@ -58,7 +58,7 @@ class ComposerAttachmentTrayTest {
     @Test
     fun `an item being sent cannot be removed`() {
         val attachment = tray.add(aLocalMedia(anImageMediaInfo()), sendAsFile = false, maxUploadSize = null)
-        tray.setStatus(listOf(attachment.id), ComposerAttachmentStatus.Uploading)
+        tray.setStatus(listOf(attachment.id), ComposerAttachmentStatus.Uploading())
         assertThat(tray.remove(attachment.id)).isNull()
         tray.setStatus(listOf(attachment.id), ComposerAttachmentStatus.Failed)
         assertThat(tray.remove(attachment.id)?.id).isEqualTo(attachment.id)
@@ -83,4 +83,31 @@ class ComposerAttachmentTrayTest {
     }
 
     private fun aLocalMedia(info: MediaInfo) = LocalMedia(uri = mockk(), info = info)
+
+    @Test
+    fun `the upload of a gallery shows how far each of its pictures is, by the percent`() {
+        val first = tray.add(aLocalMedia(anImageMediaInfo()), sendAsFile = false, maxUploadSize = null)
+        val second = tray.add(aLocalMedia(anImageMediaInfo()), sendAsFile = false, maxUploadSize = null)
+        tray.setStatus(listOf(first.id, second.id), ComposerAttachmentStatus.Uploading())
+        val reporter = UploadProgressReporter(listOf(first.id, second.id), tray)
+
+        reporter.report(index = 0, progress = 0.426f)
+        reporter.report(index = 1, progress = 1.5f)
+
+        assertThat(tray.statusOf(first.id)).isEqualTo(ComposerAttachmentStatus.Uploading(0.42f))
+        assertThat(tray.statusOf(second.id)).isEqualTo(ComposerAttachmentStatus.Uploading(1f))
+    }
+
+    @Test
+    fun `progress that comes after the upload failed, or for an item that is gone, changes nothing`() {
+        val failed = tray.add(aLocalMedia(anImageMediaInfo()), sendAsFile = false, maxUploadSize = null)
+        tray.setStatus(listOf(failed.id), ComposerAttachmentStatus.Failed)
+        val reporter = UploadProgressReporter(listOf(failed.id, 99L), tray)
+
+        reporter.report(index = 0, progress = 0.5f)
+        reporter.report(index = 1, progress = 0.5f)
+        reporter.report(index = 7, progress = 0.5f)
+
+        assertThat(tray.items.map { it.status }).containsExactly(ComposerAttachmentStatus.Failed)
+    }
 }

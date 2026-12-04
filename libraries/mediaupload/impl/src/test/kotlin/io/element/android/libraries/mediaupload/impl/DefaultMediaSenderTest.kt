@@ -12,6 +12,7 @@ import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.ProgressCallback
 import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.ThumbnailInfo
@@ -225,7 +226,8 @@ class DefaultMediaSenderTest : RobolectricTest() {
     private class Uploads {
         val calls = mutableListOf<Pair<String, ByteArray>>()
         var failAt = -1
-        val upload: suspend (String, ByteArray) -> Result<String> = { mimeType, data ->
+        val upload: suspend (String, ByteArray, ProgressCallback?) -> Result<String> = { mimeType, data, progress ->
+            progress?.onProgress(data.size.toLong(), data.size.toLong())
             calls += mimeType to data
             if (calls.size == failAt) Result.failure(IllegalStateException("upload failed")) else Result.success("mxc://example.org/${calls.size}")
         }
@@ -288,6 +290,33 @@ class DefaultMediaSenderTest : RobolectricTest() {
             assertThat(content.getValue("info").jsonObject).containsKey("thumbnail_file")
         }
         assertThat(sent.map { it.getValue("io.intercom.gallery").jsonObject.getValue("id") }.toSet()).hasSize(1)
+    }
+
+    @Test
+    fun `the upload of a marked picture says how far it is, its thumbnail and itself as one`() = runTest {
+        val reported = mutableListOf<Pair<Int, Float>>()
+        val upload: suspend (String, ByteArray, ProgressCallback?) -> Result<String> = { _, data, progress ->
+            progress?.onProgress(data.size / 2L, data.size.toLong())
+            progress?.onProgress(data.size.toLong(), data.size.toLong())
+            Result.success("mxc://example.org/media")
+        }
+        val room = FakeJoinedRoom(sendRawResult = { _, _ -> Result.success(Unit) })
+        val sender = createDefaultMediaSender(room = room, uploadMedia = upload)
+
+        // A picture of 5 bytes with a thumbnail of 3, and one of 5 bytes without
+        val result = sender.sendBatch(listOf(anImage("a.jpg"), anImage("b.jpg", withThumbnail = false)), null, null) { index, progress ->
+            reported += index to progress
+        }
+
+        assertThat(result.isSuccess).isTrue()
+        assertThat(reported).containsExactly(
+            0 to 1f / 8,
+            0 to 3f / 8,
+            0 to 5f / 8,
+            0 to 1f,
+            1 to 2f / 5,
+            1 to 1f,
+        ).inOrder()
     }
 
     @Test
@@ -355,7 +384,7 @@ class DefaultMediaSenderTest : RobolectricTest() {
         room: JoinedRoom = FakeJoinedRoom(),
         timelineMode: Timeline.Mode = Timeline.Mode.Live,
         mediaOptimizationConfigProvider: MediaOptimizationConfigProvider = MediaOptimizationConfigProvider { mediaOptimizationConfig },
-        uploadMedia: (suspend (String, ByteArray) -> Result<String>)? = null,
+        uploadMedia: (suspend (String, ByteArray, ProgressCallback?) -> Result<String>)? = null,
         newBatchId: () -> String = { "a-batch" },
     ) = DefaultMediaSender(
         preProcessor = preProcessor,

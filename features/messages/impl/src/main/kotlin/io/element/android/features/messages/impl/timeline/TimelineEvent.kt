@@ -41,6 +41,13 @@ sealed interface TimelineEvent {
     data class ShowSendFailureDialog(val event: TimelineItem.Event) : TimelineItemEvent
     data object HideSendFailureDialog : TimelineEvent
 
+    /**
+     * Lattice: the retry button of a media message of one's own that could not be sent. One that failed on the way (the
+     * network, the server) is sent again at once; one that only the user can settle (an identity to accept, a file that
+     * is gone) explains itself first, as a tap on its error does.
+     */
+    data class RetryMediaUpload(val event: TimelineItem.Event) : TimelineItemEvent
+
     data class ComputeVerifiedUserSendFailure(val event: TimelineItem.Event) : TimelineItemEvent
     data class ShowShieldDialog(val messageShieldData: MessageShieldData) : TimelineItemEvent
     data class LoadMore(val direction: Timeline.PaginationDirection) : TimelineItemEvent

@@ -241,6 +241,8 @@ Compose:
       - LocalSdkIntVersionProvider
       - LocalTimelineEventRendererConfig
       - LocalMentionDisplayNames
+      # Lattice: how far the media of a bubble of one's own is uploaded, from the bubble to its picture or file.
+      - LocalMediaUpload
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

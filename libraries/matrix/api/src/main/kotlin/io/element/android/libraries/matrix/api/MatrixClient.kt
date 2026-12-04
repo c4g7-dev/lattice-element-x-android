@@ -13,6 +13,7 @@ import io.element.android.libraries.matrix.api.analytics.SdkStoreSizes
 import io.element.android.libraries.matrix.api.core.DeviceId
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.MatrixPatterns
+import io.element.android.libraries.matrix.api.core.ProgressCallback
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
@@ -337,9 +338,10 @@ interface MatrixClient : ClientUrlContentFetcher {
      *
      * @param mimeType the MIME type of the content being uploaded.
      * @param data the raw bytes to upload.
+     * @param progressCallback told how far the upload is, if given (Lattice).
      * @return the `mxc://` URI the content is now available at.
      */
-    suspend fun uploadMedia(mimeType: String, data: ByteArray): Result<String>
+    suspend fun uploadMedia(mimeType: String, data: ByteArray, progressCallback: ProgressCallback? = null): Result<String>
 
     /**
      * Returns the latest [RoomInfo] of a room, if known to the client, or `null` if the room is unknown.
