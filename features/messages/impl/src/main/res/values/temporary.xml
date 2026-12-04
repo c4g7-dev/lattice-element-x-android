@@ -4,9 +4,9 @@
     <string name="screen_room_attachment_tray_a11y_remove">Remove %1$s</string>
     <string name="screen_room_attachment_tray_a11y_sending">Sending %1$s</string>
     <string name="screen_room_attachment_tray_a11y_retry">Send %1$s again</string>
-    <string name="screen_room_media_upload_percent">%1$d %%</string>
+    <string name="screen_room_media_upload_percent">%1$d%%</string>
     <string name="screen_room_media_upload_retry">Retry</string>
-    <string name="screen_room_media_upload_a11y_progress">Uploading, %1$d %%</string>
+    <string name="screen_room_media_upload_a11y_progress">Uploading, %1$d%%</string>
     <string name="screen_room_media_upload_a11y_waiting">Waiting to upload</string>
     <string name="screen_room_media_upload_a11y_retry">Not sent. Send it again</string>
     <string name="screen_room_attachment_tray_not_sent">Not sent</string>
