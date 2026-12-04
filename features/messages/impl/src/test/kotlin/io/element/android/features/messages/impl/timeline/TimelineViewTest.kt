@@ -10,6 +10,7 @@
 
 package io.element.android.features.messages.impl.timeline
 
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -22,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.test.core.app.ApplicationProvider
+import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.timeline.components.MessageShieldData
 import io.element.android.features.messages.impl.timeline.components.aCriticalShield
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
@@ -118,9 +121,33 @@ class TimelineViewTest : RobolectricTest() {
         eventsRecorder.assertSingle(TimelineEvent.OnScrollFinished(firstIndex = 0))
         eventsRecorder.clear()
 
-        val contentDescription = activity!!.getString(CommonStrings.a11y_jump_to_bottom)
-        onNodeWithContentDescription(contentDescription).performClick()
+        // Lattice: the newest messages are not loaded: the bar above the composer, not the round button.
+        onNodeWithText(string(R.string.screen_room_jump_bar_older_messages)).assertIsDisplayed()
+        onNodeWithText(string(R.string.screen_room_jump_bar_jump_to_present)).performClick()
         eventsRecorder.assertSingle(TimelineEvent.JumpToLive)
+    }
+
+    @Test
+    fun `unread messages above show a bar with their number, and Mark as read marks them read`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<TimelineEvent>()
+        val timelineItems = persistentListOf<TimelineItem>(
+            aTimelineItemEvent(content = aTimelineItemTextContent()),
+            aTimelineItemEvent(content = aTimelineItemTextContent()).copy(sentTime = "14:32"),
+        )
+        setTimelineView(
+            state = aTimelineState(
+                timelineItems = timelineItems,
+                displayJumpToUnread = true,
+                // The read marker is past the loaded items: it is not on the screen.
+                jumpToUnread = JumpToUnreadState.InWindow(index = timelineItems.size),
+                unreadMessagesCount = 12,
+                eventSink = eventsRecorder,
+            ),
+        )
+        eventsRecorder.clear()
+        onNodeWithText("12 new messages since 14:32").assertIsDisplayed()
+        onNodeWithText(string(CommonStrings.action_mark_as_read)).performClick()
+        eventsRecorder.assertSingle(TimelineEvent.MarkAllAsRead)
     }
 
     @Test
@@ -345,3 +372,5 @@ private fun AndroidComposeUiTest<ComponentActivity>.setTimelineView(
         )
     }
 }
+
+private fun string(resId: Int): String = ApplicationProvider.getApplicationContext<Context>().getString(resId)

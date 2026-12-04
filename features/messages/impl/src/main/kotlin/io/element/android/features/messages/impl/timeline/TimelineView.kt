@@ -17,6 +17,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +26,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -65,6 +67,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
@@ -83,7 +86,11 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureView
 import io.element.android.features.messages.impl.timeline.components.FloatingDateBadgeOverlay
+import io.element.android.features.messages.impl.timeline.components.JumpToPresentBar
 import io.element.android.features.messages.impl.timeline.components.TimelineItemRow
+import io.element.android.features.messages.impl.timeline.components.UnreadMessagesBar
+import io.element.android.features.messages.impl.timeline.components.firstUnreadSentTime
+import io.element.android.features.messages.impl.timeline.components.isFarFromPresent
 import io.element.android.features.messages.impl.timeline.components.toText
 import io.element.android.features.messages.impl.timeline.di.LocalTimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.di.aFakeTimelineItemPresenterFactories
@@ -111,6 +118,7 @@ import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.delay
@@ -149,6 +157,8 @@ fun TimelineView(
     fun clearFocusRequestState() {
         state.eventSink(TimelineEvent.ClearFocusRequestState)
     }
+
+    var unreadBarHeight by remember { mutableStateOf(0.dp) }
 
     fun onScrollFinishAt(firstVisibleIndex: Int) {
         state.eventSink(TimelineEvent.OnScrollFinished(firstVisibleIndex))
@@ -281,18 +291,23 @@ fun TimelineView(
                     focusRequestState = state.focusRequestState,
                     displayJumpToUnread = state.displayJumpToUnread,
                     jumpToUnread = state.jumpToUnread,
+                    unreadMessagesCount = state.unreadMessagesCount,
+                    timelineItems = state.timelineItems,
                     onScrollFinishAt = ::onScrollFinishAt,
                     onJumpToLive = ::onJumpToLive,
                     onFocusEventRender = ::onFocusEventRender,
                     onMarkAllAsRead = ::onMarkAllAsRead,
                     onFocusOnEvent = ::onFocusOnEvent,
+                    topOffset = floatingDateTopOffset,
+                    onUnreadBarHeightChange = { unreadBarHeight = it },
                 )
 
                 FloatingDateBadgeOverlay(
                     lazyListState = lazyListState,
                     timelineItems = state.timelineItems,
                     isLive = state.isLive,
-                    topOffset = floatingDateTopOffset,
+                    // Lattice: below the bar of unread messages while it is shown.
+                    topOffset = floatingDateTopOffset + unreadBarHeight,
                 )
             }
         }
@@ -372,13 +387,18 @@ private fun BoxScope.TimelineScrollHelper(
     focusRequestState: FocusRequestState,
     displayJumpToUnread: Boolean,
     jumpToUnread: JumpToUnreadState,
+    unreadMessagesCount: Int,
+    timelineItems: ImmutableList<TimelineItem>,
     onScrollFinishAt: (Int) -> Unit,
     onJumpToLive: () -> Unit,
     onFocusEventRender: () -> Unit,
     onMarkAllAsRead: () -> Unit,
     onFocusOnEvent: (EventId) -> Unit,
+    topOffset: Dp,
+    onUnreadBarHeightChange: (Dp) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
     val isScrollFinished by remember { derivedStateOf { !lazyListState.isScrollInProgress } }
     val canAutoScroll by remember {
         derivedStateOf {
@@ -401,6 +421,15 @@ private fun BoxScope.TimelineScrollHelper(
         }
     }
     val isJumpToBottomVisible = !canAutoScroll || forceJumpToBottomVisibility || !isLive
+    // Lattice: far back, a bar above the composer takes the place of the round button.
+    val isFarFromPresent by remember(isLive) {
+        derivedStateOf {
+            !isLive || isFarFromPresent(lazyListState.firstVisibleItemIndex, lazyListState.layoutInfo.visibleItemsInfo.size)
+        }
+    }
+    val firstUnreadSentTime = remember(jumpToUnread, timelineItems) {
+        (jumpToUnread as? JumpToUnreadState.InWindow)?.let { timelineItems.firstUnreadSentTime(it.index) }
+    }
     var jumpToLiveHandled by remember { mutableStateOf(true) }
 
     /**
@@ -471,35 +500,56 @@ private fun BoxScope.TimelineScrollHelper(
         }
     }
 
-    Column(
+    // Lattice: unread messages above, a bar along the top, as in Discord and Lattice's desktop app.
+    // Below the banners at the top of the room, such as the pinned messages.
+    AnimatedVisibility(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = topOffset),
+        visible = isJumpToUnreadVisible,
+        enter = slideInVertically(animationSpec = tween(220)) { -it } + fadeIn(animationSpec = tween(220)),
+        exit = slideOutVertically(animationSpec = tween(180)) { -it } + fadeOut(animationSpec = tween(180)),
+    ) {
+        val latestOnUnreadBarHeightChange by rememberUpdatedState(onUnreadBarHeightChange)
+        DisposableEffect(Unit) {
+            onDispose { latestOnUnreadBarHeightChange(0.dp) }
+        }
+        UnreadMessagesBar(
+            count = unreadMessagesCount,
+            sinceTime = firstUnreadSentTime,
+            onJumpToFirstUnread = ::jumpToReadMarker,
+            onMarkAsRead = onMarkAllAsRead,
+            modifier = Modifier.onSizeChanged { latestOnUnreadBarHeightChange(with(density) { it.height.toDp() }) },
+        )
+    }
+    val hasNewMessagesBelow = displayJumpToUnread && newEventState is NewEventState.FromOther
+    AnimatedVisibility(
+        modifier = Modifier.align(Alignment.BottomCenter),
+        visible = isJumpToBottomVisible && isFarFromPresent,
+        enter = slideInVertically(animationSpec = tween(220)) { it } + fadeIn(animationSpec = tween(220)),
+        exit = slideOutVertically(animationSpec = tween(180)) { it } + fadeOut(animationSpec = tween(180)),
+    ) {
+        JumpToPresentBar(
+            hasNewMessages = hasNewMessagesBelow,
+            onJumpToPresent = ::jumpToBottom,
+        )
+    }
+    // A little way up, the round button.
+    Box(
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(end = 24.dp, bottom = 16.dp)
     ) {
         JumpToPositionButton(
-            icon = CompoundIcons.ChevronUp(),
-            contentDescription = stringResource(id = CommonStrings.a11y_jump_to_unread_messages),
-            modifier = Modifier.padding(bottom = 12.dp),
-            isVisible = isJumpToUnreadVisible,
-            hasUnread = true,
-            onClick = ::jumpToReadMarker,
+            icon = CompoundIcons.ChevronDown(),
+            contentDescription = stringResource(id = CommonStrings.a11y_jump_to_bottom),
+            isVisible = isJumpToBottomVisible && !isFarFromPresent,
+            hasUnread = hasNewMessagesBelow,
+            onClick = ::jumpToBottom,
             onMarkAsRead = onMarkAllAsRead,
-            testTag = TestTags.jumpToUnreadButton,
+            testTag = TestTags.jumpToBottomButton,
+            dotAlignment = Alignment.BottomCenter,
         )
-        // Reserves space for the jump to bottom button so the jump to unread button above
-        // stays in the same position regardless of whether the jump to bottom button is visible.
-        Box(modifier = Modifier.size(36.dp)) {
-            JumpToPositionButton(
-                icon = CompoundIcons.ChevronDown(),
-                contentDescription = stringResource(id = CommonStrings.a11y_jump_to_bottom),
-                isVisible = isJumpToBottomVisible,
-                hasUnread = displayJumpToUnread && newEventState is NewEventState.FromOther,
-                onClick = ::jumpToBottom,
-                onMarkAsRead = onMarkAllAsRead,
-                testTag = TestTags.jumpToBottomButton,
-                dotAlignment = Alignment.BottomCenter,
-            )
-        }
     }
 }
 
@@ -713,6 +763,7 @@ private fun TimelineViewWithReadMarker(
                 // represents: the user has scrolled past the read marker, so it's no longer in
                 // view. The actual scroll target doesn't matter for a static preview.
                 jumpToUnread = if (hasUnreadAbove) JumpToUnreadState.InWindow(timelineItems.size) else JumpToUnreadState.Hidden,
+                unreadMessagesCount = if (hasUnreadAbove) 12 else 0,
                 newEventState = if (hasUnreadBelow) NewEventState.FromOther else NewEventState.None,
             ),
             timelineProtectionState = aTimelineProtectionState(),

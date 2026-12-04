@@ -530,6 +530,7 @@ class TimelinePresenter(
             displayThreadSummaries = displayThreadSummaries,
             displayJumpToUnread = displayJumpToUnread,
             jumpToUnread = jumpToUnread.value,
+            unreadMessagesCount = roomInfo.numUnreadMessages.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
             selectionState = selectionState.value,
             useNewTimelineEventRenderer = useNewTimelineEventRenderer,
             eventSink = ::handleEvent,
