@@ -43,7 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -138,10 +140,6 @@ fun TextComposer(
     isInThreadTimeline: Boolean = false,
     onAddEmoji: (() -> Unit)? = null,
 ) {
-    // InterCom: the height of the field with one line of text, which places the buttons, see ComposerMetrics.
-    val fontScale = LocalDensity.current.fontScale
-    val fieldHeight = remember(fontScale) { ComposerFieldHeight(ComposerMetrics.estimatedFieldHeight(fontScale)) }
-
     val markdown = state.currentMarkdown()
 
     val onPlayVoiceMessageClick = {
@@ -219,7 +217,7 @@ fun TextComposer(
                     onResetComposerMode = onResetComposerMode,
                     isTextEmpty = state.state.text.value().isEmpty(),
                     trailingContent = onAddEmoji?.let { onClick ->
-                        @Composable { AddEmojiButton(fieldHeight = fieldHeight, onClick = onClick) }
+                        @Composable { AddEmojiButton(onClick = onClick) }
                     },
                 ) {
                     MarkdownTextInput(
@@ -423,10 +421,6 @@ fun TextComposer(
             onDeleteVoiceMessage = onDeleteVoiceMessage,
             onVoiceRecorderEvent = onVoiceRecorderEvent,
             onResetComposerMode = onResetComposerMode,
-            fieldHeight = fieldHeight,
-            // Read when the field is measured, not when the composer was composed: the text input's view can be laid
-            // out with its new text before the composer is composed again with it.
-            isFieldEmpty = { state.currentMarkdown().isEmpty() },
         )
     }
 
@@ -477,22 +471,17 @@ private fun StandardLayout(
     onDeleteVoiceMessage: () -> Unit,
     onVoiceRecorderEvent: (VoiceMessageRecorderEvent) -> Unit,
     onResetComposerMode: () -> Unit,
-    fieldHeight: ComposerFieldHeight,
-    isFieldEmpty: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // InterCom: the buttons beside the field stand on the centre line of its last line of text, whatever the
-    // size of the font, see ComposerMetrics.
-    val density = LocalDensity.current
-    val sideButtonBottomPadding = ComposerMetrics.sideButtonBottomPadding(fieldHeight.value)
-    val measuresField = voiceMessageState is VoiceMessageState.Idle && composerMode !is MessageComposerMode.Special
+    // Lattice: the buttons beside the field have their centres on the line of its text, the middle of the field with
+    // one line and its last line with more, in the same layout pass that places the text, see ComposerMetrics.
     Column(modifier = modifier) {
         if (isRoomEncrypted == false) {
             Spacer(Modifier.height(16.dp))
             NotEncryptedBadge()
             Spacer(Modifier.height(4.dp))
         }
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row {
             when (composerMode) {
                 is MessageComposerMode.Attachment -> {
                     Spacer(modifier = Modifier.width(12.dp))
@@ -505,8 +494,9 @@ private fun StandardLayout(
                     // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
                     IconButton(
                         modifier = Modifier
-                            .padding(top = 5.dp, bottom = sideButtonBottomPadding, start = 3.dp, end = endPadding)
-                            .size(48.dp),
+                            .alignBy(ComposerMetrics::middle)
+                            .padding(start = 3.dp, end = endPadding)
+                            .size(ComposerMetrics.sideButtonSize),
                         onClick = {
                             if (voiceMessageState is VoiceMessageState.Idle) {
                                 onAddAttachment()
@@ -545,11 +535,9 @@ private fun StandardLayout(
             }
             Box(
                 modifier = Modifier
+                    .alignBy(ComposerMetrics::lastLineCentreOrMiddle)
                     .padding(bottom = 8.dp, top = 8.dp)
                     .weight(1f)
-                    .onSizeChanged { size ->
-                        if (measuresField) fieldHeight.onMeasured(with(density) { size.height.toDp() }, isEmpty = isFieldEmpty())
-                    }
             ) {
                 val movableVoiceRecording = remember { movableContentOf { voiceRecording() } }
                 if (voiceMessageState is VoiceMessageState.Idle) {
@@ -570,8 +558,9 @@ private fun StandardLayout(
             val endButtonContentDescription = stringResource(endButtonParams.endButtonContentDescriptionResId)
             IconButton(
                 modifier = Modifier
-                    .padding(bottom = sideButtonBottomPadding, top = 5.dp, end = 6.dp, start = 6.dp)
-                    .size(48.dp)
+                    .alignBy(ComposerMetrics::middle)
+                    .padding(end = 6.dp, start = 6.dp)
+                    .size(ComposerMetrics.sideButtonSize)
                     .clearAndSetSemantics {
                         contentDescription = endButtonContentDescription
                         onClick(null, null)
@@ -681,7 +670,7 @@ private fun TextInputBox(
     val borderColor = ElementTheme.colors.borderDisabled
     val roundedCorners = textInputRoundedCornerShape(composerMode = composerMode)
 
-    Column(
+    ComposerFieldLayout(
         modifier = Modifier
             .clip(roundedCorners)
             .border(0.5.dp, borderColor, roundedCorners)
@@ -690,59 +679,129 @@ private fun TextInputBox(
             .fillMaxSize()
             .testTag(TestTags.composerField)
             .then(modifier),
+        header = {
+            if (composerMode is MessageComposerMode.Special) {
+                ComposerModeView(
+                    composerMode = composerMode,
+                    onResetComposerMode = onResetComposerMode,
+                )
+            } else {
+                // Top padding for the message composer box
+                Spacer(Modifier.height(4.dp))
+            }
+        },
+        trailing = trailingContent,
     ) {
-        if (composerMode is MessageComposerMode.Special) {
-            ComposerModeView(
-                composerMode = composerMode,
-                onResetComposerMode = onResetComposerMode,
-            )
-        } else {
-            // Top padding for the message composer box
-            Spacer(Modifier.height(4.dp))
-        }
-
-        Row(verticalAlignment = Alignment.Bottom) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 1.dp, bottom = 4.dp, start = 12.dp, end = if (trailingContent != null) 0.dp else 12.dp)
-                    .weight(1f)
-                    .then(Modifier.testTag(TestTags.textEditor)),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                textInput()
-                if (isTextEmpty && composerMode.showCaptionCompatibilityWarning()) {
-                    var showBottomSheet by remember { mutableStateOf(false) }
-                    Icon(
-                        modifier = Modifier
-                            .clickable { showBottomSheet = true }
-                            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
-                            .align(Alignment.CenterEnd),
-                        imageVector = CompoundIcons.InfoSolid(),
-                        tint = ElementTheme.colors.iconCriticalPrimary,
-                        contentDescription = stringResource(CommonStrings.a11y_info),
+        Box(
+            modifier = Modifier
+                .padding(top = 1.dp, bottom = 4.dp, start = 12.dp, end = if (trailingContent != null) 0.dp else 12.dp)
+                .then(Modifier.testTag(TestTags.textEditor)),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            textInput()
+            if (isTextEmpty && composerMode.showCaptionCompatibilityWarning()) {
+                var showBottomSheet by remember { mutableStateOf(false) }
+                Icon(
+                    modifier = Modifier
+                        .clickable { showBottomSheet = true }
+                        .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+                        .align(Alignment.CenterEnd),
+                    imageVector = CompoundIcons.InfoSolid(),
+                    tint = ElementTheme.colors.iconCriticalPrimary,
+                    contentDescription = stringResource(CommonStrings.a11y_info),
+                )
+                if (showBottomSheet) {
+                    CaptionWarningBottomSheet(
+                        onDismiss = { showBottomSheet = false },
                     )
-                    if (showBottomSheet) {
-                        CaptionWarningBottomSheet(
-                            onDismiss = { showBottomSheet = false },
-                        )
-                    }
                 }
             }
-            trailingContent?.invoke()
+        }
+    }
+}
+
+/**
+ * Lattice: the composer's field. From the top, the [header] (what is replied to or edited, or a little space), then
+ * the [text] and, after it, the [trailing] content (the emoji button) with its middle on the text's last line, see
+ * [ComposerMetrics]. Where the field is taller than what is in it (its least height), what is in it stays in its
+ * middle, as far from the top as from the bottom. The layout gives on the line of the text as
+ * [ComposerMetrics.LastLineCentre], for the buttons beside the field.
+ *
+ * Not a column and a row aligned by the line: the row beside the field reads the line while it is measured, and
+ * Compose places the field early to work it out; a child moved in that early placement (the emoji button, when the
+ * text grew a line) was not placed again for real and stayed where it was. This layout reads its coordinates while it
+ * places its children: they are not known in that early placement, and reading them makes Compose place it again.
+ */
+@Composable
+private fun ComposerFieldLayout(
+    header: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+    text: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf(header, text, trailing ?: {}),
+        modifier = modifier,
+    ) { (headerMeasurables, textMeasurables, trailingMeasurables), constraints ->
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val headerPlaceables = headerMeasurables.map { it.measure(looseConstraints) }
+        val headerHeight = headerPlaceables.sumOf { it.height }
+        // The width the trailing content wants, asked rather than measured: when the composer's height is worked out
+        // from its children's intrinsic heights, a child measured is as wide as it is let be.
+        val trailingWidth = (trailingMeasurables.maxOfOrNull { it.maxIntrinsicWidth(constraints.maxHeight) } ?: 0)
+            .coerceAtMost(constraints.maxWidth)
+        val trailingPlaceables = trailingMeasurables.map { it.measure(looseConstraints.copy(maxWidth = trailingWidth)) }
+        val textMaxHeight = if (constraints.hasBoundedHeight) (constraints.maxHeight - headerHeight).coerceAtLeast(0) else Constraints.Infinity
+        val textConstraints = if (constraints.hasBoundedWidth) {
+            val textWidth = (constraints.maxWidth - trailingWidth).coerceAtLeast(0)
+            Constraints(minWidth = textWidth, maxWidth = textWidth, maxHeight = textMaxHeight)
+        } else {
+            Constraints(maxHeight = textMaxHeight)
+        }
+        val textPlaceable = textMeasurables.single().measure(textConstraints)
+        val rowHeight = maxOf(textPlaceable.height, trailingPlaceables.maxOfOrNull { it.height } ?: 0)
+        val width = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            maxOf(headerPlaceables.maxOfOrNull { it.width } ?: 0, textPlaceable.width + trailingWidth)
+        }
+        val height = (headerHeight + rowHeight).coerceIn(constraints.minHeight, constraints.maxHeight)
+        val top = ((height - headerHeight - rowHeight) / 2).coerceAtLeast(0)
+        val textTop = top + headerHeight
+        val textLine = textPlaceable[ComposerMetrics.LastLineCentre]
+        val line = if (textLine == AlignmentLine.Unspecified) textPlaceable.height / 2 else textLine
+        val alignmentLines: Map<AlignmentLine, Int> = if (textLine == AlignmentLine.Unspecified) {
+            emptyMap()
+        } else {
+            mapOf(ComposerMetrics.LastLineCentre to textTop + textLine)
+        }
+        layout(width, height, alignmentLines) {
+            // Null in the early placement, see above: reading them is what matters.
+            coordinates
+            var y = top
+            headerPlaceables.forEach { placeable ->
+                placeable.placeRelative(0, y)
+                y += placeable.height
+            }
+            textPlaceable.placeRelative(0, textTop)
+            trailingPlaceables.forEach { placeable ->
+                val trailingTop = (line - placeable.height / 2).coerceIn(0, (rowHeight - placeable.height).coerceAtLeast(0))
+                placeable.placeRelative(width - trailingWidth, textTop + trailingTop)
+            }
         }
     }
 }
 
 @Composable
-private fun AddEmojiButton(fieldHeight: ComposerFieldHeight, onClick: () -> Unit) {
-    // The box is sized exactly to one line of the text input at the default font size (34 dp plus the 4 dp
-    // bottom padding), so the button neither expands the composer nor drifts off the centre line of the text.
-    // InterCom: where the line is taller, the box is lifted to its centre, and the button is 48 dp like the
-    // ones beside the field: it overflows the box by equal margins while retaining its full touch target.
+private fun AddEmojiButton(onClick: () -> Unit) {
+    // The box is sized exactly to one line of the text input at the default font size, so the button does not
+    // expand the composer. Lattice: its centre is on the last line of the text, see TextAndTrailingContent, and the
+    // button is 48 dp like the ones beside the field: it overflows the box by equal margins while retaining its full
+    // touch target.
     Box(
         modifier = Modifier
-            .padding(end = 2.dp, bottom = ComposerMetrics.emojiButtonBottomPadding(fieldHeight.value))
-            .size(width = 40.dp, height = ComposerMetrics.emojiButtonBoxHeight),
+            .padding(end = 2.dp)
+            .size(width = 40.dp, height = 34.dp),
         contentAlignment = Alignment.Center,
     ) {
         IconButton(

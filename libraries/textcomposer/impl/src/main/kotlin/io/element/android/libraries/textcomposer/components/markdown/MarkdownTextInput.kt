@@ -19,8 +19,10 @@ import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.text.getSpans
@@ -33,7 +35,9 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.testtags.TestTags
+import io.element.android.libraries.textcomposer.ComposerMetrics
 import io.element.android.libraries.textcomposer.ElementRichTextEditorStyle
+import io.element.android.libraries.textcomposer.lastLineCentre
 import io.element.android.libraries.textcomposer.mentions.LocalMentionSpanUpdater
 import io.element.android.libraries.textcomposer.mentions.MentionSpan
 import io.element.android.libraries.textcomposer.model.MarkdownTextEditorState
@@ -55,6 +59,53 @@ fun MarkdownTextInput(
     onReceiveSuggestion: (Suggestion?) -> Unit,
     richTextEditorStyle: RichTextEditorStyle,
     onSelectRichContent: ((Uri) -> Unit)?,
+) {
+    // Lattice: the edit text, for where its last line is, see ComposerMetrics.LastLineCentre.
+    val editTextHolder = remember { EditTextHolder() }
+
+    Layout(
+        modifier = Modifier
+            .padding(top = 5.dp, bottom = 6.dp)
+            .fillMaxWidth(),
+        content = {
+            MarkdownEditTextView(
+                state = state,
+                placeholder = placeholder,
+                placeholderColor = placeholderColor,
+                onTyping = onTyping,
+                onSendMessage = onSendMessage,
+                onReceiveSuggestion = onReceiveSuggestion,
+                richTextEditorStyle = richTextEditorStyle,
+                onSelectRichContent = onSelectRichContent,
+                editTextHolder = editTextHolder,
+            )
+        },
+    ) { measurables, constraints ->
+        val placeable = measurables.single().measure(constraints)
+        val lastLineCentre = editTextHolder.editText?.lastLineCentre() ?: placeable.height.div(2)
+        layout(placeable.width, placeable.height, mapOf(ComposerMetrics.LastLineCentre to lastLineCentre)) {
+            placeable.placeRelative(0, 0)
+        }
+    }
+}
+
+/** Lattice: the edit text of a [MarkdownTextInput], once it was created. Not state: it is read while measuring. */
+private class EditTextHolder {
+    var editText: MarkdownEditText? = null
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun MarkdownEditTextView(
+    state: MarkdownTextEditorState,
+    placeholder: String,
+    placeholderColor: androidx.compose.ui.graphics.Color,
+    onTyping: (Boolean) -> Unit,
+    onSendMessage: () -> Unit,
+    onReceiveSuggestion: (Suggestion?) -> Unit,
+    richTextEditorStyle: RichTextEditorStyle,
+    onSelectRichContent: ((Uri) -> Unit)?,
+    editTextHolder: EditTextHolder,
 ) {
     // Copied from io.element.android.wysiwyg.internal.utils.UriContentListener
     class ReceiveUriContentListener(
@@ -82,11 +133,10 @@ fun MarkdownTextInput(
     val mentionSpanUpdater = LocalMentionSpanUpdater.current
 
     AndroidView(
-        modifier = Modifier
-            .padding(top = 5.dp, bottom = 6.dp)
-            .fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         factory = { context ->
             MarkdownEditText(context).apply {
+                editTextHolder.editText = this
                 tag = TestTags.plainTextEditor.value // Needed for UI tests
                 setPadding(0)
                 setBackgroundColor(Color.TRANSPARENT)
