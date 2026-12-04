@@ -103,6 +103,7 @@ class LabsPresenter(
                     FeatureFlags.Threads -> CompoundIcons.Threads()
                     FeatureFlags.SendGalleryMessages -> CompoundIcons.Image()
                     FeatureFlags.Knock -> CompoundIcons.AskToJoin()
+                    FeatureFlags.AttachmentTray -> CompoundIcons.Attachment()
                     else -> null
                 }
                 remember(enabledFeature) {

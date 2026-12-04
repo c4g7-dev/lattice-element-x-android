@@ -139,6 +139,8 @@ fun TextComposer(
     showTextFormatting: Boolean = false,
     isInThreadTimeline: Boolean = false,
     onAddEmoji: (() -> Unit)? = null,
+    // Lattice: items wait in the attachment tray above the composer: the send button sends them, also without text.
+    hasAttachments: Boolean = false,
 ) {
     val markdown = state.currentMarkdown()
 
@@ -165,7 +167,7 @@ fun TextComposer(
     } else {
         stringResource(id = R.string.rich_text_editor_composer_placeholder)
     }
-    val canSendTextMessage = markdown.isNotBlank() || composerMode is MessageComposerMode.Attachment
+    val canSendTextMessage = markdown.isNotBlank() || composerMode is MessageComposerMode.Attachment || hasAttachments
 
     val textInput: @Composable () -> Unit = when (state) {
         is TextEditorState.Rich -> {

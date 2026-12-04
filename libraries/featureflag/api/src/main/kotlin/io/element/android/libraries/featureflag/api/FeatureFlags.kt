@@ -140,6 +140,15 @@ enum class FeatureFlags(
         isFinished = false,
         isInLabs = true,
     ),
+    AttachmentTray(
+        key = "feature.intercom_attachment_tray",
+        title = "Attachment tray",
+        // Lattice: on by default. Off, a picked item opens the preview screen and is sent from there, as in Element.
+        description = "Keep the items picked from the composer's + above it, to be sent with the next message.",
+        defaultValue = { true },
+        isFinished = false,
+        isInLabs = true,
+    ),
     Knock(
         key = "feature.knock",
         title = "Ask to join",

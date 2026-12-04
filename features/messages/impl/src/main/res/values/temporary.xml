@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: the attachment tray above the composer. English only; these strings are not part of Element's Localazy project. -->
+    <string name="screen_room_attachment_tray_a11y_remove">Remove %1$s</string>
+    <string name="screen_room_attachment_tray_a11y_sending">Sending %1$s</string>
+    <string name="screen_room_attachment_tray_not_sent">Not sent</string>
+    <string name="screen_room_attachment_tray_too_large">Too large</string>
+    <string name="screen_room_attachment_tray_send_failed">Some attachments could not be sent. Press send to try again.</string>
+</resources>

@@ -31,8 +31,13 @@ data class MessageComposerState(
     val resolveMentionDisplay: (String, String) -> TextDisplay,
     val resolveAtRoomMentionDisplay: () -> TextDisplay,
     val slashCommandAction: AsyncAction<Unit>,
+    /** Lattice: the items in the attachment tray, sent with the next message. */
+    val attachments: ImmutableList<ComposerAttachment>,
     val eventSink: (MessageComposerEvent) -> Unit,
-)
+) {
+    /** Lattice: whether the send button sends the attachment tray, also without text. */
+    val canSendAttachments: Boolean get() = !mode.isEditing && attachments.any { it.canBeSent }
+}
 
 sealed interface ComposerEmojiPickerState {
     data object Hidden : ComposerEmojiPickerState

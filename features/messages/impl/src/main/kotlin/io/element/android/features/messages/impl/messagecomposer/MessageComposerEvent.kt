@@ -41,4 +41,7 @@ sealed interface MessageComposerEvent {
     data class InsertSuggestion(val resolvedSuggestion: ResolvedSuggestion) : MessageComposerEvent
     data object SaveDraft : MessageComposerEvent
     data object ClearSlashError : MessageComposerEvent
+
+    /** Lattice: the ✕ of an item in the attachment tray. */
+    data class RemoveAttachment(val id: Long) : MessageComposerEvent
 }

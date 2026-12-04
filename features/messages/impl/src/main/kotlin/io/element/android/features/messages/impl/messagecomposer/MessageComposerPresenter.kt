@@ -35,12 +35,15 @@ import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
 import io.element.android.features.messages.impl.MessagesNavigator
+import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
+import io.element.android.libraries.androidutils.file.TemporaryUriDeleter
+import io.element.android.libraries.androidutils.file.safeDelete
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
@@ -74,8 +77,12 @@ import io.element.android.libraries.matrix.ui.messages.reply.content
 import io.element.android.libraries.matrix.ui.messages.reply.eventId
 import io.element.android.libraries.matrix.ui.messages.reply.map
 import io.element.android.libraries.mediapickers.api.PickerProvider
+import io.element.android.libraries.mediaupload.api.MaxUploadSizeProvider
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
+import io.element.android.libraries.mediaupload.api.MediaUploadInfo
+import io.element.android.libraries.mediaupload.api.allFiles
+import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import io.element.android.libraries.mediaviewer.api.local.LocalMediaFactory
 import io.element.android.libraries.permissions.api.PermissionsEvent
 import io.element.android.libraries.permissions.api.PermissionsPresenter
@@ -144,6 +151,8 @@ class MessageComposerPresenter(
     private val pillificationHelper: TextPillificator,
     private val suggestionsProcessor: SuggestionsProcessor,
     private val mediaOptimizationConfigProvider: MediaOptimizationConfigProvider,
+    private val maxUploadSizeProvider: MaxUploadSizeProvider,
+    private val temporaryUriDeleter: TemporaryUriDeleter,
     private val notificationConversationService: NotificationConversationService,
     private val slashCommandService: SlashCommandService,
     private val featureFlagService: FeatureFlagService,
@@ -171,6 +180,9 @@ class MessageComposerPresenter(
     private var pendingEvent: MessageComposerEvent? = null
     private val suggestionSearchTrigger = MutableStateFlow<Suggestion?>(null)
 
+    // Lattice: kept by the presenter, so that it outlives the composer's composition while its items are sent.
+    private val attachmentTray = ComposerAttachmentTray()
+
     // Used to disable some UI related elements in tests
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     internal var isTesting: Boolean = false
@@ -197,24 +209,26 @@ class MessageComposerPresenter(
 
         val isSendGalleryMessagesEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.SendGalleryMessages)
             .collectAsState(initial = false)
+        val isAttachmentTrayEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.AttachmentTray)
+            .collectAsState(initial = true)
 
         val galleryMediaPicker = mediaPickerProvider.registerGalleryPicker { uri, mimeType ->
-            localCoroutineScope.handlePickedMedia(uri, mimeType)
+            localCoroutineScope.handlePickedMedia(uri, mimeType, toTray = isAttachmentTrayEnabled)
         }
         val galleryMultiMediaPicker = mediaPickerProvider.registerGalleryMultiPicker { uris ->
-            localCoroutineScope.handlePickedMediaList(uris)
+            localCoroutineScope.handlePickedMediaList(uris, toTray = isAttachmentTrayEnabled)
         }
         val filesPicker = mediaPickerProvider.registerFileMultiPicker(AnyMimeTypes) { uris ->
-            localCoroutineScope.handlePickedMediaList(uris, sendAsFile = true)
+            localCoroutineScope.handlePickedMediaList(uris, sendAsFile = true, toTray = isAttachmentTrayEnabled)
         }
         val fileSinglePicker = mediaPickerProvider.registerFilePicker(AnyMimeTypes) { uri, mimeType ->
-            localCoroutineScope.handlePickedMedia(uri, mimeType ?: MimeTypes.OctetStream, sendAsFile = true)
+            localCoroutineScope.handlePickedMedia(uri, mimeType ?: MimeTypes.OctetStream, sendAsFile = true, toTray = isAttachmentTrayEnabled)
         }
         val cameraPhotoPicker = mediaPickerProvider.registerCameraPhotoPicker { uri ->
-            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Jpeg)
+            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Jpeg, toTray = isAttachmentTrayEnabled)
         }
         val cameraVideoPicker = mediaPickerProvider.registerCameraVideoPicker { uri ->
-            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Mp4)
+            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Mp4, toTray = isAttachmentTrayEnabled)
         }
         val isFullScreen = rememberSaveable {
             mutableStateOf(false)
@@ -292,11 +306,23 @@ class MessageComposerPresenter(
                     }
                 }
                 is MessageComposerEvent.SendMessage -> {
-                    sessionCoroutineScope.sendMessage(
-                        markdownTextEditorState = markdownTextEditorState,
-                        richTextEditorState = richTextEditorState,
-                        slashCommandAction = slashCommandAction,
-                    )
+                    val attachments = attachmentTray.items.filter { it.canBeSent }
+                    if (attachments.isNotEmpty() && !messageComposerContext.composerMode.isEditing) {
+                        sessionCoroutineScope.sendWithAttachments(
+                            attachments = attachments,
+                            markdownTextEditorState = markdownTextEditorState,
+                            richTextEditorState = richTextEditorState,
+                        )
+                    } else {
+                        sessionCoroutineScope.sendMessage(
+                            markdownTextEditorState = markdownTextEditorState,
+                            richTextEditorState = richTextEditorState,
+                            slashCommandAction = slashCommandAction,
+                        )
+                    }
+                }
+                is MessageComposerEvent.RemoveAttachment -> {
+                    attachmentTray.remove(event.id)?.let { temporaryUriDeleter.delete(it.localMedia.uri) }
                 }
                 is MessageComposerEvent.SendUri -> {
                     val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
@@ -461,6 +487,7 @@ class MessageComposerPresenter(
             resolveMentionDisplay = resolveMentionDisplay,
             resolveAtRoomMentionDisplay = resolveAtRoomMentionDisplay,
             slashCommandAction = slashCommandAction.value,
+            attachments = attachmentTray.items.toImmutableList(),
             eventSink = ::handleEvent,
         )
     }
@@ -682,12 +709,17 @@ class MessageComposerPresenter(
         uri: Uri?,
         mimeType: String? = null,
         sendAsFile: Boolean = false,
+        toTray: Boolean = false,
     ) = launch {
         uri ?: return@launch
         val localMedia = createLocalMedia(
             uri = uri,
             mimeType = mimeType,
         )
+        if (toTray && !messageComposerContext.composerMode.isEditing) {
+            addToAttachmentTray(listOf(localMedia), sendAsFile)
+            return@launch
+        }
         val mediaAttachment = Attachment.Media(localMedia, sendAsFile = sendAsFile)
         val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
         navigator.navigateToPreviewAttachments(persistentListOf(mediaAttachment), inReplyToEventId)
@@ -698,24 +730,171 @@ class MessageComposerPresenter(
     private fun CoroutineScope.handlePickedMediaList(
         uris: List<Uri>,
         sendAsFile: Boolean = false,
+        toTray: Boolean = false,
     ) {
         if (uris.isEmpty()) return
         if (uris.size == 1) {
-            handlePickedMedia(uris.first(), sendAsFile = sendAsFile)
+            handlePickedMedia(uris.first(), sendAsFile = sendAsFile, toTray = toTray)
             return
         }
         launch {
-            val attachments = uris.map { uri ->
-                val localMedia = createLocalMedia(
+            val localMedias = uris.map { uri ->
+                createLocalMedia(
                     uri = uri,
                     mimeType = null,
                 )
-                Attachment.Media(localMedia, sendAsFile = sendAsFile)
-            }.toImmutableList()
+            }
+            if (toTray && !messageComposerContext.composerMode.isEditing) {
+                addToAttachmentTray(localMedias, sendAsFile)
+                return@launch
+            }
+            val attachments = localMedias.map { Attachment.Media(it, sendAsFile = sendAsFile) }.toImmutableList()
             val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
             navigator.navigateToPreviewAttachments(attachments, inReplyToEventId)
 
             resetComposerModeAfterAttaching()
+        }
+    }
+
+    /**
+     * Lattice: the picked items wait above the composer for the message, and the composer keeps its text and its
+     * reply: they are sent together.
+     */
+    private suspend fun addToAttachmentTray(localMedias: List<LocalMedia>, sendAsFile: Boolean) {
+        val maxUploadSize = maxUploadSizeProvider.getMaxUploadSize().getOrNull()
+        localMedias.forEach { attachmentTray.add(it, sendAsFile, maxUploadSize) }
+    }
+
+    private fun CoroutineScope.sendWithAttachments(
+        attachments: List<ComposerAttachment>,
+        markdownTextEditorState: MarkdownTextEditorState,
+        richTextEditorState: RichTextEditorState,
+    ) = launch {
+        val message = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = true)
+        val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
+        resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = false)
+        sendAttachments(attachments, message, inReplyToEventId)
+    }
+
+    /**
+     * Lattice: sends the attachment tray with the composer's text. The files (and videos) go first, each a message of
+     * its own; then the pictures, together as one gallery, with the text as their caption. Without pictures the text
+     * follows as a message of its own. The first message sent is the reply. An item that could not be sent stays in
+     * the tray, marked, and the next send tries it again.
+     */
+    private suspend fun sendAttachments(
+        attachments: List<ComposerAttachment>,
+        message: Message,
+        inReplyToEventId: EventId?,
+    ) {
+        attachmentTray.setStatus(attachments.map { it.id }, ComposerAttachmentStatus.Processing)
+        val maxUploadSize = maxUploadSizeProvider.getMaxUploadSize().getOrNull()
+        val prepared = attachments.mapNotNull { attachment -> prepareAttachment(attachment, maxUploadSize)?.let { attachment to it } }
+        val (pictures, others) = prepared.partition { (_, info) -> info is MediaUploadInfo.Image }
+        val text = message.markdown.takeIf { it.isNotBlank() }
+        var replyTo = inReplyToEventId
+        var failed = prepared.size < attachments.size
+        for (item in others) {
+            val isSent = sendPrepared(listOf(item)) {
+                mediaSender.sendPreProcessedMedia(item.second, caption = null, formattedCaption = null, inReplyToEventId = replyTo)
+            }
+            if (isSent) replyTo = null else failed = true
+        }
+        var isTextSent = text == null
+        if (pictures.isNotEmpty()) {
+            val isSent = sendPrepared(pictures) {
+                if (pictures.size == 1) {
+                    mediaSender.sendPreProcessedMedia(pictures.single().second, caption = text, formattedCaption = message.html, inReplyToEventId = replyTo)
+                } else {
+                    mediaSender.sendBatch(pictures.map { it.second }, caption = text, inReplyToEventId = replyTo)
+                }
+            }
+            if (isSent) {
+                replyTo = null
+                isTextSent = true
+            } else {
+                failed = true
+            }
+        }
+        if (!isTextSent) {
+            // Without pictures to carry it, or when they could not be sent: the text is not lost.
+            sendText(message, replyTo)
+        }
+        if (failed) {
+            snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_attachment_tray_send_failed))
+        }
+    }
+
+    /** Made ready to send, or null when it could not be, or is too large; its status says which. */
+    private suspend fun prepareAttachment(attachment: ComposerAttachment, maxUploadSize: Long?): MediaUploadInfo? {
+        val defaultConfig = mediaOptimizationConfigProvider.get()
+        val config = if (attachment.sendAsFile) defaultConfig.copy(compressImages = false) else defaultConfig
+        return runCatchingExceptions {
+            mediaSender.preProcessMedia(
+                uri = attachment.localMedia.uri,
+                mimeType = attachment.localMedia.info.mimeType,
+                mediaOptimizationConfig = config,
+            ).getOrThrow()
+        }.fold(
+            onSuccess = { info ->
+                if (maxUploadSize != null && info.file.length() > maxUploadSize) {
+                    Timber.w("An attachment is larger than the server takes")
+                    info.allFiles().forEach { it.safeDelete() }
+                    attachmentTray.setStatus(listOf(attachment.id), ComposerAttachmentStatus.TooLarge(maxUploadSize))
+                    null
+                } else {
+                    info
+                }
+            },
+            onFailure = { cause ->
+                if (cause is CancellationException) throw cause
+                Timber.e(cause, "Failed to prepare an attachment")
+                attachmentTray.setStatus(listOf(attachment.id), ComposerAttachmentStatus.Failed)
+                null
+            },
+        )
+    }
+
+    /** Sends prepared items; sent, they leave the tray, else they are marked failed. Their prepared files are deleted. */
+    private suspend fun sendPrepared(
+        items: List<Pair<ComposerAttachment, MediaUploadInfo>>,
+        send: suspend () -> Result<Unit>,
+    ): Boolean {
+        val ids = items.map { it.first.id }
+        attachmentTray.setStatus(ids, ComposerAttachmentStatus.Uploading)
+        val result = runCatchingExceptions { send().getOrThrow() }
+        items.forEach { (_, info) -> info.allFiles().forEach { it.safeDelete() } }
+        return result.fold(
+            onSuccess = {
+                attachmentTray.removeSent(ids)
+                items.forEach { (attachment, _) -> temporaryUriDeleter.delete(attachment.localMedia.uri) }
+                true
+            },
+            onFailure = { cause ->
+                if (cause is CancellationException) throw cause
+                Timber.e(cause, "Failed to send attachments")
+                attachmentTray.setStatus(ids, ComposerAttachmentStatus.Failed)
+                false
+            },
+        )
+    }
+
+    private suspend fun sendText(message: Message, inReplyToEventId: EventId?) {
+        timelineController.invokeOnCurrentTimeline {
+            if (inReplyToEventId != null) {
+                replyMessage(
+                    body = message.markdown,
+                    htmlBody = message.html,
+                    intentionalMentions = message.intentionalMentions,
+                    repliedToEventId = inReplyToEventId,
+                )
+            } else {
+                sendMessage(
+                    body = message.markdown,
+                    htmlBody = message.html,
+                    intentionalMentions = message.intentionalMentions,
+                )
+            }
         }
     }
 

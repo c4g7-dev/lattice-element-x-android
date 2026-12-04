@@ -31,7 +31,9 @@ import io.element.android.features.messages.impl.messagecomposer.suggestions.Sug
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
+import io.element.android.libraries.androidutils.file.TemporaryUriDeleter
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.emoji.api.picker.EmojiPickerPresenter
@@ -45,6 +47,7 @@ import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
+import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.VideoInfo
 import io.element.android.libraries.matrix.api.permalink.PermalinkBuilder
@@ -63,6 +66,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import io.element.android.libraries.matrix.test.ANOTHER_MESSAGE
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_CAPTION
 import io.element.android.libraries.matrix.test.A_MESSAGE
 import io.element.android.libraries.matrix.test.A_REPLY
@@ -86,13 +90,16 @@ import io.element.android.libraries.matrix.ui.media.contentvalidation.InMemoryEv
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.mediapickers.test.FakePickerProvider
+import io.element.android.libraries.mediaupload.api.MaxUploadSizeProvider
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaPreProcessor
+import io.element.android.libraries.mediaupload.api.MediaSender
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import io.element.android.libraries.mediaupload.impl.DefaultMediaSender
 import io.element.android.libraries.mediaupload.test.FakeMediaOptimizationConfigProvider
 import io.element.android.libraries.mediaupload.test.FakeMediaPreProcessor
+import io.element.android.libraries.mediaupload.test.FakeMediaSender
 import io.element.android.libraries.mediaviewer.test.FakeLocalMediaFactory
 import io.element.android.libraries.permissions.api.PermissionsPresenter
 import io.element.android.libraries.permissions.test.FakePermissionsPresenter
@@ -114,6 +121,7 @@ import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.awaitLastSequentialItem
+import io.element.android.tests.testutils.fake.FakeTemporaryUriDeleter
 import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -789,6 +797,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(
+            featureFlagService = attachmentTrayOff(),
             room = room,
             navigator = navigator,
         )
@@ -827,6 +836,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(
+            featureFlagService = attachmentTrayOff(),
             room = room,
             navigator = navigator,
         )
@@ -880,12 +890,12 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - Pick media from gallery while replying clears the reply mode`() = runTest {
+    fun `present - without the attachment tray, picking media while replying clears the reply mode`() = runTest {
         val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
         val navigator = FakeMessagesNavigator(
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
-        val presenter = createPresenter(navigator = navigator)
+        val presenter = createPresenter(featureFlagService = attachmentTrayOff(), navigator = navigator)
         pickerProvider.givenMimeType(MimeTypes.Images)
         presenter.test {
             var state = awaitFirstItem()
@@ -944,7 +954,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - Pick file from storage will open the preview`() = runTest {
+    fun `present - without the attachment tray, a file from storage opens the preview`() = runTest {
         val room = FakeJoinedRoom(
             typingNoticeResult = { Result.success(Unit) }
         )
@@ -953,6 +963,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(
+            featureFlagService = attachmentTrayOff(),
             room = room,
             navigator = navigator,
         )
@@ -1008,6 +1019,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(
+            featureFlagService = attachmentTrayOff(),
             room = room,
             permissionPresenter = permissionPresenter,
             navigator = navigator,
@@ -1030,6 +1042,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(
+            featureFlagService = attachmentTrayOff(),
             room = room,
             permissionPresenter = permissionPresenter,
             navigator = navigator,
@@ -1054,6 +1067,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(
+            featureFlagService = attachmentTrayOff(),
             room = room,
             permissionPresenter = permissionPresenter,
             navigator = navigator,
@@ -1076,6 +1090,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
             onPreviewAttachmentLambda = onPreviewAttachmentLambda
         )
         val presenter = createPresenter(
+            featureFlagService = attachmentTrayOff(),
             room = room,
             permissionPresenter = permissionPresenter,
             navigator = navigator,
@@ -1733,6 +1748,207 @@ class MessageComposerPresenterTest : RobolectricTest() {
         return normalState
     }
 
+    @Test
+    fun `present - picked pictures wait in the attachment tray, and the reply stays`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
+        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
+        val presenter = createPresenter(navigator = FakeMessagesNavigator(onPreviewAttachmentLambda = onPreviewAttachmentLambda))
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.SetMode(aReplyMode()))
+            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitState { it.attachments.size == 2 }
+            assertThat(state.attachments.map { it.isImage to it.status }).containsExactly(
+                true to ComposerAttachmentStatus.Ready,
+                true to ComposerAttachmentStatus.Ready,
+            )
+            assertThat(state.canSendAttachments).isTrue()
+            assertThat(state.mode).isInstanceOf(MessageComposerMode.Reply::class.java)
+            onPreviewAttachmentLambda.assertions().isNeverCalled()
+        }
+    }
+
+    @Test
+    fun `present - while editing, picked media still open the preview`() = runTest {
+        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
+        val presenter = createPresenter(navigator = FakeMessagesNavigator(onPreviewAttachmentLambda = onPreviewAttachmentLambda))
+        pickerProvider.givenMimeType(MimeTypes.Images)
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.SetMode(anEditMode()))
+            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            waitForPredicate { onPreviewAttachmentLambda.assertions().runCatchingExceptions { isCalledOnce() }.isSuccess }
+            assertThat(awaitLastSequentialItem().attachments).isEmpty()
+        }
+    }
+
+    @Test
+    fun `present - the cross of an item removes it from the attachment tray`() = runTest {
+        val deletedUris = mutableListOf<Uri?>()
+        val presenter = createPresenter(temporaryUriDeleter = FakeTemporaryUriDeleter { deletedUris += it })
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitState { it.attachments.size == 1 }
+            val attachment = state.attachments.single()
+            state.eventSink(MessageComposerEvent.RemoveAttachment(attachment.id))
+            awaitState { it.attachments.isEmpty() }
+            // A photo taken with the camera is a file of the app's own: it is deleted with it, if it is one.
+            assertThat(deletedUris).containsExactly(attachment.localMedia.uri)
+        }
+    }
+
+    @Test
+    fun `present - send with pictures sends them as one batch, the text as their caption`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
+        val batches = mutableListOf<Pair<Int, String?>>()
+        val mediaSender = FakeMediaSender(
+            preProcessMediaResult = { Result.success(anImageUploadInfo()) },
+            sendBatchResult = { infos, caption ->
+                batches += infos.size to caption
+                Result.success(Unit)
+            },
+        )
+        val presenter = createPresenter(isRichTextEditorEnabled = false, mediaSender = mediaSender)
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitState { it.attachments.size == 2 }
+            state.textEditorState.setMarkdown(A_MESSAGE)
+            state.eventSink(MessageComposerEvent.SendMessage)
+            awaitState { it.attachments.isEmpty() }
+            // One batch and no text message: the room's timeline would fail on one.
+            assertThat(batches).containsExactly(2 to A_MESSAGE)
+            assertThat(state.textEditorState.messageMarkdown(FakePermalinkBuilder())).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - send with files sends each file, then the text`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Pdf
+        pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
+        val sent = mutableListOf<String>()
+        val mediaSender = FakeMediaSender(
+            preProcessMediaResult = { Result.success(aFileUploadInfo()) },
+            sendPreProcessedMediaResult = {
+                sent += "file"
+                Result.success(Unit)
+            },
+        )
+        val room = FakeJoinedRoom(
+            typingNoticeResult = { Result.success(Unit) },
+            liveTimeline = FakeTimeline().apply {
+                sendMessageLambda = { body, _, _, _, _ ->
+                    sent += "text: $body"
+                    Result.success(Unit)
+                }
+            },
+        )
+        val presenter = createPresenter(room = room, isRichTextEditorEnabled = false, mediaSender = mediaSender)
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromFiles)
+            val state = awaitState { it.attachments.size == 2 }
+            assertThat(state.attachments.none { it.isImage }).isTrue()
+            state.textEditorState.setMarkdown(A_MESSAGE)
+            state.eventSink(MessageComposerEvent.SendMessage)
+            awaitState { it.attachments.isEmpty() }
+            waitForPredicate { sent.size == 3 }
+            assertThat(sent).containsExactly("file", "file", "text: $A_MESSAGE").inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - an attachment larger than the server takes stays in the tray, marked, and the text is sent`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        val largeFile = File.createTempFile("large", ".jpg").apply {
+            writeBytes(ByteArray(2_000))
+            deleteOnExit()
+        }
+        val sentTexts = mutableListOf<String>()
+        val room = FakeJoinedRoom(
+            typingNoticeResult = { Result.success(Unit) },
+            liveTimeline = FakeTimeline().apply {
+                sendMessageLambda = { body, _, _, _, _ ->
+                    sentTexts += body
+                    Result.success(Unit)
+                }
+            },
+        )
+        val presenter = createPresenter(
+            room = room,
+            isRichTextEditorEnabled = false,
+            mediaSender = FakeMediaSender(preProcessMediaResult = { Result.success(anImageUploadInfo(largeFile)) }),
+            maxUploadSizeProvider = MaxUploadSizeProvider { Result.success(1_000L) },
+        )
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitState { it.attachments.size == 1 }
+            state.textEditorState.setMarkdown(A_MESSAGE)
+            state.eventSink(MessageComposerEvent.SendMessage)
+            val finalState = awaitState { it.attachments.singleOrNull()?.status is ComposerAttachmentStatus.TooLarge }
+            assertThat(finalState.canSendAttachments).isFalse()
+            waitForPredicate { sentTexts.size == 1 }
+            assertThat(sentTexts).containsExactly(A_MESSAGE)
+            assertThat(largeFile.exists()).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - attachments that could not be sent stay in the tray and are sent with the next message`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
+        var batchResults = listOf(Result.failure<Unit>(AN_EXCEPTION), Result.success(Unit))
+        val mediaSender = FakeMediaSender(
+            preProcessMediaResult = { Result.success(anImageUploadInfo()) },
+            sendBatchResult = { _, _ ->
+                batchResults.first().also { batchResults = batchResults.drop(1) }
+            },
+        )
+        val presenter = createPresenter(isRichTextEditorEnabled = false, mediaSender = mediaSender)
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitState { it.attachments.size == 2 }
+            state.eventSink(MessageComposerEvent.SendMessage)
+            val failedState = awaitState { state -> state.attachments.all { it.status == ComposerAttachmentStatus.Failed } }
+            assertThat(failedState.canSendAttachments).isTrue()
+            failedState.eventSink(MessageComposerEvent.SendMessage)
+            awaitState { it.attachments.isEmpty() }
+            assertThat(batchResults).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private suspend fun ReceiveTurbine<MessageComposerState>.awaitState(predicate: (MessageComposerState) -> Boolean): MessageComposerState {
+        while (true) {
+            val state = awaitItem()
+            if (predicate(state)) return state
+        }
+    }
+
+    private fun attachmentTrayOff() = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.AttachmentTray.key to false))
+
+    private fun anImageUploadInfo(file: File = File("/some/path")) = MediaUploadInfo.Image(
+        file = file,
+        imageInfo = ImageInfo(
+            width = null,
+            height = null,
+            mimetype = MimeTypes.Jpeg,
+            size = null,
+            thumbnailInfo = null,
+            thumbnailSource = null,
+            blurhash = null,
+        ),
+        thumbnailFile = null,
+    )
+
+    private fun aFileUploadInfo() = MediaUploadInfo.AnyFile(
+        file = File("/some/path"),
+        fileInfo = FileInfo(mimetype = MimeTypes.Pdf, size = null, thumbnailInfo = null, thumbnailSource = null),
+    )
+
     private fun TestScope.createPresenter(
         room: JoinedRoom = FakeJoinedRoom(
             typingNoticeResult = { Result.success(Unit) }
@@ -1761,6 +1977,9 @@ class MessageComposerPresenterTest : RobolectricTest() {
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         emojiPickerPresenter: EmojiPickerPresenter = fakeEmojiPickerPresenter(),
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { Result.success(Unit) },
+        mediaSender: MediaSender? = null,
+        maxUploadSizeProvider: MaxUploadSizeProvider = MaxUploadSizeProvider { Result.success(Long.MAX_VALUE) },
+        temporaryUriDeleter: TemporaryUriDeleter = FakeTemporaryUriDeleter {},
     ) = MessageComposerPresenter(
         navigator = navigator,
         sessionCoroutineScope = this,
@@ -1770,7 +1989,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         sessionPreferencesStore = sessionPreferencesStore,
         localMediaFactory = localMediaFactory,
         mediaSenderFactory = MediaSenderFactory { timelineMode ->
-            DefaultMediaSender(
+            mediaSender ?: DefaultMediaSender(
                 preProcessor = mediaPreProcessor,
                 room = room,
                 timelineMode = timelineMode,
@@ -1802,6 +2021,8 @@ class MessageComposerPresenterTest : RobolectricTest() {
         pillificationHelper = textPillificator,
         suggestionsProcessor = SuggestionsProcessor(slashCommandService = slashCommandService),
         mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
+        maxUploadSizeProvider = maxUploadSizeProvider,
+        temporaryUriDeleter = temporaryUriDeleter,
         notificationConversationService = notificationConversationService,
         slashCommandService = slashCommandService,
         featureFlagService = featureFlagService,

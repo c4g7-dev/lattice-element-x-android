@@ -13,6 +13,7 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
+import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
 import io.element.android.libraries.textcomposer.model.aTextEditorStateRich
 import io.element.android.wysiwyg.display.TextDisplay
 import kotlinx.collections.immutable.ImmutableList
@@ -22,6 +23,11 @@ open class MessageComposerStatePreviewParam : PreviewParameterProvider<MessageCo
     override val values: Sequence<MessageComposerState>
         get() = sequenceOf(
             aMessageComposerState(),
+            // Lattice: items waiting in the attachment tray.
+            aMessageComposerState(
+                textEditorState = aTextEditorStateMarkdown(initialText = "Photos from Saturday", initialFocus = true),
+                attachments = aComposerAttachmentList(),
+            ),
         )
 }
 
@@ -36,6 +42,7 @@ fun aMessageComposerState(
     canShareLocation: Boolean = true,
     suggestions: ImmutableList<ResolvedSuggestion> = persistentListOf(),
     slashCommandAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
+    attachments: ImmutableList<ComposerAttachment> = persistentListOf(),
     eventSink: (MessageComposerEvent) -> Unit = {},
 ) = MessageComposerState(
     textEditorState = textEditorState,
@@ -50,5 +57,6 @@ fun aMessageComposerState(
     resolveMentionDisplay = { _, _ -> TextDisplay.Plain },
     resolveAtRoomMentionDisplay = { TextDisplay.Plain },
     slashCommandAction = slashCommandAction,
+    attachments = attachments,
     eventSink = eventSink,
 )
