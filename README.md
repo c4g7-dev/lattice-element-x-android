@@ -103,15 +103,31 @@ What differs from upstream Element X Android:
 - **The composer's buttons stay on the text's line.** The attachment button, the send or voice button and the emoji
   button are centred on the field's one line of text and stay on its last line when it grows, whatever the size of
   the font or the height of the device's font (`libraries/textcomposer/…/ComposerMetrics.kt`); upstream lifts them
-  by a fixed 5 dp, which fits the default font only. The measure is the field as it is laid out (an empty field is
-  one line, whatever its height), and `ComposerAlignmentTest` lays the composer out and compares the centres, with one
-  line at seven font sizes and with three lines.
+  by a fixed 5 dp, which fits the default font only. The text input gives the centre of its last line as an
+  alignment line (`ComposerMetrics.LastLineCentre`), read from the edit text as it was just measured; the field places
+  the emoji button on it and the composer's row aligns the other buttons to it in the same layout pass, so nothing is
+  estimated or carried over from an earlier frame. `ComposerAlignmentTest` lays the composer out and compares the
+  centres, with one line at seven font sizes, a field taller than its text, and three lines typed, as a draft and
+  wrapped from one long line.
+- **The attachment tray** (`features/messages/…/messagecomposer/ComposerAttachment*.kt`), as on the desktop: what is
+  picked from the composer's "+" (gallery, camera, files) waits above the composer, pictures as thumbnails and other
+  files as chips with a ✕, and you go on typing. Send sends all of it: the files each as a message, then the pictures
+  as one batch (`io.intercom.gallery`) with the text as the caption, or the text on its own when there are no pictures.
+  Upload goes through `MediaSender`, so the room's encryption and the server's upload limit apply as for any upload;
+  a file over the limit is marked at once, one that fails stays to be sent again. Labs → *Attachment tray* turns it off
+  (the preview screen per item, as upstream); while editing a message the preview screen is used. Sharing into the app
+  is unchanged.
+- **The bars of the timeline**, as on the desktop and in Discord (`timeline/components/TimelineJumpBars.kt`): unread
+  messages above are a bar along the top, *12 new messages since 14:32* (a tap shows the first) and **Mark as read**,
+  instead of the round button; far back (more than one and a half screens from the newest message, or the newest not
+  loaded) a bar above the composer, *You're viewing older messages* or *New messages below*, with **Jump to present**.
+  Closer to the bottom the round button stays.
 - **Lattice's own ringtone** for incoming calls (Settings → Notifications → Call ringtone; "System default" and
   any other tone can be chosen instead). It is Lattice's own sound, worked out from sine waves by
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
 - The version is `<Element X version>-intercom.<n>` with the same `<n>` as the desktop release of the round
   (`INTERCOM_REVISION` in `plugins/src/main/kotlin/Versions.kt`, 1 to 79), and the version code adds `<n>` after
-  the ABI digit: 2026110136 for 26.11.1-intercom.16.
+  the ABI digit: 2026110137 for 26.11.1-intercom.17.
 
 Known limitations:
 

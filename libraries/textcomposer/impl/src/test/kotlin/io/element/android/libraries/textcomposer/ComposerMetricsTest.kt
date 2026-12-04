@@ -42,8 +42,8 @@ class ComposerMetricsTest : RobolectricTest() {
             assertThat(view.lastLineCentre()).isEqualTo(view.measuredHeight / 2)
         }
         // An empty field shows its hint on one line.
-        val empty = aTextView("")
-        assertThat(empty.lastLineCentre()).isEqualTo(empty.measuredHeight / 2)
+        val hintOnly = aTextView("")
+        assertThat(hintOnly.lastLineCentre()).isEqualTo(hintOnly.measuredHeight / 2)
     }
 
     @Test
