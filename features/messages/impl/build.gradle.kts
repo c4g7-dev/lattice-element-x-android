@@ -69,6 +69,7 @@ dependencies {
     implementation(projects.services.toolbox.api)
     implementation(libs.coil.compose)
     implementation(libs.jsoup)
+    implementation(libs.serialization.json)
     implementation(libs.androidx.constraintlayout.compose)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.media3.exoplayer)

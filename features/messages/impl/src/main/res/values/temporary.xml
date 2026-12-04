@@ -25,4 +25,24 @@
     <string name="screen_room_jump_bar_older_messages">You\'re viewing older messages</string>
     <string name="screen_room_jump_bar_new_messages">New messages below</string>
     <string name="screen_room_jump_bar_jump_to_present">Jump to present</string>
+    <!-- Lattice: the tiles of calls in the timeline, as on the desktop. -->
+    <string name="screen_room_call_tile_started_by">%1$s started a call</string>
+    <string name="screen_room_call_tile_you_started">You started a call</string>
+    <string name="screen_room_call_tile_calling_in">%1$s is calling</string>
+    <string name="screen_room_call_tile_calling_out">Calling…</string>
+    <string name="screen_room_call_tile_ended">Call ended</string>
+    <string name="screen_room_call_tile_ended_duration">Call ended · %1$s</string>
+    <string name="screen_room_call_tile_missed">Missed call</string>
+    <string name="screen_room_call_tile_no_answer">No answer</string>
+    <string name="screen_room_call_tile_declined">Call declined</string>
+    <string name="screen_room_call_tile_in_call">In call</string>
+    <string name="screen_room_call_tile_call_back">Call back</string>
+    <string name="screen_room_call_tile_duration_s">%1$d s</string>
+    <string name="screen_room_call_tile_duration_min">%1$d min</string>
+    <string name="screen_room_call_tile_duration_h">%1$d h</string>
+    <string name="screen_room_call_tile_duration_h_min">%1$d h %2$d min</string>
+    <plurals name="screen_room_call_tile_people">
+        <item quantity="one">%1$d person in the call</item>
+        <item quantity="other">%1$d people in the call</item>
+    </plurals>
 </resources>

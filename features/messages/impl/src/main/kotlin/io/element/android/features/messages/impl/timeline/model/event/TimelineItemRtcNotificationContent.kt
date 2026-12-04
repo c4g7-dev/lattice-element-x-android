@@ -8,6 +8,8 @@
 
 package io.element.android.features.messages.impl.timeline.model.event
 
+import io.element.android.features.messages.impl.timeline.calls.CallHistory
+import io.element.android.features.messages.impl.timeline.calls.CallNotificationInfo
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
@@ -33,9 +35,13 @@ sealed interface RtcNotificationState {
     interface Tombstoned
 }
 
-class TimelineItemRtcNotificationContent(
+data class TimelineItemRtcNotificationContent(
     val callIntent: CallIntent,
     val state: RtcNotificationState,
+    /** Lattice: what the notification's event says of itself (whether it rings, the membership it points at). */
+    val info: CallNotificationInfo? = null,
+    /** Lattice: what the room's loaded history tells of the call: who was in it and when it ended. */
+    val history: CallHistory? = null,
 ) : TimelineItemEventContent {
     override val type: String = EventType.RTC_NOTIFICATION
 }

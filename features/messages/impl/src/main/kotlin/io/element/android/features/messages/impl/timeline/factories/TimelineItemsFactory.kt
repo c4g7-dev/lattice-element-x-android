@@ -11,6 +11,7 @@ package io.element.android.features.messages.impl.timeline.factories
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.messages.impl.timeline.calls.CallTimelineHistory
 import io.element.android.features.messages.impl.timeline.diff.TimelineItemsCacheInvalidator
 import io.element.android.features.messages.impl.timeline.factories.event.TimelineItemEventFactory
 import io.element.android.features.messages.impl.timeline.factories.virtual.TimelineItemVirtualFactory
@@ -47,6 +48,9 @@ class TimelineItemsFactory(
     }
 
     private val eventItemFactory = eventItemFactoryCreator.create(config)
+
+    /** Lattice: the calls of the loaded history, for the tiles of calls. */
+    private val callHistory = CallTimelineHistory()
     private val _timelineItems = MutableSharedFlow<ImmutableList<TimelineItem>>(replay = 1)
     private val lock = Mutex()
     private val diffCache = MutableListDiffCache<TimelineItem>()
@@ -83,7 +87,9 @@ class TimelineItemsFactory(
                 newTimelineItemStates.add(cacheItem)
             }
         }
-        val result = timelineItemGrouper.group(newTimelineItemStates)
+        // Lattice: the call tiles learn what became of their calls before the rows are grouped.
+        val withCalls = callHistory.process(timelineItems, newTimelineItemStates)
+        val result = timelineItemGrouper.group(withCalls)
             .withoutReadMarkerAtTheBottom()
             .toImmutableList()
         this._timelineItems.emit(result)
@@ -113,7 +119,11 @@ class TimelineItemsFactory(
     ): TimelineItem? {
         val timelineItem =
             when (val currentTimelineItem = timelineItems[index]) {
-                is MatrixTimelineItem.Event -> if (currentTimelineItem.event.isKeyVerificationRequest()) {
+                // Lattice: a device's membership of a call is read for the call's tile, and has no row of its own.
+                is MatrixTimelineItem.Event -> if (
+                    currentTimelineItem.event.isKeyVerificationRequest() ||
+                    callHistory.isCallMembership(currentTimelineItem.event)
+                ) {
                     null
                 } else {
                     eventItemFactory.create(currentTimelineItem, index, timelineItems)

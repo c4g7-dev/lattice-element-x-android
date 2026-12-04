@@ -17,7 +17,8 @@ object TimelineConfig {
      * Event types that will be filtered out from the timeline (i.e. not displayed).
      */
     val excludedEvents = listOf(
-        StateEventType.CallMember,
+        // Lattice: not StateEventType.CallMember. A device joining and leaving a call is read for the call's tile in
+        // the timeline (how long the call took, whether it was missed); those events get no row of their own.
         StateEventType.RoomCanonicalAlias,
         StateEventType.RoomGuestAccess,
         StateEventType.RoomHistoryVisibility,

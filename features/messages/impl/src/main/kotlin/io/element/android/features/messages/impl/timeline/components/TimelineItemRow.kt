@@ -37,7 +37,6 @@ import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.components.event.TimelineItemEventContentView
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemSelectionData
-import io.element.android.features.messages.impl.timeline.model.event.RtcNotificationState
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLegacyCallInviteContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemPollContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
@@ -214,29 +213,16 @@ private fun TimelineItemRowContent(
                             eventSink = eventSink,
                         )
                     }
-                    is TimelineItemRtcNotificationContent -> {
-                        when (timelineItem.content.state) {
-                            is RtcNotificationState.Active -> ActiveCallTimelineItemView(
-                                timelineRoomInfo = timelineRoomInfo,
-                                event = timelineItem,
-                                state = timelineItem.content.state,
-                                isLastOutgoingMessage = isLastOutgoingMessage,
-                                onLongClick = onLongClick,
-                                onReadReceiptsClick = onReadReceiptClick,
-                                onJoinCallClick = onJoinCallClick,
-                            )
-                            is RtcNotificationState.Started, is RtcNotificationState.Declined ->
-                                TimelineItemCallNotifyView(
-                                    timelineRoomInfo = timelineRoomInfo,
-                                    event = timelineItem,
-                                    content = timelineItem.content,
-                                    state = timelineItem.content.state,
-                                    isLastOutgoingMessage = isLastOutgoingMessage,
-                                    onLongClick = onLongClick,
-                                    onReadReceiptsClick = onReadReceiptClick,
-                                )
-                        }
-                    }
+                    // Lattice: one tile for every call, from its start to its end, as on the desktop.
+                    is TimelineItemRtcNotificationContent -> CallTimelineItemView(
+                        timelineRoomInfo = timelineRoomInfo,
+                        event = timelineItem,
+                        content = timelineItem.content,
+                        isLastOutgoingMessage = isLastOutgoingMessage,
+                        onLongClick = onLongClick,
+                        onReadReceiptsClick = onReadReceiptClick,
+                        onJoinCallClick = onJoinCallClick,
+                    )
                     else -> {
                         val a11yVoiceMessage = stringResource(CommonStrings.a11y_voice_message)
                         val isSelectionToggle = selectionData.isSelectionModeActive && selectionData.canBeSelected
