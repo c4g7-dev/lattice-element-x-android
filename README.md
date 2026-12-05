@@ -158,7 +158,7 @@ What differs from upstream Element X Android:
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
 - The version is `<Element X version>-intercom.<n>` with the same `<n>` as the desktop release of the round
   (`INTERCOM_REVISION` in `plugins/src/main/kotlin/Versions.kt`, 1 to 79), and the version code adds `<n>` after
-  the ABI digit: 2026110140 for 26.11.1-intercom.20.
+  the ABI digit: 2026110141 for 26.11.1-intercom.21.
 
 Known limitations:
 
