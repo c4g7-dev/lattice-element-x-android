@@ -9,6 +9,7 @@
 package io.element.android.libraries.pushproviders.firebase
 
 import dev.zacsweers.metro.Inject
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 
 @Inject
@@ -21,5 +22,18 @@ class FirebasePushParser {
             clientSecret = message["cs"],
         )
         return pushDataFirebase.toPushData()
+    }
+
+    /**
+     * Lattice: parse a push that [parse] rejected as a badge push, which carries an unread count but no event.
+     */
+    fun parseBadge(message: Map<String, String?>): BadgePushData? {
+        val pushDataFirebase = PushDataFirebase(
+            eventId = message["event_id"],
+            roomId = message["room_id"],
+            unread = message["unread"]?.toIntOrNull(),
+            clientSecret = message["cs"],
+        )
+        return pushDataFirebase.toBadgePushData()
     }
 }

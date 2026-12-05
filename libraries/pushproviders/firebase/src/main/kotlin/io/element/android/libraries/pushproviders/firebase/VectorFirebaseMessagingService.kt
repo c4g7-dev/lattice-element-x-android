@@ -56,7 +56,17 @@ class VectorFirebaseMessagingService : FirebaseMessagingService() {
 
         coroutineScope.launch {
             val pushData = pushParser.parse(message.data)
-            if (pushData == null) {
+            // Lattice: a push without an event can be a badge push, sent when a chat was read, maybe on another device
+            val badgePushData = if (pushData == null) pushParser.parseBadge(message.data) else null
+            if (badgePushData != null) {
+                pushHandler.handleBadge(
+                    badgePushData = badgePushData,
+                    providerInfo = FirebaseConfig.NAME,
+                )
+                if (isHighPriority) {
+                    fetchPushForegroundServiceManager.stop()
+                }
+            } else if (pushData == null) {
                 Timber.tag(loggerTag.value).w("Invalid data received from Firebase")
                 pushHandler.handleInvalid(
                     providerInfo = FirebaseConfig.NAME,

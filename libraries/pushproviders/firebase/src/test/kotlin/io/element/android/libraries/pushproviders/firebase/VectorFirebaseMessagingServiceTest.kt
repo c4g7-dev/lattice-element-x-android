@@ -17,6 +17,7 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SECRET
 import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServiceManager
 import io.element.android.libraries.push.test.test.FakePushHandler
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -74,6 +75,39 @@ class VectorFirebaseMessagingServiceTest : RobolectricTest() {
                 value(PushData(AN_EVENT_ID, A_ROOM_ID, null, A_SECRET)),
                 value(FirebaseConfig.NAME)
             )
+    }
+
+    @Test
+    fun `test receiving a badge push`() = runTest {
+        val handleBadgeResult = lambdaRecorder<BadgePushData, String, Unit> { _, _ -> }
+        val lockLambda = lambdaRecorder<Boolean> { true }
+        val unlockLambda = lambdaRecorder<Boolean> { true }
+        // Invalid and event pushes would fail the test
+        val vectorFirebaseMessagingService = createVectorFirebaseMessagingService(
+            pushHandler = FakePushHandler(handleBadgeResult = handleBadgeResult),
+            pushHandlingWakeLock = FakeFetchPushForegroundServiceManager(
+                lock = lockLambda,
+                unlock = unlockLambda
+            )
+        )
+        vectorFirebaseMessagingService.onMessageReceived(
+            message = RemoteMessage(
+                Bundle().apply {
+                    putString("unread", "2")
+                    putString("cs", A_SECRET)
+                    putString("google.priority", "high")
+                },
+            )
+        )
+        advanceUntilIdle()
+        handleBadgeResult.assertions()
+            .isCalledOnce()
+            .with(
+                value(BadgePushData(unread = 2, clientSecret = A_SECRET)),
+                value(FirebaseConfig.NAME)
+            )
+        lockLambda.assertions().isCalledOnce()
+        unlockLambda.assertions().isCalledOnce()
     }
 
     @Test

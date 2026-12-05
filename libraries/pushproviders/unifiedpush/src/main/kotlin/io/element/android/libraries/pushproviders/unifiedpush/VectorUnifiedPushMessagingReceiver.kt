@@ -64,7 +64,15 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
         Timber.tag(loggerTag.value).d("New message, decrypted: ${message.decrypted}")
         coroutineScope.launch {
             val pushData = pushParser.parse(message.content, instance)
-            if (pushData == null) {
+            // Lattice: a push without an event can be a badge push, sent when a chat was read, maybe on another device
+            val badgePushData = if (pushData == null) pushParser.parseBadge(message.content, instance) else null
+            if (badgePushData != null) {
+                pushHandler.handleBadge(
+                    badgePushData = badgePushData,
+                    providerInfo = "${UnifiedPushConfig.NAME} - $instance",
+                )
+                fetchPushForegroundServiceManager.stop()
+            } else if (pushData == null) {
                 Timber.tag(loggerTag.value).w("Invalid data received from UnifiedPush")
                 pushHandler.handleInvalid(
                     providerInfo = "${UnifiedPushConfig.NAME} - $instance",

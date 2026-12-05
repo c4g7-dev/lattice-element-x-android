@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.push.impl.push
 
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.push.impl.db.PushRequest
 
 /**
@@ -19,4 +20,10 @@ import io.element.android.libraries.push.impl.db.PushRequest
  */
 fun interface SyncOnNotifiableEvent {
     suspend operator fun invoke(requests: List<PushRequest>)
+
+    /**
+     * Lattice: the same opportunistic sync for a badge push, which tells that the unread count of [sessionId] changed but carries no event
+     * to fetch. Returns once the sync is over. Does nothing by default, [DefaultSyncOnNotifiableEvent] implements it.
+     */
+    suspend fun syncAfterBadgePush(sessionId: SessionId) = Unit
 }

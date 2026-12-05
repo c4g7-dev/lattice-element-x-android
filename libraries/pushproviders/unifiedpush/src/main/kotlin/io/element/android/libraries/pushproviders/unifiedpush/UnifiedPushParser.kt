@@ -11,6 +11,7 @@ package io.element.android.libraries.pushproviders.unifiedpush
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.androidutils.json.JsonProvider
 import io.element.android.libraries.core.data.tryOrNull
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 
 @Inject
@@ -19,5 +20,12 @@ class UnifiedPushParser(
 ) {
     fun parse(message: ByteArray, clientSecret: String): PushData? {
         return tryOrNull { json().decodeFromString<PushDataUnifiedPush>(String(message)) }?.toPushData(clientSecret)
+    }
+
+    /**
+     * Lattice: parse a push that [parse] rejected as a badge push, which carries an unread count but no event.
+     */
+    fun parseBadge(message: ByteArray, clientSecret: String): BadgePushData? {
+        return tryOrNull { json().decodeFromString<PushDataUnifiedPush>(String(message)) }?.toBadgePushData(clientSecret)
     }
 }

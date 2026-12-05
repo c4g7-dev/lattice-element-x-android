@@ -34,4 +34,16 @@ interface PushHandler {
         providerInfo: String,
         data: String,
     )
+
+    /**
+     * Lattice: handle a badge push, which carries no event, by dismissing the notifications of the chats read elsewhere.
+     * Returns once that work is done, so the caller can release what keeps the device awake.
+     *
+     * @param badgePushData the data of the push, containing the client secret and the unread count.
+     * @param providerInfo an identifier of the provider that sent the push, for logging and debugging purposes.
+     */
+    suspend fun handleBadge(
+        badgePushData: BadgePushData,
+        providerInfo: String,
+    )
 }
