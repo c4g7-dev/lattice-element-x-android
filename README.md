@@ -131,15 +131,22 @@ What differs from upstream Element X Android:
   under *Voice channels* in a space, with who is in each under its row (speaking, muted, LIVE, deafened in a native
   call), one tap to join without ringing anybody, and *New text channel* / *New voice channel* in a space's menu,
   created with the desktop's power levels.
+  A space's own screen lists who is in each voice channel you have joined, from the same source as the room list.
 - The call library (0.1.2-intercom.9) adds the **connection's signal bars and card** (ping with a graph of the last
   minute, loss, jitter, server, codecs and the sizes of camera and share), **focus on a tile** with the others in a
   strip, and **deafen in the minimised call bar**.
+- **The server's budget for calls** (call library 0.1.2-intercom.10; `features/callnative/…/WellKnownServerBudget.kt`),
+  as on the desktop: `io.lattice.media.server_egress_budget_mbps` of the homeserver's client well-known holds the
+  screen share and the camera's top layer each to the budget divided by the people watching, never below 1.5 Mbit/s
+  at 1080p (in proportion to the pixels) and never above what would be sent without it. The connection card says so.
+  The RTC core sets a track's encoding only when it publishes it, so the people in the call when the share starts, or
+  the camera is first turned on, count.
 - **Lattice's own ringtone** for incoming calls (Settings → Notifications → Call ringtone; "System default" and
   any other tone can be chosen instead). It is Lattice's own sound, worked out from sine waves by
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
 - The version is `<Element X version>-intercom.<n>` with the same `<n>` as the desktop release of the round
   (`INTERCOM_REVISION` in `plugins/src/main/kotlin/Versions.kt`, 1 to 79), and the version code adds `<n>` after
-  the ABI digit: 2026110138 for 26.11.1-intercom.18.
+  the ABI digit: 2026110139 for 26.11.1-intercom.19.
 
 Known limitations:
 
