@@ -122,12 +122,24 @@ What differs from upstream Element X Android:
   instead of the round button; far back (more than one and a half screens from the newest message, or the newest not
   loaded) a bar above the composer, *You're viewing older messages* or *New messages below*, with **Jump to present**.
   Closer to the bottom the round button stays.
+- **Calls in the timeline** (`timeline/components/CallTile*.kt`), as on the desktop: one filled tile per call with
+  a coloured status icon (running with who is in it and *Join*, ringing, ended with its length, missed with *Call
+  back*, declined).
+- **Uploads show their progress and can be retried**, in the tray and in the timeline: a percentage on the picture, and
+  *Not sent* with a retry button where an upload failed.
+- **Voice channels** (Labs → *Voice channels*, off until tried on phones): rooms of the type `org.matrix.msc3417.call`
+  under *Voice channels* in a space, with who is in each under its row (speaking, muted, LIVE, deafened in a native
+  call), one tap to join without ringing anybody, and *New text channel* / *New voice channel* in a space's menu,
+  created with the desktop's power levels.
+- The call library (0.1.2-intercom.9) adds the **connection's signal bars and card** (ping with a graph of the last
+  minute, loss, jitter, server, codecs and the sizes of camera and share), **focus on a tile** with the others in a
+  strip, and **deafen in the minimised call bar**.
 - **Lattice's own ringtone** for incoming calls (Settings → Notifications → Call ringtone; "System default" and
   any other tone can be chosen instead). It is Lattice's own sound, worked out from sine waves by
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
 - The version is `<Element X version>-intercom.<n>` with the same `<n>` as the desktop release of the round
   (`INTERCOM_REVISION` in `plugins/src/main/kotlin/Versions.kt`, 1 to 79), and the version code adds `<n>` after
-  the ABI digit: 2026110137 for 26.11.1-intercom.17.
+  the ABI digit: 2026110138 for 26.11.1-intercom.18.
 
 Known limitations:
 
