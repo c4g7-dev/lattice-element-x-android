@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.call.api.ElementCallController
 import io.element.android.call.api.ElementCallData
 import io.element.android.call.api.rtc.id.RoomId
 import io.element.android.call.ui.ElementCallActivity
@@ -45,12 +46,16 @@ class DefaultNativeCallEntryPoint(
     override fun startCall(callData: CallData) {
         appCoroutineScope.launch {
             val controller = controllers.getOrBuild(callData.sessionId) ?: return@launch
+            if (callData.isVoiceChannel) {
+                leaveOtherCall(controller, callData)
+            }
             controller.startCall(
                 ElementCallData(
                     roomId = RoomId(callData.roomId.value),
                     isAudioCall = callData.isAudioCall,
                     // Temporary, to be removed from the library soon: the core already skips the ring when anyone else is in the call.
-                    isStartingCall = true,
+                    // Lattice: a voice channel is dropped into, as on the desktop: joining it notifies nobody.
+                    isStartingCall = !callData.isVoiceChannel,
                 )
             )
             // The call screen asks for the microphone itself, and is where the answer normally comes
@@ -72,6 +77,21 @@ class DefaultNativeCallEntryPoint(
             } else {
                 Timber.w("NativeCall: no call state after $CALL_STATE_TIMEOUT, not opening the call screen")
             }
+        }
+    }
+
+    /**
+     * Lattice: joining a voice channel leaves the call the user is in, as on the desktop. The controller runs one call
+     * at a time and ignores a start while it has one, so the other call is left first. In the voice channel's own
+     * call already, nothing is left and the call screen opens on it.
+     */
+    private suspend fun leaveOtherCall(controller: ElementCallController, callData: CallData) {
+        val running = controller.state.value ?: return
+        if (running.callData.roomId.value == callData.roomId.value) return
+        Timber.i("NativeCall: leaving the call in ${running.callData.roomId} for the voice channel ${callData.roomId}")
+        controller.hangUp()
+        if (withTimeoutOrNull(CALL_STATE_TIMEOUT) { controller.state.first { it == null } } == null) {
+            Timber.w("NativeCall: the other call did not end within $CALL_STATE_TIMEOUT")
         }
     }
 

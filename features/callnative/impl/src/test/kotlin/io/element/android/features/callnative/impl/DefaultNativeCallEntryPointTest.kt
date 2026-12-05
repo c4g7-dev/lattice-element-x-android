@@ -12,11 +12,14 @@ import android.app.Application
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import io.element.android.call.api.ElementCallConnection
+import io.element.android.call.api.ElementCallData
 import io.element.android.call.api.ElementCallSnapshot
+import io.element.android.call.api.rtc.id.RoomId
 import io.element.android.call.test.FakeElementCallController
 import io.element.android.call.ui.ElementCallActivity
 import io.element.android.features.call.api.CallData
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -120,6 +123,58 @@ class DefaultNativeCallEntryPointTest : RobolectricTest() {
         advanceTimeBy(10.seconds)
 
         assertThat(shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity).isNull()
+    }
+
+    @Test
+    fun `a call the user places notifies the room, a voice channel is joined without notifying anyone`() = runTest {
+        grantMicrophonePermission()
+        val controller = FakeElementCallController()
+        val entryPoint = createEntryPoint(controller)
+
+        entryPoint.startCall(A_CALL_DATA)
+        entryPoint.startCall(A_CALL_DATA.copy(roomId = A_ROOM_ID_2, isVoiceChannel = true))
+        runCurrent()
+
+        assertThat(controller.startedCalls.map { it.isStartingCall }).containsExactly(true, false).inOrder()
+    }
+
+    @Test
+    fun `joining a voice channel leaves the call of another room first`() = runTest {
+        grantMicrophonePermission()
+        val controller = FakeElementCallController()
+        controller.state.value = ElementCallSnapshot(
+            callData = ElementCallData(roomId = RoomId(A_ROOM_ID.value), isAudioCall = true, isStartingCall = true),
+            connection = ElementCallConnection.RequestingPermission,
+        )
+        val entryPoint = createEntryPoint(controller)
+
+        entryPoint.startCall(A_CALL_DATA.copy(roomId = A_ROOM_ID_2, isVoiceChannel = true))
+        runCurrent()
+        assertThat(controller.hangUpCount).isEqualTo(1)
+        // The controller ignores a start while it has a call: the voice channel waits for the other one to end.
+        assertThat(controller.startedCalls).isEmpty()
+
+        controller.state.value = null
+        runCurrent()
+        assertThat(controller.startedCalls.map { it.roomId.value }).containsExactly(A_ROOM_ID_2.value)
+    }
+
+    @Test
+    fun `joining the voice channel the user is in leaves nothing and shows its call`() = runTest {
+        grantMicrophonePermission()
+        val controller = FakeElementCallController()
+        controller.state.value = ElementCallSnapshot(
+            callData = ElementCallData(roomId = RoomId(A_ROOM_ID.value), isAudioCall = true, isStartingCall = false),
+            connection = ElementCallConnection.RequestingPermission,
+        )
+        val entryPoint = createEntryPoint(controller)
+
+        entryPoint.startCall(A_CALL_DATA.copy(isVoiceChannel = true))
+        runCurrent()
+
+        assertThat(controller.hangUpCount).isEqualTo(0)
+        val started = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertThat(started?.component?.className).isEqualTo(ElementCallActivity::class.java.name)
     }
 
     private fun grantMicrophonePermission() {

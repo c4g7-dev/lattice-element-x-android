@@ -9,9 +9,13 @@
 package io.element.android.libraries.push.impl.notifications
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
+import io.element.android.libraries.matrix.api.exception.NotificationResolverException
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.notification.NotificationContent
 import io.element.android.libraries.matrix.api.notification.RtcNotificationType
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_NAME
@@ -163,13 +167,69 @@ class DefaultCallNotificationEventResolverTest {
         assertThat(result.getOrNull()).isEqualTo(expectedResult)
     }
 
+    @Test
+    fun `a call announced in a voice channel rings nobody and notifies nobody`() = runTest {
+        val resolver = createDefaultNotifiableEventResolver(
+            clientProvider = aClientProviderWithRoomOfType(RoomType.Other(RoomType.CALL)),
+            featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.VoiceChannels.key to true)),
+        )
+        listOf(RtcNotificationType.RING, RtcNotificationType.NOTIFY).forEach { type ->
+            val notificationData = aNotificationData(
+                content = NotificationContent.MessageLike.RtcNotification(A_USER_ID_2, type, CallIntent.AUDIO, 1567)
+            )
+            val result = resolver.resolveEvent(A_SESSION_ID, notificationData)
+            assertThat(result.exceptionOrNull()).isEqualTo(NotificationResolverException.EventFilteredOut)
+        }
+    }
+
+    @Test
+    fun `without the voice channels of Labs, a call room's announcement notifies as before`() = runTest {
+        val resolver = createDefaultNotifiableEventResolver(
+            clientProvider = aClientProviderWithRoomOfType(RoomType.Other(RoomType.CALL)),
+            featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.VoiceChannels.key to false)),
+        )
+        val notificationData = aNotificationData(
+            content = NotificationContent.MessageLike.RtcNotification(A_USER_ID_2, RtcNotificationType.NOTIFY, CallIntent.AUDIO, 1567)
+        )
+        assertThat(resolver.resolveEvent(A_SESSION_ID, notificationData).getOrNull()).isInstanceOf(NotifiableMessageEvent::class.java)
+    }
+
+    @Test
+    fun `with the voice channels of Labs, an ordinary room's announcement still notifies`() = runTest {
+        val resolver = createDefaultNotifiableEventResolver(
+            clientProvider = aClientProviderWithRoomOfType(RoomType.Room),
+            featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.VoiceChannels.key to true)),
+        )
+        val notificationData = aNotificationData(
+            content = NotificationContent.MessageLike.RtcNotification(A_USER_ID_2, RtcNotificationType.NOTIFY, CallIntent.AUDIO, 1567)
+        )
+        assertThat(resolver.resolveEvent(A_SESSION_ID, notificationData).getOrNull()).isInstanceOf(NotifiableMessageEvent::class.java)
+    }
+
+    private fun aClientProviderWithRoomOfType(roomType: RoomType): FakeMatrixClientProvider {
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                sessionId = A_SESSION_ID,
+                roomId = A_ROOM_ID,
+                initialRoomInfo = aRoomInfo(hasRoomCall = true),
+                roomTypeResult = { roomType },
+            )
+        )
+        val client = FakeMatrixClient().apply {
+            givenGetRoomResult(A_ROOM_ID, room)
+        }
+        return FakeMatrixClientProvider(getClient = { Result.success(client) })
+    }
+
     private fun createDefaultNotifiableEventResolver(
         stringProvider: FakeStringProvider = FakeStringProvider(defaultResult = "\uD83D\uDCF9 Incoming call"),
         appForegroundStateService: FakeAppForegroundStateService = FakeAppForegroundStateService(),
         clientProvider: FakeMatrixClientProvider = FakeMatrixClientProvider(),
+        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
     ) = DefaultCallNotificationEventResolver(
         stringProvider = stringProvider,
         appForegroundStateService = appForegroundStateService,
         clientProvider = clientProvider,
+        featureFlagService = featureFlagService,
     )
 }

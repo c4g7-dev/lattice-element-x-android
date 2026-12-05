@@ -11,6 +11,8 @@ package io.element.android.libraries.push.impl.notifications
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.extensions.runCatchingExceptions
+import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.exception.NotificationResolverException
@@ -18,6 +20,7 @@ import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.notification.NotificationContent
 import io.element.android.libraries.matrix.api.notification.NotificationData
 import io.element.android.libraries.matrix.api.notification.RtcNotificationType
+import io.element.android.libraries.matrix.api.room.isVoiceChannel
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
 import io.element.android.libraries.push.impl.R
 import io.element.android.libraries.push.impl.notifications.model.NotifiableEvent
@@ -52,6 +55,7 @@ class DefaultCallNotificationEventResolver(
     private val stringProvider: StringProvider,
     private val appForegroundStateService: AppForegroundStateService,
     private val clientProvider: MatrixClientProvider,
+    private val featureFlagService: FeatureFlagService,
 ) : CallNotificationEventResolver {
     override suspend fun resolveEvent(
         sessionId: SessionId,
@@ -60,6 +64,13 @@ class DefaultCallNotificationEventResolver(
     ): Result<NotifiableEvent> = runCatchingExceptions {
         val content = notificationData.content as? NotificationContent.MessageLike.RtcNotification
             ?: throw NotificationResolverException.UnknownError("content is not a call notify")
+
+        // Lattice: a voice channel is dropped into, it calls nobody, as on the desktop: who is in it is shown under it
+        // in the room list. Other clients still announce a call there when they start one.
+        if (isVoiceChannel(sessionId, notificationData)) {
+            Timber.d("Call notification ${notificationData.eventId} is in a voice channel: no ring and no notification")
+            throw NotificationResolverException.EventFilteredOut
+        }
 
         val previousRingingCallStatus = appForegroundStateService.hasRingingCall.value
         // We need the sync service working to get the updated room info
@@ -142,5 +153,11 @@ class DefaultCallNotificationEventResolver(
                 )
             }
         }
+    }
+
+    private suspend fun isVoiceChannel(sessionId: SessionId, notificationData: NotificationData): Boolean {
+        if (!featureFlagService.isFeatureEnabled(FeatureFlags.VoiceChannels)) return false
+        val client = clientProvider.getOrRestore(sessionId).getOrNull() ?: return false
+        return client.getRoom(notificationData.roomId)?.use { room -> room.roomType().isVoiceChannel } ?: false
     }
 }

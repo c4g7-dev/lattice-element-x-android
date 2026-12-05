@@ -18,5 +18,10 @@ import kotlinx.parcelize.Parcelize
 data class CallData(
     val sessionId: SessionId,
     val roomId: RoomId,
-    val isAudioCall: Boolean
+    val isAudioCall: Boolean,
+    /**
+     * Lattice: joining a voice channel, which is dropping in rather than calling its members: nobody is rung or
+     * notified, as on the desktop.
+     */
+    val isVoiceChannel: Boolean = false,
 ) : NodeInputs, Parcelable
