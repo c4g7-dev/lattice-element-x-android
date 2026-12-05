@@ -39,6 +39,20 @@ object ReleaseSelector {
     /** Whether [url] is a file of a release of this app. */
     fun isReleaseUrl(url: String): Boolean = DOWNLOAD_PREFIXES.any { url.startsWith(it) }
 
+    /** The pages of the releases, under either name of the repository (see [DOWNLOAD_PREFIXES]). */
+    private val RELEASE_PAGE_PREFIXES = listOf(
+        "https://github.com/c4g7-dev/InterCom/releases/",
+        "https://github.com/c4g7-dev/Lattice/releases/",
+    )
+
+    /** Whether [url] is the page of a release of this app, which "Full release notes" may open. */
+    fun isReleasePage(url: String): Boolean = RELEASE_PAGE_PREFIXES.any { url.startsWith(it) }
+
+    /** The page of the release [versionName]: the one GitHub gave with its notes, else the page of its tag. */
+    fun releasePage(versionName: String, url: String? = null): String {
+        return url?.takeIf(::isReleasePage) ?: "${RELEASE_PAGE_PREFIXES.first()}tag/${InterComVersion.TAG_PREFIX}$versionName"
+    }
+
     /**
      * The newest release of InterCom for Android that is newer than [currentVersionCode], or null.
      *
@@ -86,7 +100,15 @@ object ReleaseSelector {
             .filter { (version, _) -> version.versionCode() in afterVersionCode + 1..upToVersionCode }
             .sortedByDescending { it.first }
             .distinctBy { it.first }
-            .map { (version, release) -> ReleaseNote(version.name, version.versionCode(), release.body.orEmpty().take(MAX_NOTE_LENGTH)) }
+            .map { (version, release) ->
+                ReleaseNote(
+                    versionName = version.name,
+                    versionCode = version.versionCode(),
+                    notes = release.body.orEmpty().take(MAX_NOTE_LENGTH),
+                    publishedAt = release.publishedAt,
+                    releaseUrl = release.htmlUrl?.takeIf(::isReleasePage),
+                )
+            }
             .filter { it.notes.isNotBlank() }
             .take(MAX_NOTES)
             .toList()

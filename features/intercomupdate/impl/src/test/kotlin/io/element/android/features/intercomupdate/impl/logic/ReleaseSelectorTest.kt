@@ -219,6 +219,26 @@ class ReleaseSelectorTest {
         val withPrereleases = ReleaseSelector.notes(releases, 2_026_110_125, 2_026_110_134, includePrereleases = true)
         assertThat(withPrereleases.map { it.versionName }).containsExactly("26.11.1-intercom.14", "26.11.1-intercom.9", "26.11.1-intercom.7").inOrder()
     }
+
+    @Test
+    fun `the notes keep the day the release was published and its page, a page elsewhere is not kept`() {
+        val page = "https://github.com/c4g7-dev/InterCom/releases/tag/android-v26.11.1-intercom.20"
+        val releases = listOf(
+            anAndroidRelease("26.11.1-intercom.20").copy(body = "twenty", publishedAt = "2026-12-05T18:04:11Z", htmlUrl = page),
+            anAndroidRelease("26.11.1-intercom.19").copy(body = "nineteen", htmlUrl = "https://example.org/releases/19"),
+        )
+        val notes = ReleaseSelector.notes(releases, afterVersionCode = 2_026_110_128, upToVersionCode = 2_026_110_140, includePrereleases = false)
+        assertThat(notes).containsExactly(
+            ReleaseNote("26.11.1-intercom.20", 2_026_110_140, "twenty", publishedAt = "2026-12-05T18:04:11Z", releaseUrl = page),
+            ReleaseNote("26.11.1-intercom.19", 2_026_110_139, "nineteen"),
+        ).inOrder()
+        // Without a page of its own, "Full release notes" opens the page of the release's tag.
+        assertThat(ReleaseSelector.releasePage("26.11.1-intercom.19", "https://example.org/releases/19"))
+            .isEqualTo("https://github.com/c4g7-dev/InterCom/releases/tag/android-v26.11.1-intercom.19")
+        assertThat(ReleaseSelector.releasePage("26.11.1-intercom.20", page)).isEqualTo(page)
+        assertThat(ReleaseSelector.releasePage("26.11.1-intercom.20", "https://github.com/c4g7-dev/Lattice/releases/tag/android-v26.11.1-intercom.20"))
+            .isEqualTo("https://github.com/c4g7-dev/Lattice/releases/tag/android-v26.11.1-intercom.20")
+    }
 }
 
 const val PACKAGE = "com.c4g7.intercom.android"
