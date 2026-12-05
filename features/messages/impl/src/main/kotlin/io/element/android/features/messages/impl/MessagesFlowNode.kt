@@ -95,6 +95,7 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.permalink.PermalinkData
+import io.element.android.libraries.matrix.api.roles.LatticeRoles
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.activeRoomMembers
 import io.element.android.libraries.matrix.api.room.alias.matches
@@ -104,6 +105,8 @@ import io.element.android.libraries.matrix.api.timeline.item.TimelineItemDebugIn
 import io.element.android.libraries.matrix.ui.messages.LocalRoomMemberProfilesCache
 import io.element.android.libraries.matrix.ui.messages.RoomMemberProfilesCache
 import io.element.android.libraries.matrix.ui.messages.RoomNamesCache
+import io.element.android.libraries.matrix.ui.roles.LatticeRolesSource
+import io.element.android.libraries.matrix.ui.roles.LocalLatticeRoles
 import io.element.android.libraries.mediaviewer.api.GalleryInfo
 import io.element.android.libraries.mediaviewer.api.GalleryItemData
 import io.element.android.libraries.mediaviewer.api.MediaInfo
@@ -147,6 +150,7 @@ class MessagesFlowNode(
     private val dateFormatter: DateFormatter,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val hasVulkanSupport: DeviceHasVulkanSupport,
+    private val latticeRolesSource: LatticeRolesSource,
 ) : BaseFlowNode<MessagesFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = plugins.filterIsInstance<MessagesEntryPoint.Params>().first().initialTarget.toNavTarget(),
@@ -977,11 +981,14 @@ class MessagesFlowNode(
         val mentionDisplayNames = remember(userDisplayNames, roomDisplayNames, userStatuses) {
             MentionDisplayNames(users = userDisplayNames, rooms = roomDisplayNames, userStatuses = userStatuses)
         }
+        // Lattice: the roles that apply to the room, for the sender names' colours; read in the background, none until known.
+        val latticeRoles by remember { latticeRolesSource.rolesFlow(room.roomId) }.collectAsState(LatticeRoles.NONE)
 
         CompositionLocalProvider(
             LocalMentionSpanUpdater provides mentionSpanUpdater,
             LocalMentionDisplayNames provides mentionDisplayNames,
             LocalRoomMemberProfilesCache provides roomMemberProfilesCache,
+            LocalLatticeRoles provides latticeRoles,
         ) {
             Box(modifier = modifier) {
                 BackstackView()

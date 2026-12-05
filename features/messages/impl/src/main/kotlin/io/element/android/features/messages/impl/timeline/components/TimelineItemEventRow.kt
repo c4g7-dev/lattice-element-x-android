@@ -143,6 +143,7 @@ import io.element.android.libraries.matrix.ui.messages.reply.content
 import io.element.android.libraries.matrix.ui.messages.reply.eventId
 import io.element.android.libraries.matrix.ui.messages.sender.SenderName
 import io.element.android.libraries.matrix.ui.messages.sender.SenderNameMode
+import io.element.android.libraries.matrix.ui.roles.latticeRoleColorOf
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayout
@@ -712,6 +713,8 @@ private fun MessageSenderInformation(
     modifier: Modifier = Modifier
 ) {
     val avatarColors = AvatarColorsProvider.provide(senderAvatar.id)
+    // Lattice: the colour of the sender's highest coloured role, where roles apply; otherwise Element's, from the user id.
+    val nameColor = latticeRoleColorOf(senderId) ?: avatarColors.foreground
     Row(
         modifier = modifier
             // Add external clickable modifier with no indicator so the touch target is larger than just the display name.
@@ -747,7 +750,7 @@ private fun MessageSenderInformation(
                 .padding(horizontal = 4.dp),
             senderId = senderId,
             senderProfile = senderProfile,
-            senderNameMode = SenderNameMode.Timeline(avatarColors.foreground),
+            senderNameMode = SenderNameMode.Timeline(nameColor),
         )
     }
 }
