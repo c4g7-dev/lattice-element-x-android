@@ -137,6 +137,12 @@ interface BaseRoom : Closeable {
     suspend fun userAvatarUrl(userId: UserId): Result<String?>
 
     /**
+     * Lattice: what the room is, from its creation event: a space, an ordinary room, or another type such as a call
+     * room (a voice channel). An ordinary room while the creation event is not known.
+     */
+    suspend fun roomType(): RoomType
+
+    /**
      * Leaves and forgets the room. Only joined, invited or knocked rooms can be left.
      */
     suspend fun leave(): Result<Unit>

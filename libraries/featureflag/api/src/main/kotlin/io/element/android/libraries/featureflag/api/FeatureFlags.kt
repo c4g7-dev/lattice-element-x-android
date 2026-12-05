@@ -149,6 +149,16 @@ enum class FeatureFlags(
         isFinished = false,
         isInLabs = true,
     ),
+    VoiceChannels(
+        key = "feature.lattice_voice_channels",
+        title = "Voice channels",
+        // Lattice: as on the desktop. Off by default until it has been tried on a phone against a real server.
+        description = "Show call rooms as voice channels: who is in them under them, joined with one tap, " +
+            "Text channels and Voice channels in a space, and New voice channel in a space's menu.",
+        defaultValue = { false },
+        isFinished = false,
+        isInLabs = true,
+    ),
     Knock(
         key = "feature.knock",
         title = "Ask to join",

@@ -27,4 +27,9 @@ data class CreateRoomParameters(
     val historyVisibilityOverride: RoomHistoryVisibility? = null,
     val roomAliasName: Optional<String> = Optional.empty(),
     val isSpace: Boolean = false,
+    /**
+     * Lattice: the `type` of the room's creation content, for a room that is neither a room nor a space: a voice
+     * channel is [io.element.android.libraries.matrix.api.room.RoomType.CALL]. Null for an ordinary room or a space.
+     */
+    val roomType: String? = null,
 )

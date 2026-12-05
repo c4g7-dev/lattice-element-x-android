@@ -25,8 +25,10 @@ import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomInfo
 import org.matrix.rustcomponents.sdk.RoomInfoListener
 import org.matrix.rustcomponents.sdk.RoomMembersIterator
+import org.matrix.rustcomponents.sdk.RoomStateEvent
 import org.matrix.rustcomponents.sdk.TaskHandle
 import uniffi.matrix_sdk.RoomMemberRole
+import uniffi.ruma_events.StateEventType
 
 @OptIn(DelicateCoroutinesApi::class)
 class FakeFfiRoom(
@@ -38,6 +40,7 @@ class FakeFfiRoom(
     private val suggestedRoleForUserLambda: (String) -> RoomMemberRole = { lambdaError() },
     private val roomInfo: RoomInfo = aRustRoomInfo(id = roomId.value),
     private val testScope: CoroutineScope = GlobalScope,
+    private val stateEventsLambda: (StateEventType) -> List<RoomStateEvent> = { emptyList() },
 ) : Room(NoHandle) {
     override fun id(): String {
         return roomId.value
@@ -57,6 +60,10 @@ class FakeFfiRoom(
 
     override suspend fun roomInfo(): RoomInfo {
         return roomInfo
+    }
+
+    override suspend fun stateEvents(eventType: StateEventType): List<RoomStateEvent> {
+        return stateEventsLambda(eventType)
     }
 
     override suspend fun latestEvent(): LatestEventValue {

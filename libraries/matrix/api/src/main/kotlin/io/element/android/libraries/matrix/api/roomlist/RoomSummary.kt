@@ -9,10 +9,14 @@
 package io.element.android.libraries.matrix.api.roomlist
 
 import io.element.android.libraries.matrix.api.room.RoomInfo
+import io.element.android.libraries.matrix.api.room.RoomType
+import io.element.android.libraries.matrix.api.room.isVoiceChannel
 
 data class RoomSummary(
     val info: RoomInfo,
     val latestEvent: LatestEventValue,
+    /** Lattice: what the room is, from its creation event; an ordinary room while that is not known yet. */
+    val roomType: RoomType = RoomType.Room,
 ) {
     val roomId = info.id
     val latestEventTimestamp = when (latestEvent) {
@@ -22,4 +26,7 @@ data class RoomSummary(
         is LatestEventValue.RoomInvite -> latestEvent.timestamp
     }
     val isDm = info.isDm
+
+    /** Lattice: a room that is its call, shown as a voice channel. */
+    val isVoiceChannel = roomType.isVoiceChannel
 }

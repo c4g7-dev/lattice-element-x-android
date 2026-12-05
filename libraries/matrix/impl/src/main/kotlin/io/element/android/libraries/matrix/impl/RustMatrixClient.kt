@@ -60,6 +60,7 @@ import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.api.user.UserStatus
 import io.element.android.libraries.matrix.impl.core.toProgressWatcher
+import io.element.android.libraries.matrix.impl.createroom.TypedRoomCreator
 import io.element.android.libraries.matrix.impl.encryption.RustEncryptionService
 import io.element.android.libraries.matrix.impl.exception.mapClientException
 import io.element.android.libraries.matrix.impl.linknewdevice.RustLinkDesktopHandler
@@ -503,7 +504,28 @@ class RustMatrixClient(
         }
     }
 
+    // Lattice: rooms of a type the SDK cannot create, a voice channel, with a request of their own.
+    private val typedRoomCreator = TypedRoomCreator(
+        session = {
+            innerClient.session().let { TypedRoomCreator.Session(homeserverUrl = it.homeserverUrl, accessToken = it.accessToken) }
+        },
+        // An authenticated request of the SDK's own, which renews an expired access token as any other would.
+        refreshSession = { runCatchingExceptions { innerClient.requestOpenidToken() } },
+    )
+
     override suspend fun createRoom(createRoomParams: CreateRoomParameters): Result<RoomId> = withContext(sessionDispatcher) {
+        val roomType = createRoomParams.roomType
+        if (roomType != null) {
+            return@withContext runCatchingExceptions {
+                val roomId = typedRoomCreator.create(createRoomParams, roomType)
+                try {
+                    awaitRoom(roomId, 30.seconds, CurrentUserMembership.JOINED)
+                } catch (e: Exception) {
+                    Timber.e(e, "Timeout waiting for the room to be available in the room list")
+                }
+                roomId
+            }
+        }
         runCatchingExceptions {
             val hasPublicAccess = createRoomParams.preset == RoomPreset.PUBLIC_CHAT || createRoomParams.joinRuleOverride == JoinRule.Public
             val powerLevels = defaultRoomCreationPowerLevels(isSpace = createRoomParams.isSpace, isPublic = hasPublicAccess)

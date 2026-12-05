@@ -9,9 +9,11 @@
 package io.element.android.libraries.matrix.impl.roomlist
 
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.impl.room.RoomInfoMapper
+import io.element.android.libraries.matrix.impl.room.RoomTypeReader
 import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEventContentMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.map
 import org.matrix.rustcomponents.sdk.Room
@@ -22,9 +24,12 @@ import org.matrix.rustcomponents.sdk.LatestEventValue as RustLatestEventValue
 class RoomSummaryFactory(
     private val contentMapper: TimelineEventContentMapper = TimelineEventContentMapper(),
     private val roomInfoMapper: RoomInfoMapper = RoomInfoMapper(),
+    private val roomTypeReader: suspend (Room) -> RoomType? = RoomTypeReader::read,
 ) {
     suspend fun create(room: Room): RoomSummary {
         val roomInfo = room.roomInfo().let(roomInfoMapper::map)
+        // Lattice: a space says so in its room info; any other type only in its creation event.
+        val roomType = if (roomInfo.isSpace) RoomType.Space else roomTypeReader(room) ?: RoomType.Room
         val latestEvent = room.latestEvent().use { event ->
             when (event) {
                 is RustLatestEventValue.None -> LatestEventValue.None
@@ -63,6 +68,7 @@ class RoomSummaryFactory(
         return RoomSummary(
             info = roomInfo,
             latestEvent = latestEvent,
+            roomType = roomType,
         )
     }
 }

@@ -22,6 +22,7 @@ import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.RoomMembershipObserver
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPermissions
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsValues
@@ -164,6 +165,10 @@ class RustBaseRoom(
         runCatchingExceptions {
             innerRoom.memberAvatarUrl(userId.value)
         }
+    }
+
+    override suspend fun roomType(): RoomType = withContext(roomDispatcher) {
+        RoomTypeReader.read(innerRoom) ?: RoomType.Room
     }
 
     override suspend fun leave(): Result<Unit> = withContext(roomDispatcher) {

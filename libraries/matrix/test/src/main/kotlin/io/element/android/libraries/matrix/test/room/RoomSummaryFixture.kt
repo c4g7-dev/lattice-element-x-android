@@ -17,6 +17,7 @@ import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevels
@@ -82,6 +83,7 @@ fun aRoomSummary(
     isLowPriority: Boolean = false,
     activeCallIntentConsensus: CallIntentConsensus = CallIntentConsensus.None,
     fullyReadEventId: EventId? = null,
+    roomType: RoomType = RoomType.Room,
 ) = RoomSummary(
     info = RoomInfo(
         id = roomId,
@@ -125,4 +127,5 @@ fun aRoomSummary(
         fullyReadEventId = fullyReadEventId,
     ),
     latestEvent = latestEvent,
+    roomType = roomType,
 )
