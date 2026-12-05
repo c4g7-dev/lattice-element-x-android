@@ -21,6 +21,8 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelParticipant
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsSource
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
@@ -38,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Lattice: who is in each voice channel of the room list, as on the desktop: the members of each call room's call, with
  * their name and avatar in that room, and while the user is in the call, who speaks, who is muted, who shares their
  * screen and whether the user is deafened. The live part comes from the native call: with the WebView call, only who
- * is there is known.
+ * is there is known. The space's screen lists its voice channels from it too, as [VoiceChannelsSource].
  */
 @SingleIn(SessionScope::class)
 @Inject
@@ -47,7 +49,7 @@ class VoiceChannelsDataSource(
     private val featureFlagService: FeatureFlagService,
     private val callLiveStateProvider: CallLiveStateProvider,
     private val currentCallService: CurrentCallService,
-) {
+) : VoiceChannelsSource {
     private data class Profile(val name: String, val avatarUrl: String?)
 
     /** Names and avatars by room, as a member's can differ from room to room. Read once: a call is short. */
@@ -57,8 +59,11 @@ class VoiceChannelsDataSource(
      * The voice channels' state, for the rooms of [summaries]. [VoiceChannelsState.showSections] is always false here:
      * the room list knows when it shows a space.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun stateFlow(summaries: Flow<List<RoomListRoomSummary>>): Flow<VoiceChannelsState> =
+        voiceChannelsFlow(summaries.map { rooms -> rooms.filter { it.isVoiceChannel }.associate { it.roomId to it.callParticipantIds } })
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun voiceChannelsFlow(channels: Flow<Map<RoomId, List<UserId>>>): Flow<VoiceChannelsState> =
         featureFlagService.isFeatureEnabledFlow(FeatureFlags.VoiceChannels)
             .distinctUntilChanged()
             .flatMapLatest { isEnabled ->
@@ -66,9 +71,7 @@ class VoiceChannelsDataSource(
                     flowOf(VoiceChannelsState.Disabled)
                 } else {
                     combine(
-                        summaries
-                            .map { rooms -> rooms.filter { it.isVoiceChannel }.associate { it.roomId to it.callParticipantIds } }
-                            .distinctUntilChanged(),
+                        channels.distinctUntilChanged(),
                         callLiveStateProvider.liveState(client.sessionId),
                         currentCallService.currentCall,
                     ) { channels, liveState, currentCall ->

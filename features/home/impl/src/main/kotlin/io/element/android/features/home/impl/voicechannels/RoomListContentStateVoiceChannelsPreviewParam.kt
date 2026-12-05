@@ -14,6 +14,7 @@ import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.aRoomsContentState
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelParticipant
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsState
 import io.element.android.libraries.matrix.ui.components.channels.aVoiceChannelParticipant
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
