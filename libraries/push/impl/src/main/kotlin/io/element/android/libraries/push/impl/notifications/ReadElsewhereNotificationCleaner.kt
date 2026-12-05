@@ -147,7 +147,7 @@ class ReadElsewhereNotificationCleaner(
      */
     private suspend fun isReadElsewhere(matrixClient: MatrixClient, notification: SweepableNotification, summaries: List<RoomSummary>): Boolean {
         val summary = summaries.find { it.roomId == notification.roomId } ?: return false
-        if (!summary.latestEvent.isAtLeastAsNewAs(notification.newestEvent, ownServerName = matrixClient.sessionId.domainName)) return false
+        if (!summary.latestEvent.isAtLeastAsNewAs(notification.newestEvent)) return false
         // Read after the summary: the SDK updates the unread counts before the latest event, so these counts include that event.
         val roomInfo = matrixClient.getRoomInfo(notification.roomId).getOrNull() ?: return false
         return roomInfo.hasNothingUnread()
@@ -206,18 +206,17 @@ internal fun Notification.newestNotifiedEvent(): NotifiedEvent? {
  * when they are too close to tell, for instance because of a clock skew between servers, it hasn't.
  *
  * @param notifiedEvent the newest event the notification shows.
- * @param ownServerName the server of the user.
  */
-internal fun LatestEventValue.isAtLeastAsNewAs(notifiedEvent: NotifiedEvent, ownServerName: String?): Boolean {
+internal fun LatestEventValue.isAtLeastAsNewAs(notifiedEvent: NotifiedEvent): Boolean {
     // A local event is still being sent from this device: nothing tells what the room has received.
     if (this !is LatestEventValue.Remote) return false
     val difference = timestamp - notifiedEvent.timestamp
     return when {
         // The SDK hasn't received the notified event yet.
         difference < 0 -> false
-        // Most likely the notified event itself, if it comes from the same sender. Trusted only for a sender on the server of the user,
-        // whose clock stamped both events.
-        difference == 0L -> notifiedEvent.senderId != null && senderId == notifiedEvent.senderId && notifiedEvent.senderId.domainName == ownServerName
+        // The notified event itself, if it comes from the same sender: another event of theirs stamped with the same millisecond is not
+        // a realistic risk.
+        difference == 0L -> notifiedEvent.senderId != null && senderId == notifiedEvent.senderId
         difference < CLOCK_SKEW_MARGIN.inWholeMilliseconds -> false
         else -> true
     }

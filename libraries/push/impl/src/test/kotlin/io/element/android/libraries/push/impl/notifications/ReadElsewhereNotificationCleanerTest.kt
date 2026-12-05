@@ -63,44 +63,44 @@ internal val A_REMOTE_SENDER = UserId("@carol:remote.org")
 class ReadElsewhereNotificationCleanerTest : RobolectricTest() {
     @Test
     fun `the room is not up to date when its latest event is older than the notified one`() {
-        assertThat(aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP - 1).isAtLeastAsNewAs(aNotifiedEvent(), A_SERVER)).isFalse()
+        assertThat(aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP - 1).isAtLeastAsNewAs(aNotifiedEvent())).isFalse()
     }
 
     @Test
-    fun `the room is up to date when its latest event is the notified one, from a sender on the server of the user`() {
+    fun `the room is up to date when its latest event has the timestamp and the sender of the notified one`() {
         val latestEvent = aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP, senderId = A_LOCAL_SENDER)
-        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = A_LOCAL_SENDER), A_SERVER)).isTrue()
+        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = A_LOCAL_SENDER))).isTrue()
     }
 
     @Test
-    fun `the room is not up to date when its latest event has the timestamp of the notified one, from a sender on another server`() {
+    fun `the room is up to date when its latest event has the timestamp and the sender of the notified one, from another server`() {
         val latestEvent = aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP, senderId = A_REMOTE_SENDER)
-        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = A_REMOTE_SENDER), A_SERVER)).isFalse()
+        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = A_REMOTE_SENDER))).isTrue()
     }
 
     @Test
     fun `the room is not up to date when its latest event has the timestamp of the notified one, from another or an unknown sender`() {
         val latestEvent = aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP, senderId = A_LOCAL_SENDER)
-        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = UserId("@dave:server.org")), A_SERVER)).isFalse()
-        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = null), A_SERVER)).isFalse()
+        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = UserId("@dave:server.org")))).isFalse()
+        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = null))).isFalse()
     }
 
     @Test
     fun `the room is not up to date when its latest event is less than 2 seconds newer than the notified one`() {
         val latestEvent = aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP + 1_999, senderId = A_LOCAL_SENDER)
-        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = A_LOCAL_SENDER), A_SERVER)).isFalse()
+        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = A_LOCAL_SENDER))).isFalse()
     }
 
     @Test
     fun `the room is up to date when its latest event is at least 2 seconds newer than the notified one`() {
         val latestEvent = aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP + 2_000, senderId = A_REMOTE_SENDER)
-        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = A_REMOTE_SENDER), A_SERVER)).isTrue()
-        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = null), A_SERVER)).isTrue()
+        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = A_REMOTE_SENDER))).isTrue()
+        assertThat(latestEvent.isAtLeastAsNewAs(aNotifiedEvent(senderId = null))).isTrue()
     }
 
     @Test
     fun `the room is not up to date when its latest event is a local one`() {
-        assertThat(aLocalLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP + 60_000).isAtLeastAsNewAs(aNotifiedEvent(), A_SERVER)).isFalse()
+        assertThat(aLocalLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP + 60_000).isAtLeastAsNewAs(aNotifiedEvent())).isFalse()
     }
 
     @Test
@@ -135,6 +135,32 @@ class ReadElsewhereNotificationCleanerTest : RobolectricTest() {
         )
         cleaner.sweep(aClient(summaries = listOf(anUpToDateSummary()), roomInfo = aRoomInfo()))
         clearMessagesForRoom.assertions().isCalledOnce().with(value(A_SESSION_ID), value(A_ROOM_ID))
+    }
+
+    @Test
+    fun `sweep dismisses the notification of a read room whose latest event is the notified one, from a sender on another server`() = runTest {
+        val clearMessagesForRoom = lambdaRecorder<SessionId, RoomId, Unit> { _, _ -> }
+        val cleaner = createCleaner(
+            notifications = listOf(aMessageStatusBarNotification(senderId = A_REMOTE_SENDER)),
+            notificationCleaner = FakeNotificationCleaner(clearMessagesForRoomLambda = clearMessagesForRoom),
+        )
+        val summary = aRoomSummary(
+            info = aRoomInfo(id = A_ROOM_ID),
+            latestEventValue = aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP, senderId = A_REMOTE_SENDER),
+        )
+        cleaner.sweep(aClient(summaries = listOf(summary), roomInfo = aRoomInfo()))
+        clearMessagesForRoom.assertions().isCalledOnce().with(value(A_SESSION_ID), value(A_ROOM_ID))
+    }
+
+    @Test
+    fun `sweep keeps the notification of a room whose latest event has the timestamp of the notified one, from another sender`() = runTest {
+        // The default fake notification cleaner fails the test if anything is dismissed
+        val cleaner = createCleaner(notifications = listOf(aMessageStatusBarNotification(senderId = A_REMOTE_SENDER)))
+        val summary = aRoomSummary(
+            info = aRoomInfo(id = A_ROOM_ID),
+            latestEventValue = aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP, senderId = A_LOCAL_SENDER),
+        )
+        cleaner.sweep(aClient(summaries = listOf(summary), roomInfo = aRoomInfo()))
     }
 
     @Test
@@ -242,8 +268,6 @@ class ReadElsewhereNotificationCleanerTest : RobolectricTest() {
         notificationCleaner: FakeNotificationCleaner = FakeNotificationCleaner(),
     ) = createReadElsewhereNotificationCleaner(notificationsProvider, notificationCleaner)
 }
-
-private const val A_SERVER = "server.org"
 
 private fun aNotifiedEvent(senderId: UserId? = A_LOCAL_SENDER) = NotifiedEvent(timestamp = A_NOTIFIED_TIMESTAMP, senderId = senderId)
 
