@@ -1,3 +1,4 @@
+import extension.WhatsNewPictureTask
 import extension.setupDependencyInjection
 import extension.testCommonDependencies
 
@@ -18,6 +19,22 @@ android {
 }
 
 setupDependencyInjection()
+
+// Lattice: the picture of "What's new" for this version, from the main repository's CHANGELOG.md and docs/images (see
+// WhatsNewPictureTask). The repository is the parent of this one, where it is its submodule; a build can name another
+// with -Plattice.whatsNewRepository=<path>, absolute or relative to this repository. Without one nothing is bundled.
+val whatsNewRepository: File = rootDir.resolve(providers.gradleProperty("lattice.whatsNewRepository").getOrElse("..")).normalize()
+val bundleWhatsNewPicture = tasks.register<WhatsNewPictureTask>("bundleWhatsNewPicture") {
+    versionName.set(Versions.VERSION_NAME)
+    changelog.from(whatsNewRepository.resolve("CHANGELOG.md"))
+    images.from(fileTree(whatsNewRepository.resolve("docs/images")) { include("*") })
+    outputDirectory.set(layout.buildDirectory.dir("generated/lattice/whatsNewPicture"))
+}
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleWhatsNewPicture, WhatsNewPictureTask::outputDirectory)
+    }
+}
 
 dependencies {
     api(projects.features.intercomupdate.api)
