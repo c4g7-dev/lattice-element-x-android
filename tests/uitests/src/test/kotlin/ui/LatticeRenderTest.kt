@@ -39,6 +39,7 @@ object LatticeRenderPreviews : TestParameterValuesProvider() {
         "RoomMemberListViewPreview",
         "UserProfileViewPreview",
         "LatticeRoleChipsPreview",
+        "WhatsNewViewPreview",
     )
 
     override fun provideValues(context: Context): List<ComposablePreview<AndroidPreviewInfo>> =

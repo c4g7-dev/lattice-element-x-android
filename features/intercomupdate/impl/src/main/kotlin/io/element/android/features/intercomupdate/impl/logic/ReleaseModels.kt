@@ -18,6 +18,8 @@ data class GitHubRelease(
     val prerelease: Boolean = false,
     val body: String? = null,
     @SerialName("html_url") val htmlUrl: String? = null,
+    /** When the release was published, e.g. `2026-12-05T18:04:11Z`; null for a draft. */
+    @SerialName("published_at") val publishedAt: String? = null,
     val assets: List<GitHubAsset> = emptyList(),
 )
 
@@ -76,6 +78,10 @@ data class ReleaseNote(
     val versionName: String,
     val versionCode: Long,
     val notes: String,
+    /** When the release was published, as GitHub gives it; null where that is not known (notes kept by older versions). */
+    val publishedAt: String? = null,
+    /** The release's page on GitHub; null where that is not known, see [ReleaseSelector.releasePage]. */
+    val releaseUrl: String? = null,
 )
 
 /** What is shown once after an update: the running version and the notes of every release the update brought. */

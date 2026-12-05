@@ -8,6 +8,8 @@
 package io.element.android.features.intercomupdate.impl.prompt
 
 import android.content.pm.PackageInstaller
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
 import app.cash.turbine.Event
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
@@ -16,7 +18,10 @@ import io.element.android.features.intercomupdate.impl.FakeDeviceInfo
 import io.element.android.features.intercomupdate.impl.FakeInterComUpdater
 import io.element.android.features.intercomupdate.impl.InMemoryInterComUpdateStore
 import io.element.android.features.intercomupdate.impl.data.UpdateSettings
+import io.element.android.features.intercomupdate.impl.data.WhatsNewPictureSource
 import io.element.android.features.intercomupdate.impl.install.InstallHint
+import io.element.android.features.intercomupdate.impl.logic.NotesSpan
+import io.element.android.features.intercomupdate.impl.logic.ReleaseDates
 import io.element.android.features.intercomupdate.impl.logic.ReleaseNote
 import io.element.android.features.intercomupdate.impl.logic.UpdateError
 import io.element.android.features.intercomupdate.impl.logic.UpdateState
@@ -25,6 +30,7 @@ import io.element.android.features.intercomupdate.impl.prompt.InterComUpdateProm
 import io.element.android.features.intercomupdate.impl.ui.anUpdateCandidate
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.test
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -40,6 +46,14 @@ class InterComUpdatePromptPresenterTest {
         ReleaseNote("26.11.1-intercom.4", 2_026_110_124, "- four"),
     )
 
+    /** The picture the app was built with: that of 26.11.1-intercom.5, the version that runs in these tests. */
+    private val bundledPicture = WhatsNewPicture(alt = "The member list with roles", painter = ColorPainter(Color.Red))
+    private val pictureRequests = mutableListOf<String>()
+    private val pictureSource = WhatsNewPictureSource { versionName ->
+        pictureRequests += versionName
+        bundledPicture.takeIf { versionName == "26.11.1-intercom.5" }
+    }
+
     private fun TestScope.createInterComUpdatePromptPresenter(
         updater: FakeInterComUpdater,
         manufacturer: String = "Google",
@@ -50,6 +64,7 @@ class InterComUpdatePromptPresenterTest {
         networkMeter = { false },
         clock = FakeSystemClock(),
         deviceInfo = FakeDeviceInfo(manufacturer = manufacturer),
+        pictureSource = pictureSource,
         appCoroutineScope = backgroundScope,
     )
 
@@ -76,7 +91,7 @@ class InterComUpdatePromptPresenterTest {
         val updater = FakeInterComUpdater(UpdateState.UpToDate)
         createInterComUpdatePromptPresenter(updater).test {
             val state = awaitMode { it is Mode.WhatsNew }
-            assertThat((state.mode as Mode.WhatsNew).versionName).isEqualTo("26.11.1-intercom.5")
+            assertThat((state.mode as Mode.WhatsNew).content.versionName).isEqualTo("26.11.1-intercom.5")
             state.eventSink(InterComUpdatePromptEvent.DismissWhatsNew)
             runCurrent()
             assertThat(updater.calls).containsExactly("dismissWhatsNew")
@@ -84,6 +99,109 @@ class InterComUpdatePromptPresenterTest {
             awaitMode { it == Mode.Hidden }
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `what's new after an update shows the installed release with its picture and day, and the skipped ones as rows`() = runTest {
+        val newest = ReleaseNote(
+            versionName = "26.11.1-intercom.5",
+            versionCode = 2_026_110_125,
+            notes = """
+                ### Highlights
+                - Fixed · **A gap under the composer.** It no longer jumps.
+                - New · **Roles with colours.** Names take the colour of a role.
+            """.trimIndent(),
+            publishedAt = "2026-12-05T12:00:00Z",
+            releaseUrl = "https://github.com/c4g7-dev/InterCom/releases/tag/android-v26.11.1-intercom.5",
+        )
+        val skipped = ReleaseNote("26.11.1-intercom.4", 2_026_110_124, "- **Deafen** in calls. Nobody is heard.")
+        store.whatsNew.value = WhatsNew("26.11.1-intercom.5", 2_026_110_125, listOf(newest, skipped))
+        val updater = FakeInterComUpdater(UpdateState.UpToDate)
+        createInterComUpdatePromptPresenter(updater).test {
+            val state = awaitMode { it is Mode.WhatsNew }
+            val content = (state.mode as Mode.WhatsNew).content
+            assertThat(content.versionName).isEqualTo("26.11.1-intercom.5")
+            assertThat(content.date).isEqualTo(ReleaseDates.format("2026-12-05T12:00:00Z"))
+            assertThat(content.picture).isEqualTo(bundledPicture)
+            assertThat(content.releaseUrl).isEqualTo(newest.releaseUrl)
+            // New before Fixed, whatever the order of the notes.
+            assertThat(content.sections.map { it.category }).containsExactly(WhatsNewCategory.New, WhatsNewCategory.Fixed).inOrder()
+            assertThat(content.sections.first().items).containsExactly(
+                WhatsNewItem("Roles with colours", persistentListOf(NotesSpan("Names take the colour of a role."))),
+            )
+            // The release it skipped: a row, closed, with the lead and first sentence of each bullet of its notes.
+            val row = content.earlier.single()
+            assertThat(row.versionName).isEqualTo("26.11.1-intercom.4")
+            assertThat(row.isExpanded).isFalse()
+            assertThat(row.sections.single().category).isEqualTo(WhatsNewCategory.Changes)
+            assertThat(row.sections.single().items).containsExactly(WhatsNewItem("Deafen", persistentListOf(NotesSpan("In calls."))))
+
+            state.eventSink(InterComUpdatePromptEvent.ToggleEarlier("26.11.1-intercom.4"))
+            val opened = awaitMode { (it as? Mode.WhatsNew)?.content?.earlier?.single()?.isExpanded == true }
+            opened.eventSink(InterComUpdatePromptEvent.ToggleEarlier("26.11.1-intercom.4"))
+            awaitMode { (it as? Mode.WhatsNew)?.content?.earlier?.single()?.isExpanded == false }
+            assertThat(updater.calls).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `what's new waits for the picture, and shows the band where there is none`() = runTest {
+        store.whatsNew.value = WhatsNew("26.11.1-intercom.6", 2_026_110_126, listOf(ReleaseNote("26.11.1-intercom.6", 2_026_110_126, "- six")))
+        createInterComUpdatePromptPresenter(FakeInterComUpdater(UpdateState.UpToDate)).test {
+            val content = (awaitMode { it is Mode.WhatsNew }.mode as Mode.WhatsNew).content
+            assertThat(content.picture).isNull()
+            assertThat(content.date).isNull()
+            // Without a page of its own, the release's tag.
+            assertThat(content.releaseUrl).isEqualTo("https://github.com/c4g7-dev/InterCom/releases/tag/android-v26.11.1-intercom.6")
+            assertThat(pictureRequests).containsExactly("26.11.1-intercom.6")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `what's new of an offer opens over the offer, without a picture, and closing it brings the offer back`() = runTest {
+        store.whatsNew.value = WhatsNew("26.11.1-intercom.5", 2_026_110_125, notes)
+        val skipped = notes.map { it.copy(versionName = it.versionName.replace("intercom.", "intercom.1"), versionCode = it.versionCode + 10) }
+        val updater = FakeInterComUpdater(
+            UpdateState.Available(anUpdateCandidate(versionName = "26.11.1-intercom.15", versionCode = 2_026_110_135, notesHistory = skipped))
+        )
+        createInterComUpdatePromptPresenter(updater).test {
+            val offer = awaitMode { it is Mode.Offer }
+            offer.eventSink(InterComUpdatePromptEvent.ShowWhatsNew)
+            val shown = awaitMode { it is Mode.WhatsNew }
+            val content = (shown.mode as Mode.WhatsNew).content
+            assertThat(content.versionName).isEqualTo("26.11.1-intercom.15")
+            assertThat(content.earlier.map { it.versionName }).containsExactly("26.11.1-intercom.14")
+            // Not installed yet: the app has no picture of it.
+            assertThat(content.picture).isNull()
+            shown.eventSink(InterComUpdatePromptEvent.DismissWhatsNew)
+            awaitMode { it is Mode.Offer }
+            runCurrent()
+            // What was new after the last update is kept for later.
+            assertThat(updater.calls).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the offer's summary is the first highlights of the newest release where it has them`() {
+        val newest = ReleaseNote(
+            "26.11.1-intercom.20",
+            2_026_110_140,
+            """
+            ### Highlights
+            - New · **Roles with colours.** Names take the colour of a member's highest role.
+            - Fixed · **Only a title!**
+            ### Details
+            - **Roles.** The long notes.
+            """.trimIndent(),
+        )
+        assertThat(whatsNewSummary(listOf(newest))).containsExactly(
+            "Roles with colours. Names take the colour of a member's highest role.",
+            // A title alone, as it is.
+            "Only a title!",
+        ).inOrder()
     }
 
     @Test

@@ -9,16 +9,8 @@ package io.element.android.features.intercomupdate.impl.prompt
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,12 +22,14 @@ import io.element.android.features.intercomupdate.impl.R
 import io.element.android.features.intercomupdate.impl.actionRes
 import io.element.android.features.intercomupdate.impl.install.InstallHint
 import io.element.android.features.intercomupdate.impl.logic.NotesBlock
+import io.element.android.features.intercomupdate.impl.logic.ReleaseHighlights
+import io.element.android.features.intercomupdate.impl.logic.ReleaseHighlightsParser
 import io.element.android.features.intercomupdate.impl.logic.ReleaseNote
 import io.element.android.features.intercomupdate.impl.logic.ReleaseNotesText
+import io.element.android.features.intercomupdate.impl.logic.plainText
 import io.element.android.features.intercomupdate.impl.messageRes
 import io.element.android.features.intercomupdate.impl.prompt.InterComUpdatePromptState.Mode
 import io.element.android.features.intercomupdate.impl.prompt.InterComUpdatePromptState.Phase
-import io.element.android.features.intercomupdate.impl.ui.ReleaseNoteView
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -85,7 +79,11 @@ fun InterComUpdatePromptView(
                     }
                 )
             )
-            WhatsNew(notes = mode.notes, onOpenReleasePage = { onOpenReleaseNotes(mode.releaseUrl) })
+            WhatsNewSummary(
+                notes = mode.notes,
+                onOpenWhatsNew = { state.eventSink(InterComUpdatePromptEvent.ShowWhatsNew) },
+                onOpenReleasePage = { onOpenReleaseNotes(mode.releaseUrl) },
+            )
         }
         is Mode.Progress -> UpdateCard(
             modifier = modifier,
@@ -127,14 +125,13 @@ fun InterComUpdatePromptView(
                 if (hint != null) CardText(stringResource(hint.messageRes()), isQuiet = true)
             }
         }
-        is Mode.WhatsNew -> UpdateCard(
+        is Mode.WhatsNew -> WhatsNewDialog(
             modifier = modifier,
-            title = stringResource(R.string.screen_intercom_update_whats_new_title, mode.versionName),
-            onDismissRequest = { state.eventSink(InterComUpdatePromptEvent.DismissWhatsNew) },
-            primary = UpdateCardAction(stringResource(CommonStrings.action_ok)) { state.eventSink(InterComUpdatePromptEvent.DismissWhatsNew) },
-        ) {
-            AllNotes(mode.notes)
-        }
+            content = mode.content,
+            onToggleEarlier = { state.eventSink(InterComUpdatePromptEvent.ToggleEarlier(it)) },
+            onOpenReleaseNotes = { onOpenReleaseNotes(mode.content.releaseUrl) },
+            onDismiss = { state.eventSink(InterComUpdatePromptEvent.DismissWhatsNew) },
+        )
     }
 }
 
@@ -148,63 +145,47 @@ private fun CardText(text: String, isQuiet: Boolean = false) {
 }
 
 /**
- * What is new, short: the first [SUMMARY_LINES] points of the newest release, a line or two each, and "More" for
- * the notes of every release the update brings, with the way to the release's page.
+ * What is new, short: the first [SUMMARY_LINES] highlights of the newest release, or of notes without highlights their
+ * first points, a line or two each; and "What's new ›" for "What's new" of every release the update brings.
  */
 @Composable
-private fun WhatsNew(notes: ImmutableList<ReleaseNote>, onOpenReleasePage: () -> Unit) {
+private fun WhatsNewSummary(notes: ImmutableList<ReleaseNote>, onOpenWhatsNew: () -> Unit, onOpenReleasePage: () -> Unit) {
     if (notes.isEmpty()) {
         UpdateCardLink(text = stringResource(R.string.screen_intercom_update_action_open_release), onClick = onOpenReleasePage)
         return
     }
-    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    val summary = remember(notes) { whatsNewSummary(notes) }
     // Spaced as the card spaces what it holds.
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = stringResource(R.string.dialog_intercom_update_whats_new),
-            style = ElementTheme.typography.fontBodyMdMedium,
-            color = ElementTheme.colors.textPrimary,
-        )
-        if (isExpanded) {
-            AllNotes(notes)
-            UpdateCardLink(text = stringResource(R.string.screen_intercom_update_action_open_release), onClick = onOpenReleasePage)
-        } else {
-            val summary = remember(notes) { whatsNewSummary(notes) }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                summary.forEach { line ->
-                    Text(
-                        text = "•  $line",
-                        style = ElementTheme.typography.fontBodyMdRegular,
-                        color = ElementTheme.colors.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            summary.forEach { line ->
+                Text(
+                    text = "•  $line",
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                    color = ElementTheme.colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        UpdateCardLink(
-            text = stringResource(if (isExpanded) R.string.dialog_intercom_update_action_less else R.string.dialog_intercom_update_action_more),
-            onClick = { isExpanded = !isExpanded },
-        )
+        UpdateCardLink(text = stringResource(R.string.dialog_intercom_update_action_whats_new), onClick = onOpenWhatsNew)
     }
 }
 
-@Composable
-private fun AllNotes(notes: ImmutableList<ReleaseNote>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 320.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        notes.forEach { note -> ReleaseNoteView(note = note, showVersion = notes.size > 1) }
-    }
-}
-
-/** The first points of the newest release's notes as plain lines; without any point, its first paragraphs. */
+/**
+ * The first points of the newest release's notes as plain lines: its highlights, each its title and sentence; without
+ * highlights the items of its list; without a list, its first paragraphs.
+ */
 internal fun whatsNewSummary(notes: List<ReleaseNote>, lines: Int = SUMMARY_LINES): List<String> {
-    val blocks = ReleaseNotesText.parse(notes.firstOrNull()?.notes.orEmpty())
+    val newest = notes.firstOrNull()?.notes.orEmpty()
+    val highlights = ReleaseHighlightsParser.parse(newest) as? ReleaseHighlights.Highlights
+    if (highlights != null) {
+        return highlights.items.take(lines).map { item ->
+            val sentence = item.text.plainText().trim()
+            if (sentence.isEmpty()) item.title else "${item.title}${if (item.title.last() in ".!?…") "" else "."} $sentence"
+        }
+    }
+    val blocks = ReleaseNotesText.parse(newest)
     val points = blocks.filterIsInstance<NotesBlock.Bullet>().filter { it.level == 0 }
     return points.ifEmpty { blocks.filterIsInstance<NotesBlock.Paragraph>() }
         .map { block -> block.spans.joinToString("") { it.text }.trim() }

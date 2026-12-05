@@ -33,8 +33,7 @@
     <string name="dialog_intercom_update_title_updating">Updating to Lattice %1$s</string>
     <string name="dialog_intercom_update_content_short">Lattice closes while it is replaced and tells you when it is done.</string>
     <string name="dialog_intercom_update_content_metered_short">About 125 MB, and you are on mobile data. Lattice closes while it is replaced.</string>
-    <string name="dialog_intercom_update_action_more">More</string>
-    <string name="dialog_intercom_update_action_less">Less</string>
+    <string name="dialog_intercom_update_action_whats_new">What\'s new ›</string>
     <string name="dialog_intercom_update_action_hide">Hide</string>
     <string name="dialog_intercom_update_progress_starting_short">Starting the download…</string>
     <string name="dialog_intercom_update_progress_downloading_short">Downloading… %1$d %%</string>
@@ -74,6 +73,16 @@
     <string name="screen_intercom_update_whats_new_version">Lattice %1$s</string>
     <string name="screen_intercom_update_action_open_release">Open the release page</string>
     <string name="dialog_intercom_update_whats_new">What\'s new</string>
+    <!-- "What's new": the version and the day it was published, e.g. "26.11.1-intercom.20 · 5 December 2026". -->
+    <string name="dialog_intercom_whats_new_version_date">%1$s · %2$s</string>
+    <string name="dialog_intercom_whats_new_new">New</string>
+    <string name="dialog_intercom_whats_new_improved">Improved</string>
+    <string name="dialog_intercom_whats_new_fixed">Fixed</string>
+    <string name="dialog_intercom_whats_new_changes">What changed</string>
+    <string name="dialog_intercom_whats_new_nothing">The full release notes say what changed.</string>
+    <string name="dialog_intercom_whats_new_also_in">Also in %1$s</string>
+    <string name="dialog_intercom_whats_new_full_notes">Full release notes</string>
+    <string name="dialog_intercom_whats_new_got_it">Got it</string>
     <string name="notification_intercom_update_channel">Lattice updates</string>
     <string name="notification_intercom_update_available_title">Lattice %1$s is available</string>
     <string name="notification_intercom_update_available_text">Tap “Update” to download and install it.</string>

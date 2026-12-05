@@ -31,7 +31,7 @@ open class InterComUpdatePromptStatePreviewParam : PreviewParameterProvider<Inte
             anInterComUpdatePromptState(Mode.Failed(UpdateError.Install(PackageInstaller.STATUS_FAILURE_BLOCKED, null), InstallHint.SamsungAutoBlocker)),
             anInterComUpdatePromptState(Mode.Failed(UpdateError.Network(null), null)),
             anInterComUpdatePromptState(anOffer(notes = someReleaseNotes())),
-            anInterComUpdatePromptState(Mode.WhatsNew(VERSION, someReleaseNotes())),
+            anInterComUpdatePromptState(Mode.WhatsNew(aWhatsNewContent())),
         )
 }
 
