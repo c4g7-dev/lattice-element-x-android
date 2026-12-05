@@ -243,6 +243,8 @@ Compose:
       - LocalMentionDisplayNames
       # Lattice: how far the media of a bubble of one's own is uploaded, from the bubble to its picture or file.
       - LocalMediaUpload
+      # Lattice: the roles that apply to the room open, for the colour of a sender's name in the timeline.
+      - LocalLatticeRoles
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:
