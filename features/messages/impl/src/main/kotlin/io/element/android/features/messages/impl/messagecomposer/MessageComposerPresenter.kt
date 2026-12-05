@@ -42,6 +42,8 @@ import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
+import io.element.android.features.share.api.ShareIntentData
+import io.element.android.features.share.api.SharedMediaInbox
 import io.element.android.libraries.androidutils.file.TemporaryUriDeleter
 import io.element.android.libraries.androidutils.file.safeDelete
 import io.element.android.libraries.architecture.AsyncAction
@@ -159,6 +161,9 @@ class MessageComposerPresenter(
     private val contentScannerService: ContentScannerService,
     private val contentValidationCache: EventContentValidationCache,
     private val dispatchers: CoroutineDispatchers,
+    private val insertedContentCopier: InsertedContentCopier,
+    private val sharedMediaInbox: SharedMediaInbox,
+    attachmentTrays: ComposerAttachmentTrays,
     emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
     getRecentEmojis: GetRecentEmojis,
     private val addRecentEmoji: AddRecentEmoji,
@@ -180,8 +185,9 @@ class MessageComposerPresenter(
     private var pendingEvent: MessageComposerEvent? = null
     private val suggestionSearchTrigger = MutableStateFlow<Suggestion?>(null)
 
-    // Lattice: kept by the presenter, so that it outlives the composer's composition while its items are sent.
-    private val attachmentTray = ComposerAttachmentTray()
+    // Lattice: kept for the session, per room and thread, so that its items wait while the user is elsewhere, and are
+    // still sent once the room's screen is closed.
+    private val attachmentTray = attachmentTrays.trayFor(room.roomId, threadRoot)
 
     // Used to disable some UI related elements in tests
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
@@ -291,6 +297,12 @@ class MessageComposerPresenter(
             if (draft != null) {
                 applyDraft(draft, markdownTextEditorState, richTextEditorState)
             }
+            if (threadRoot == null) {
+                // Lattice: media shared into this room from another app wait in its tray, their text in the composer.
+                sharedMediaInbox.receive(room.sessionId, room.roomId).collect { shared ->
+                    addSharedMedia(shared, markdownTextEditorState, richTextEditorState)
+                }
+            }
         }
 
         fun handleEvent(event: MessageComposerEvent) {
@@ -335,7 +347,12 @@ class MessageComposerPresenter(
                         }
                     }
                 }
-                is MessageComposerEvent.SendUri -> {
+                is MessageComposerEvent.SendUri -> if (isAttachmentTrayEnabled && !messageComposerContext.composerMode.isEditing) {
+                    // Lattice: a picture from the keyboard, pasted or dropped waits in the tray like a picked one.
+                    // Opened here, at once: a dropped one's grant ends when this returns.
+                    val content = insertedContentCopier.open(event.uri)
+                    localCoroutineScope.addInsertedContent(content)
+                } else {
                     val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
                     sessionCoroutineScope.launch {
                         val localMedia = createLocalMedia(
@@ -765,6 +782,34 @@ class MessageComposerPresenter(
 
             resetComposerModeAfterAttaching()
         }
+    }
+
+    /** Lattice: media shared from another app join the tray; their text is added to the composer's, to be edited. */
+    private suspend fun addSharedMedia(
+        shared: ShareIntentData.Uris,
+        markdownTextEditorState: MarkdownTextEditorState,
+        richTextEditorState: RichTextEditorState,
+    ) {
+        val localMedias = shared.uris.map { createLocalMedia(uri = it.uri, mimeType = it.mimeType) }
+        addToAttachmentTray(localMedias, sendAsFile = false)
+        val text = shared.text?.takeIf { it.isNotBlank() } ?: return
+        val current = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false).markdown
+        val merged = if (current.isBlank()) text else "$current\n$text"
+        if (showTextFormatting) {
+            richTextEditorState.setMarkdown(merged)
+        } else {
+            setText(merged, markdownTextEditorState, richTextEditorState)
+        }
+    }
+
+    /** Lattice: copied into the app's cache, an inserted picture waits in the tray until it is sent or removed. */
+    private fun CoroutineScope.addInsertedContent(content: InsertedContent?) = launch {
+        val copy = content?.copyToCache()
+        if (copy == null) {
+            snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_attachment_tray_insert_failed))
+            return@launch
+        }
+        addToAttachmentTray(listOf(createLocalMedia(uri = copy.uri, mimeType = copy.mimeType)), sendAsFile = false)
     }
 
     /**

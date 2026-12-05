@@ -12,6 +12,7 @@
     <string name="screen_room_attachment_tray_not_sent">Not sent</string>
     <string name="screen_room_attachment_tray_too_large">Too large</string>
     <string name="screen_room_attachment_tray_send_failed">Some attachments could not be sent. Tap ↻ on one, or press send, to try again.</string>
+    <string name="screen_room_attachment_tray_insert_failed">That picture could not be added.</string>
     <!-- Lattice: the bars of the timeline, as in Discord and Lattice's desktop app. -->
     <plurals name="screen_room_unread_bar_new_messages_since">
         <item quantity="one">%1$d new message since %2$s</item>

@@ -23,6 +23,7 @@ import io.element.android.features.messages.impl.messagecomposer.suggestions.Sug
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
+import io.element.android.features.share.test.FakeSharedMediaInbox
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.emoji.api.recentemojis.EmptyGetRecentEmojis
 import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenterFactory
@@ -331,6 +332,9 @@ class MessageComposerPresenterSlashCommandTest {
         contentScannerService = { _, _ -> },
         contentValidationCache = InMemoryEventContentValidationCache(),
         dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+        insertedContentCopier = { uri -> InsertedContent { InsertedContentCopy(uri, null) } },
+        sharedMediaInbox = FakeSharedMediaInbox(),
+        attachmentTrays = ComposerAttachmentTrays(),
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = EmptyGetRecentEmojis,
         addRecentEmoji = { Result.success(Unit) },

@@ -24,6 +24,7 @@ import io.element.android.features.location.test.FakeLocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
 import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.MessagesNavigator
+import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
@@ -31,6 +32,10 @@ import io.element.android.features.messages.impl.messagecomposer.suggestions.Sug
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
+import io.element.android.features.share.api.ShareIntentData
+import io.element.android.features.share.api.SharedMediaInbox
+import io.element.android.features.share.api.UriToShare
+import io.element.android.features.share.test.FakeSharedMediaInbox
 import io.element.android.libraries.androidutils.file.TemporaryUriDeleter
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -71,6 +76,7 @@ import io.element.android.libraries.matrix.test.A_CAPTION
 import io.element.android.libraries.matrix.test.A_MESSAGE
 import io.element.android.libraries.matrix.test.A_REPLY
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.A_TRANSACTION_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
@@ -135,6 +141,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -1424,8 +1431,9 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - send uri`() = runTest {
+    fun `present - without the attachment tray, a picture from the keyboard is sent at once`() = runTest {
         val presenter = createPresenter(
+            featureFlagService = attachmentTrayOff(),
             room = FakeJoinedRoom(
                 typingNoticeResult = { Result.success(Unit) },
                 liveTimeline = FakeTimeline().apply {
@@ -1995,6 +2003,111 @@ class MessageComposerPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - a picture from the keyboard, pasted or dropped, waits in the tray as a copy, and the reply stays`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        val inserted = Uri.parse("content://keyboard/sticker")
+        val copy = Uri.parse("content://app/cache/sticker.png")
+        val opened = mutableListOf<Uri>()
+        val presenter = createPresenter(
+            insertedContentCopier = { uri ->
+                opened += uri
+                InsertedContent { InsertedContentCopy(copy, MimeTypes.Png) }
+            },
+        )
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.SetMode(aReplyMode()))
+            initialState.eventSink(MessageComposerEvent.SendUri(inserted))
+            val state = awaitState { it.attachments.size == 1 }
+            val attachment = state.attachments.single()
+            assertThat(opened).containsExactly(inserted)
+            assertThat(attachment.localMedia.uri).isEqualTo(copy)
+            assertThat(attachment.localMedia.info.mimeType).isEqualTo(MimeTypes.Png)
+            assertThat(attachment.isImage).isTrue()
+            assertThat(attachment.sendAsFile).isFalse()
+            assertThat(state.mode).isInstanceOf(MessageComposerMode.Reply::class.java)
+            // Nothing is sent before the user presses send.
+            assertThat(mediaPreProcessor.processCallCount).isEqualTo(0)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - an inserted picture that cannot be read is not added, and the user is told`() = runTest {
+        val trays = ComposerAttachmentTrays()
+        val presenter = createPresenter(insertedContentCopier = { null }, attachmentTrays = trays)
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.SendUri(Uri.parse("content://keyboard/gone")))
+            advanceUntilIdle()
+            assertThat(snackbarDispatcher.snackbarMessage.first()?.messageResId).isEqualTo(R.string.screen_room_attachment_tray_insert_failed)
+            assertThat(trays.trayFor(A_ROOM_ID, null).items).isEmpty()
+            assertThat(mediaPreProcessor.processCallCount).isEqualTo(0)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the tray keeps its items when the room is left and opened again, one tray per thread`() = runTest {
+        localMediaFactory.fallbackMimeType = MimeTypes.Jpeg
+        pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
+        val trays = ComposerAttachmentTrays()
+        createPresenter(attachmentTrays = trays).test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            awaitState { it.attachments.size == 2 }
+            cancelAndIgnoreRemainingEvents()
+        }
+        // The room's screen is opened again: a new presenter, the same session.
+        createPresenter(attachmentTrays = trays).test {
+            assertThat(awaitFirstItem().attachments).hasSize(2)
+            cancelAndIgnoreRemainingEvents()
+        }
+        createPresenter(attachmentTrays = trays, threadRoot = A_THREAD_ID).test {
+            assertThat(awaitFirstItem().attachments).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - media shared into the room wait in its tray, their text in the composer`() = runTest {
+        val inbox = FakeSharedMediaInbox()
+        val picture = Uri.parse("content://gallery/beach.jpg")
+        val document = Uri.parse("content://files/notes.pdf")
+        inbox.deliver(
+            sessionId = A_SESSION_ID,
+            roomId = A_ROOM_ID,
+            content = ShareIntentData.Uris(
+                text = "Look at this",
+                uris = listOf(UriToShare(picture, MimeTypes.Jpeg), UriToShare(document, MimeTypes.Pdf)),
+            ),
+        )
+        val presenter = createPresenter(isRichTextEditorEnabled = false, sharedMediaInbox = inbox)
+        presenter.test {
+            val state = awaitState { it.attachments.size == 2 }
+            assertThat(state.attachments.map { it.localMedia.uri to it.isImage }).containsExactly(picture to true, document to false).inOrder()
+            assertThat(state.attachments.none { it.sendAsFile }).isTrue()
+            advanceUntilIdle()
+            assertThat(state.textEditorState.messageMarkdown(FakePermalinkBuilder())).isEqualTo("Look at this")
+            assertThat(mediaPreProcessor.processCallCount).isEqualTo(0)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the composer of a thread does not take media shared into the room`() = runTest {
+        val inbox = FakeSharedMediaInbox()
+        inbox.deliver(A_SESSION_ID, A_ROOM_ID, ShareIntentData.Uris(text = null, uris = listOf(UriToShare(Uri.parse("content://a"), MimeTypes.Jpeg))))
+        val trays = ComposerAttachmentTrays()
+        val presenter = createPresenter(threadRoot = A_THREAD_ID, sharedMediaInbox = inbox, attachmentTrays = trays)
+        presenter.test {
+            awaitFirstItem()
+            advanceUntilIdle()
+            assertThat(trays.trayFor(A_ROOM_ID, A_THREAD_ID).items).isEmpty()
+            assertThat(trays.trayFor(A_ROOM_ID, null).items).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private suspend fun ReceiveTurbine<MessageComposerState>.awaitState(predicate: (MessageComposerState) -> Boolean): MessageComposerState {
         while (true) {
             val state = awaitItem()
@@ -2054,6 +2167,9 @@ class MessageComposerPresenterTest : RobolectricTest() {
         mediaSender: MediaSender? = null,
         maxUploadSizeProvider: MaxUploadSizeProvider = MaxUploadSizeProvider { Result.success(Long.MAX_VALUE) },
         temporaryUriDeleter: TemporaryUriDeleter = FakeTemporaryUriDeleter {},
+        insertedContentCopier: InsertedContentCopier = InsertedContentCopier { uri -> InsertedContent { InsertedContentCopy(uri, null) } },
+        sharedMediaInbox: SharedMediaInbox = FakeSharedMediaInbox(),
+        attachmentTrays: ComposerAttachmentTrays = ComposerAttachmentTrays(),
     ) = MessageComposerPresenter(
         navigator = navigator,
         sessionCoroutineScope = this,
@@ -2103,6 +2219,9 @@ class MessageComposerPresenterTest : RobolectricTest() {
         contentScannerService = { _, _ -> },
         contentValidationCache = InMemoryEventContentValidationCache(),
         dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+        insertedContentCopier = insertedContentCopier,
+        sharedMediaInbox = sharedMediaInbox,
+        attachmentTrays = attachmentTrays,
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(emojiPickerPresenter),
         getRecentEmojis = EmptyGetRecentEmojis,
         addRecentEmoji = addRecentEmoji,
