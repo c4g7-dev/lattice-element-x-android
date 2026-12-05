@@ -22,7 +22,13 @@ sealed interface NotesBlock {
     data class Bullet(val level: Int, override val spans: List<NotesSpan>) : NotesBlock
 }
 
-data class NotesSpan(val text: String, val bold: Boolean = false, val code: Boolean = false)
+data class NotesSpan(
+    val text: String,
+    val bold: Boolean = false,
+    val code: Boolean = false,
+    /** In italics: `*text*` or `_text_`, read in the highlights of "What's new" ([ReleaseHighlightsParser]). */
+    val emphasis: Boolean = false,
+)
 
 object ReleaseNotesText {
     private val image = Regex("""!\[[^\]]*]\([^)]*\)""")
