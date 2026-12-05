@@ -147,10 +147,10 @@ class DefaultElementCallControllers(
                 )
             )
             .roomContext(ElementXRoomContextProvider(client))
-            .options(options())
+            .options(options(client))
             .build(scope = client.sessionCoroutineScope)
 
-    private suspend fun options() = ElementCallOptions(
+    private suspend fun options(client: MatrixClient) = ElementCallOptions(
         logging = loggingConfiguration(),
         // Shows the call's developer options (tile stats) in its Preferences sheet.
         isDeveloperModeEnabled = appPreferencesStore.isDeveloperModeEnabledFlow().first(),
@@ -165,6 +165,8 @@ class DefaultElementCallControllers(
         isScreenSharingEnabled = true,
         // InterCom: alone in a call of a direct chat, stay for five minutes with a countdown before it is left.
         aloneTimeout = DefaultNativeCallAloneNotice.ALONE_TIMEOUT,
+        // Lattice: the homeserver's budget for calls, from its client well-known, read once per call.
+        serverBudget = WellKnownServerBudget(client),
     )
 
     /**

@@ -43,6 +43,8 @@ dependencies {
     implementation(projects.libraries.push.api)
     implementation(projects.services.appnavstate.api)
     implementation(libs.androidx.corektx)
+    // Lattice: the call budget in the homeserver's client well-known.
+    implementation(libs.serialization.json)
 
     testCommonDependencies(libs)
     testImplementation(libs.element.call.test)
