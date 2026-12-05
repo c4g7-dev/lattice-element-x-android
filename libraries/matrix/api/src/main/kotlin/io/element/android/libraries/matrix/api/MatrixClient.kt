@@ -38,6 +38,7 @@ import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMembershipObserver
 import io.element.android.libraries.matrix.api.room.alias.ResolvedRoomAlias
 import io.element.android.libraries.matrix.api.room.location.BeaconInfoUpdate
+import io.element.android.libraries.matrix.api.room.state.RoomStateReader
 import io.element.android.libraries.matrix.api.roomdirectory.RoomDirectoryService
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.scanner.ContentScanner
@@ -83,6 +84,9 @@ interface MatrixClient : ClientUrlContentFetcher {
 
     /** Gives access to the spaces the user belongs to and their hierarchy. */
     val spaceService: SpaceService
+
+    /** Lattice: reads room state of any type, from the local store or from the homeserver (the sync brings a fixed list of types). */
+    val roomStateReader: RoomStateReader
 
     /** Controls the sync loop of this session and exposes its state. */
     val syncService: SyncService
