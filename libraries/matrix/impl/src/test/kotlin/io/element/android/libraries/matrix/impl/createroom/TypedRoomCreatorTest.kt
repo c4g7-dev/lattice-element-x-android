@@ -8,6 +8,7 @@
 package io.element.android.libraries.matrix.impl.createroom
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.createroom.CreateRoomParameters
 import io.element.android.libraries.matrix.api.createroom.RoomPreset
@@ -52,7 +53,8 @@ class TypedRoomCreatorTest {
         assertThat(body["creation_content"]!!.jsonObject["type"]!!.jsonPrimitive.content).isEqualTo("org.matrix.msc3417.call")
         val state = body["initial_state"]!!.jsonArray.map { it.jsonObject }
         assertThat(state.map { it["type"]!!.jsonPrimitive.content })
-            .containsExactly("m.room.encryption", "m.room.join_rules", "m.room.history_visibility").inOrder()
+            .containsExactly("m.room.encryption", "m.room.join_rules", "m.room.history_visibility")
+            .inOrder()
         val joinRules = state.first { it["type"]!!.jsonPrimitive.content == "m.room.join_rules" }["content"]!!.jsonObject
         assertThat(joinRules["join_rule"]!!.jsonPrimitive.content).isEqualTo("restricted")
         val allow = joinRules["allow"]!!.jsonArray.single().jsonObject
@@ -138,7 +140,7 @@ class TypedRoomCreatorTest {
             refreshSession = {},
             post = { _, _, _ -> TypedRoomCreator.Response(403, """{"errcode":"M_FORBIDDEN","error":"Not allowed"}""") },
         )
-        val failure = runCatching { creator.create(aVoiceChannelInASpace, RoomType.CALL) }.exceptionOrNull()
+        val failure = runCatchingExceptions { creator.create(aVoiceChannelInASpace, RoomType.CALL) }.exceptionOrNull()
         assertThat(failure).isInstanceOf(TypedRoomCreator.CreateRoomException::class.java)
         assertThat(failure!!.message).contains("M_FORBIDDEN")
     }

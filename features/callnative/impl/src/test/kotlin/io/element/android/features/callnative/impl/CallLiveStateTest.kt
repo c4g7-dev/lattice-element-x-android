@@ -49,12 +49,14 @@ class CallLiveStateTest {
 
         assertThat(state.roomId).isEqualTo(A_ROOM_ID)
         assertThat(state.isDeafened).isTrue()
-        assertThat(state.participants).containsExactly(
-            UserId(alice.value), CallParticipantLiveState(isSpeaking = true, isMuted = false, isSharingScreen = false),
-            UserId(bob.value), CallParticipantLiveState(isSpeaking = false, isMuted = true, isSharingScreen = true),
-            UserId(carol.value), CallParticipantLiveState(isSpeaking = false, isMuted = null, isSharingScreen = false),
-            // Muted, the user's own voice does not count as speaking.
-            UserId(me.value), CallParticipantLiveState(isSpeaking = false, isMuted = true, isSharingScreen = false),
+        assertThat(state.participants).containsExactlyEntriesIn(
+            mapOf(
+                UserId(alice.value) to CallParticipantLiveState(isSpeaking = true, isMuted = false, isSharingScreen = false),
+                UserId(bob.value) to CallParticipantLiveState(isSpeaking = false, isMuted = true, isSharingScreen = true),
+                UserId(carol.value) to CallParticipantLiveState(isSpeaking = false, isMuted = null, isSharingScreen = false),
+                // Muted, the user's own voice does not count as speaking.
+                UserId(me.value) to CallParticipantLiveState(isSpeaking = false, isMuted = true, isSharingScreen = false),
+            )
         )
     }
 

@@ -53,7 +53,7 @@ internal fun ElementCallSnapshot.toCallLiveState(): CallLiveState {
         val userId = UserId(ref.userId.value)
         val known = participants[userId]
         participants[userId] = CallParticipantLiveState(
-            isSpeaking = (detail?.isSpeaking ?: false) || known?.isSpeaking == true,
+            isSpeaking = detail?.isSpeaking == true || known?.isSpeaking == true,
             isMuted = detail?.isMicrophoneMuted ?: known?.isMuted,
             isSharingScreen = ref.userId.value in sharing,
         )
