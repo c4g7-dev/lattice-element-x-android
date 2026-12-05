@@ -24,6 +24,7 @@ import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import org.junit.Test
+import io.element.android.libraries.matrix.ui.R as MatrixUiR
 
 class RoomListContextMenuTest : RobolectricTest() {
     @Test
@@ -127,12 +128,28 @@ class RoomListContextMenuTest : RobolectricTest() {
         )
     }
 
+    @Test
+    fun `a voice channel's menu opens its chat`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<RoomListEvent>()
+        val contextMenu = aContextMenuShown(isVoiceChannel = true)
+        val onOpenChatClick = EnsureCalledOnceWithParam(contextMenu.roomId, Unit)
+        setRoomListContextMenu(
+            contextMenu = contextMenu,
+            eventSink = eventsRecorder,
+            onOpenChatClick = onOpenChatClick,
+        )
+        clickOn(MatrixUiR.string.lattice_voice_channel_open_chat)
+        eventsRecorder.assertSingle(RoomListEvent.HideContextMenu)
+        onOpenChatClick.assertSuccess()
+    }
+
     private fun AndroidComposeUiTest<ComponentActivity>.setRoomListContextMenu(
         contextMenu: RoomListState.ContextMenu.Shown,
         canReportRoom: Boolean = false,
         eventSink: (RoomListEvent) -> Unit,
         onRoomSettingsClick: (RoomId) -> Unit = EnsureNeverCalledWithParam(),
         onReportRoomClick: (RoomId) -> Unit = EnsureNeverCalledWithParam(),
+        onOpenChatClick: (RoomId) -> Unit = EnsureNeverCalledWithParam(),
     ) {
         setSafeContent {
             RoomListContextMenu(
@@ -140,6 +157,7 @@ class RoomListContextMenuTest : RobolectricTest() {
                 canReportRoom = canReportRoom,
                 onRoomSettingsClick = onRoomSettingsClick,
                 onReportRoomClick = onReportRoomClick,
+                onOpenChatClick = onOpenChatClick,
                 eventSink = eventSink,
             )
         }

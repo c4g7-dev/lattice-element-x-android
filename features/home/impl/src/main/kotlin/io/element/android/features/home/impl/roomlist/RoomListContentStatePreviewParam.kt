@@ -10,6 +10,7 @@ package io.element.android.features.home.impl.roomlist
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.voicechannels.VoiceChannelsState
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.fullscreenintent.api.aFullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -46,6 +47,7 @@ internal fun aRoomsContentState(
     batteryOptimizationState: BatteryOptimizationState = aBatteryOptimizationState(),
     showAllActivity: Boolean = false,
     seenRoomInvites: Set<RoomId> = emptySet(),
+    voiceChannels: VoiceChannelsState = VoiceChannelsState.Disabled,
 ) = RoomListContentState.Rooms(
     securityBannerState = securityBannerState,
     showNewNotificationSoundBanner = showNewNotificationSoundBanner,
@@ -56,6 +58,7 @@ internal fun aRoomsContentState(
     summaries = summaries,
     showAllActivity = showAllActivity,
     seenRoomInvites = seenRoomInvites.toImmutableSet(),
+    voiceChannels = voiceChannels,
 )
 
 internal fun aSkeletonContentState() = RoomListContentState.Skeleton(16)

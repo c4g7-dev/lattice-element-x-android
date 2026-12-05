@@ -16,7 +16,8 @@ open class RoomListStateContextMenuShownPreviewParam : PreviewParameterProvider<
         get() = sequenceOf(
             aContextMenuShown(hasNewContent = true),
             aContextMenuShown(isDm = true, isFavorite = true),
-            aContextMenuShown(roomName = null)
+            aContextMenuShown(roomName = null),
+            aContextMenuShown(roomName = "Lounge", isVoiceChannel = true),
         )
 }
 
@@ -25,10 +26,12 @@ internal fun aContextMenuShown(
     isDm: Boolean = false,
     hasNewContent: Boolean = false,
     isFavorite: Boolean = false,
+    isVoiceChannel: Boolean = false,
 ) = RoomListState.ContextMenu.Shown(
     roomId = RoomId("!aRoom:aDomain"),
     roomName = roomName,
     isDm = isDm,
     hasNewContent = hasNewContent,
     isFavorite = isFavorite,
+    isVoiceChannel = isVoiceChannel,
 )

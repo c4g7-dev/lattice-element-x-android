@@ -202,6 +202,8 @@ internal fun aRoomListRoomSummary(
     isTombstoned: Boolean = false,
     isSpace: Boolean = false,
     dmUserStatus: DisplayedStatus? = null,
+    isVoiceChannel: Boolean = false,
+    callParticipantIds: List<UserId> = emptyList(),
 ) = RoomListRoomSummary(
     id = id,
     roomId = RoomId(id),
@@ -226,4 +228,6 @@ internal fun aRoomListRoomSummary(
     isTombstoned = isTombstoned,
     isSpace = isSpace,
     dmUserStatus = dmUserStatus,
+    isVoiceChannel = isVoiceChannel,
+    callParticipantIds = callParticipantIds.toImmutableList(),
 )

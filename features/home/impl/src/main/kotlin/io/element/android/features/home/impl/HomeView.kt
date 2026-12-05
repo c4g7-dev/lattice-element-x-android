@@ -104,6 +104,7 @@ fun HomeView(
                 eventSink = state.eventSink,
                 onRoomSettingsClick = onRoomSettingsClick,
                 onReportRoomClick = onReportRoomClick,
+                onOpenChatClick = { roomId -> if (firstThrottler.canHandle()) onRoomClick(roomId, null) },
             )
         }
         if (state.declineInviteMenu is RoomListState.DeclineInviteMenu.Shown) {

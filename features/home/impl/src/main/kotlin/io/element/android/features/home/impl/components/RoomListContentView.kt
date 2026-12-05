@@ -30,6 +30,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +58,10 @@ import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.toRoomListBanner
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.anUnselectedSpaceFiltersState
+import io.element.android.features.home.impl.voicechannels.RoomListContentStateVoiceChannelsPreviewParam
+import io.element.android.features.home.impl.voicechannels.RoomListEntry
+import io.element.android.features.home.impl.voicechannels.roomListEntries
+import io.element.android.features.home.impl.voicechannels.visibleRoomsRange
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Button
@@ -63,6 +70,7 @@ import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.OnVisibleRangeChangeEffect
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsEvent
+import io.element.android.libraries.matrix.ui.components.channels.ChannelSectionHeader
 import io.element.android.libraries.push.api.battery.BatteryOptimizationEvent
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
@@ -241,10 +249,19 @@ private fun RoomsViewList(
     // The banner slot must never be 0px high, else the LazyColumn considers that it is not visible and it is
     // removed from the composition. A new banner would then be added above the visible area of the list.
     val bannerSlotMinHeight = with(LocalDensity.current) { 1.toDp() }
+    val voiceChannels = state.voiceChannels
+    // Lattice: inside a space, its text channels and its voice channels apart, under their titles, as on the desktop.
+    val entries = remember(state.summaries, voiceChannels.showSections) {
+        roomListEntries(state.summaries, voiceChannels.showSections)
+    }
+    val currentEntries by rememberUpdatedState(entries)
     OnVisibleRangeChangeEffect(lazyListState) { visibleRange ->
         // The first item of the list is the banner slot, remove it to get the range of the rooms
-        val roomsRange = (visibleRange.first - 1).coerceAtLeast(0)..<visibleRange.last
-        eventSink(RoomListEvent.UpdateVisibleRange(roomsRange))
+        val entriesRange = (visibleRange.first - 1).coerceAtLeast(0)..<visibleRange.last
+        val roomsRange = if (voiceChannels.showSections) visibleRoomsRange(currentEntries, entriesRange) else entriesRange
+        if (roomsRange != null) {
+            eventSink(RoomListEvent.UpdateVisibleRange(roomsRange))
+        }
     }
     LazyColumn(
         state = lazyListState,
@@ -290,21 +307,39 @@ private fun RoomsViewList(
         // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
         // is moved to the top of the list.
         itemsIndexed(
-            items = state.summaries,
-            contentType = { _, room -> room.contentType() },
-        ) { index, room ->
-            RoomSummaryRow(
-                room = room,
-                hideInviteAvatars = hideInvitesAvatars,
-                isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
-                    state.seenRoomInvites.contains(room.roomId),
-                showUnreadCount = state.showUnreadCount,
-                showAllActivity = state.showAllActivity,
-                onClick = onRoomClick,
-                eventSink = eventSink,
-            )
-            if (index != state.summaries.lastIndex) {
-                HorizontalDivider()
+            items = entries,
+            contentType = { _, entry -> entry.contentType(voiceChannels.isEnabled) },
+        ) { index, entry ->
+            when (entry) {
+                is RoomListEntry.Header -> ChannelSectionHeader(kind = entry.kind)
+                is RoomListEntry.Room -> {
+                    val room = entry.summary
+                    if (voiceChannels.isEnabled && room.isVoiceChannel && room.displayType == RoomSummaryDisplayType.ROOM) {
+                        VoiceChannelRow(
+                            room = room,
+                            participants = voiceChannels.participantsOf(room.roomId),
+                            isConnected = voiceChannels.connectedRoomId == room.roomId,
+                            showUnreadCount = state.showUnreadCount,
+                            showAllActivity = state.showAllActivity,
+                            eventSink = eventSink,
+                        )
+                    } else {
+                        RoomSummaryRow(
+                            room = room,
+                            hideInviteAvatars = hideInvitesAvatars,
+                            isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
+                                state.seenRoomInvites.contains(room.roomId),
+                            showUnreadCount = state.showUnreadCount,
+                            showAllActivity = state.showAllActivity,
+                            showChannelIcon = voiceChannels.showSections,
+                            onClick = onRoomClick,
+                            eventSink = eventSink,
+                        )
+                    }
+                    if (index != entries.lastIndex && entries[index + 1] is RoomListEntry.Room) {
+                        HorizontalDivider()
+                    }
+                }
             }
         }
     }
@@ -450,3 +485,37 @@ internal fun RoomListContentViewPreview(@PreviewParameter(RoomListContentStatePr
         contentPadding = PaddingValues(0.dp),
     )
 }
+
+@PreviewsDayNight
+@Composable
+internal fun RoomListContentViewVoiceChannelsPreview(
+    @PreviewParameter(RoomListContentStateVoiceChannelsPreviewParam::class) state: RoomListContentState,
+) = ElementPreview {
+    RoomListContentView(
+        contentState = state,
+        filtersState = aRoomListFiltersState(),
+        spaceFiltersState = anUnselectedSpaceFiltersState(),
+        hideInvitesAvatars = false,
+        eventSink = {},
+        onSetUpRecoveryClick = {},
+        onConfirmRecoveryKeyClick = {},
+        onRoomClick = {},
+        onCreateRoomClick = {},
+        lazyListState = rememberLazyListState(),
+        contentPadding = PaddingValues(0.dp),
+    )
+}
+
+/** Lattice: titles and voice channels are laid out apart from the rooms, so that a row is reused for its own kind. */
+private fun RoomListEntry.contentType(isVoiceChannelsEnabled: Boolean): Int = when (this) {
+    is RoomListEntry.Header -> CONTENT_TYPE_SECTION_HEADER
+    is RoomListEntry.Room -> if (isVoiceChannelsEnabled && summary.isVoiceChannel && summary.displayType == RoomSummaryDisplayType.ROOM) {
+        CONTENT_TYPE_VOICE_CHANNEL
+    } else {
+        summary.contentType()
+    }
+}
+
+// Beyond the ordinals of RoomSummaryDisplayType.
+private const val CONTENT_TYPE_SECTION_HEADER = 100
+private const val CONTENT_TYPE_VOICE_CHANNEL = 101

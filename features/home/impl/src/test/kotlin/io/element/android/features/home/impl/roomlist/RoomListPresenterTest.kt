@@ -13,6 +13,10 @@ import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.announcement.test.FakeAnnouncementService
+import io.element.android.features.call.api.CallData
+import io.element.android.features.call.test.FakeCallLiveStateProvider
+import io.element.android.features.call.test.FakeCurrentCallService
+import io.element.android.features.call.test.FakeElementCallEntryPoint
 import io.element.android.features.home.impl.FakeDateTimeObserver
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFactory
@@ -25,6 +29,8 @@ import io.element.android.features.home.impl.search.aGlobalSearchState
 import io.element.android.features.home.impl.search.aRoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.aDisabledSpaceFiltersState
+import io.element.android.features.home.impl.spacefilters.aSelectedSpaceFiltersState
+import io.element.android.features.home.impl.voicechannels.VoiceChannelsDataSource
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
@@ -49,6 +55,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.sync.SyncState
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
@@ -239,6 +246,7 @@ class RoomListPresenterTest {
                             isDm = false,
                             isFavorite = false,
                             hasNewContent = false,
+                            isVoiceChannel = false,
                         )
                     )
             }
@@ -255,6 +263,7 @@ class RoomListPresenterTest {
                             isDm = false,
                             isFavorite = true,
                             hasNewContent = false,
+                            isVoiceChannel = false,
                         )
                     )
             }
@@ -286,6 +295,7 @@ class RoomListPresenterTest {
                         isDm = false,
                         isFavorite = false,
                         hasNewContent = false,
+                        isVoiceChannel = false,
                     )
                 )
 
@@ -736,6 +746,74 @@ class RoomListPresenterTest {
         }
     }
 
+    @Test
+    fun `present - a tap on a voice channel joins its call, ringing nobody`() = runTest {
+        val startCallResult = lambdaRecorder<CallData, Unit> { }
+        val presenter = createRoomListPresenter(
+            elementCallEntryPoint = FakeElementCallEntryPoint(startCallResult = startCallResult),
+        )
+        presenter.test {
+            awaitItem().eventSink(RoomListEvent.JoinVoiceChannel(A_ROOM_ID))
+            startCallResult.assertions().isCalledOnce().with(
+                value(CallData(sessionId = A_SESSION_ID, roomId = A_ROOM_ID, isAudioCall = true, isVoiceChannel = true))
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - inside a space, its voice channels apart, with the voice channels of Labs`() = runTest {
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(
+                listOf(
+                    aRoomSummary(roomId = A_ROOM_ID),
+                    aRoomSummary(roomId = A_ROOM_ID_2, roomType = RoomType.Other(RoomType.CALL)),
+                )
+            ),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(2)),
+        )
+        val featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.VoiceChannels.key to true))
+        val presenter = createRoomListPresenter(
+            client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList })),
+            featureFlagService = featureFlagService,
+            spaceFiltersPresenter = Presenter { aSelectedSpaceFiltersState() },
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { state ->
+                state.contentState is RoomListContentState.Rooms && state.contentAsRooms().voiceChannels.showSections
+            }.last()
+            assertThat(state.contentAsRooms().summaries.map { it.isVoiceChannel }).containsExactly(false, true).inOrder()
+            assertThat(state.contentAsRooms().voiceChannels.isEnabled).isTrue()
+
+            featureFlagService.setFeatureEnabled(FeatureFlags.VoiceChannels, false)
+            val disabledState = consumeItemsUntilPredicate { state ->
+                state.contentState is RoomListContentState.Rooms && !state.contentAsRooms().voiceChannels.isEnabled
+            }.last()
+            assertThat(disabledState.contentAsRooms().voiceChannels.showSections).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - outside a space, no sections`() = runTest {
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID_2, roomType = RoomType.Other(RoomType.CALL)))),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(1)),
+        )
+        val presenter = createRoomListPresenter(
+            client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList })),
+            featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.VoiceChannels.key to true)),
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { state ->
+                state.contentState is RoomListContentState.Rooms && state.contentAsRooms().voiceChannels.isEnabled
+            }.last()
+            assertThat(state.contentAsRooms().summaries.single().isVoiceChannel).isTrue()
+            assertThat(state.contentAsRooms().voiceChannels.showSections).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createTestMarkRoomAsRead(
         client: MatrixClient,
         notificationCleaner: NotificationCleaner,
@@ -771,6 +849,9 @@ class RoomListPresenterTest {
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
         markRoomAsRead: MarkRoomAsRead? = null,
         sessionStore: SessionStore = InMemorySessionStore(),
+        elementCallEntryPoint: FakeElementCallEntryPoint = FakeElementCallEntryPoint(),
+        callLiveStateProvider: FakeCallLiveStateProvider = FakeCallLiveStateProvider(),
+        currentCallService: FakeCurrentCallService = FakeCurrentCallService(),
     ) = RoomListPresenter(
         client = client,
         leaveRoomPresenter = { leaveRoomState },
@@ -804,5 +885,12 @@ class RoomListPresenterTest {
         coldStartWatcher = FakeAnalyticsColdStartWatcher(),
         featureFlagService = featureFlagService,
         sessionStore = sessionStore,
+        voiceChannelsDataSource = VoiceChannelsDataSource(
+            client = client,
+            featureFlagService = featureFlagService,
+            callLiveStateProvider = callLiveStateProvider,
+            currentCallService = currentCallService,
+        ),
+        elementCallEntryPoint = elementCallEntryPoint,
     )
 }

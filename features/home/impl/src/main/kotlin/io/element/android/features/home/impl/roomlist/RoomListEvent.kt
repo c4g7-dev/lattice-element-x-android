@@ -18,7 +18,12 @@ sealed interface RoomListEvent {
     data object DismissNewNotificationSoundBanner : RoomListEvent
     data object DismissSwipeAvatarBanner : RoomListEvent
     data object ToggleSearchResults : RoomListEvent
-    data class ShowContextMenu(val roomSummary: RoomListRoomSummary) : RoomListEvent
+
+    /** [isVoiceChannel]: Lattice, the row is shown as a voice channel, whose chat its menu opens. */
+    data class ShowContextMenu(val roomSummary: RoomListRoomSummary, val isVoiceChannel: Boolean = false) : RoomListEvent
+
+    /** Lattice: a tap on a voice channel joins its call, without opening the room, as on the desktop. */
+    data class JoinVoiceChannel(val roomId: RoomId) : RoomListEvent
 
     data class AcceptInvite(val roomSummary: RoomListRoomSummary) : RoomListEvent
     data class DeclineInvite(val roomSummary: RoomListRoomSummary, val blockUser: Boolean) : RoomListEvent

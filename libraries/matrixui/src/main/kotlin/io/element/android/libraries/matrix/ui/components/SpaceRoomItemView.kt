@@ -47,6 +47,8 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
 import io.element.android.libraries.matrix.api.spaces.SpaceRoomVisibility
+import io.element.android.libraries.matrix.ui.components.channels.ChannelIcon
+import io.element.android.libraries.matrix.ui.components.channels.ChannelKind
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.icon
 import io.element.android.libraries.matrix.ui.model.label
@@ -68,6 +70,8 @@ fun SpaceRoomItemView(
     modifier: Modifier = Modifier,
     trailingAction: @Composable (() -> Unit)? = null,
     bottomAction: @Composable (() -> Unit)? = null,
+    // Lattice: in a space split into text and voice channels, the channel's icon in place of its avatar, as on the desktop.
+    channelKind: ChannelKind? = null,
 ) {
     val clickModifier = Modifier
         .combinedClickable(
@@ -91,6 +95,7 @@ fun SpaceRoomItemView(
                 .map { hero -> hero.getAvatarData(AvatarSize.SpaceListItem) }
                 .toImmutableList(),
             trailingAction = trailingAction,
+            channelKind = channelKind,
         ) {
             NameAndIndicatorRow(
                 name = spaceRoom.displayName,
@@ -180,6 +185,7 @@ private fun SpaceRoomItemScaffold(
     hideAvatars: Boolean,
     modifier: Modifier = Modifier,
     trailingAction: @Composable (() -> Unit)? = null,
+    channelKind: ChannelKind? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Row(
@@ -188,11 +194,15 @@ private fun SpaceRoomItemScaffold(
             .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(
-            avatarData = avatarData,
-            avatarType = if (isSpace) AvatarType.Space() else AvatarType.Room(heroes = heroes),
-            hideImage = hideAvatars,
-        )
+        if (channelKind != null) {
+            ChannelIcon(kind = channelKind, size = avatarData.size.dp)
+        } else {
+            Avatar(
+                avatarData = avatarData,
+                avatarType = if (isSpace) AvatarType.Space() else AvatarType.Room(heroes = heroes),
+                hideImage = hideAvatars,
+            )
+        }
         Spacer(modifier = Modifier.width(16.dp))
         Column(
             modifier = Modifier.weight(1f),

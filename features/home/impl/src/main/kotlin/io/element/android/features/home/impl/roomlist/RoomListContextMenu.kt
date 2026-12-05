@@ -33,6 +33,7 @@ import io.element.android.libraries.designsystem.theme.components.ModalBottomShe
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.ui.strings.CommonStrings
+import io.element.android.libraries.matrix.ui.R as MatrixUiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,7 +42,8 @@ fun RoomListContextMenu(
     canReportRoom: Boolean,
     eventSink: (RoomListEvent.ContextMenuEvent) -> Unit,
     onRoomSettingsClick: (roomId: RoomId) -> Unit,
-    onReportRoomClick: (roomId: RoomId) -> Unit
+    onReportRoomClick: (roomId: RoomId) -> Unit,
+    onOpenChatClick: (roomId: RoomId) -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = { eventSink(RoomListEvent.HideContextMenu) },
@@ -73,6 +75,10 @@ fun RoomListContextMenu(
                 eventSink(RoomListEvent.HideContextMenu)
                 onReportRoomClick(contextMenu.roomId)
             },
+            onOpenChatClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                onOpenChatClick(contextMenu.roomId)
+            },
         )
     }
 }
@@ -87,6 +93,7 @@ private fun RoomListModalBottomSheetContent(
     onRoomMarkReadClick: () -> Unit,
     onRoomMarkUnreadClick: () -> Unit,
     onReportRoomClick: () -> Unit,
+    onOpenChatClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -102,6 +109,21 @@ private fun RoomListModalBottomSheetContent(
                 )
             }
         )
+        if (contextMenu.isVoiceChannel) {
+            // Lattice: a tap on a voice channel joins its call; its chat is opened from here.
+            ListItem(
+                content = {
+                    Text(
+                        text = stringResource(id = MatrixUiR.string.lattice_voice_channel_open_chat),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                onClick = onOpenChatClick,
+                leadingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(CompoundIcons.Chat())
+                ),
+            )
+        }
         if (contextMenu.hasNewContent) {
             ListItem(
                 content = {
@@ -205,6 +227,7 @@ internal fun RoomListContextMenuPreview(
         contextMenu = contextMenu,
         canReportRoom = true,
         onRoomSettingsClick = {},
+        onOpenChatClick = {},
         onReportRoomClick = {},
         eventSink = {},
     )

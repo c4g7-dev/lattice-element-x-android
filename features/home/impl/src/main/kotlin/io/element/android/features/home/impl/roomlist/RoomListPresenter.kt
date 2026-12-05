@@ -27,6 +27,8 @@ import dev.zacsweers.metro.Inject
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
+import io.element.android.features.call.api.CallData
+import io.element.android.features.call.api.ElementCallEntryPoint
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
@@ -36,6 +38,8 @@ import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.into
 import io.element.android.features.home.impl.spacefilters.selectedFilter
+import io.element.android.features.home.impl.voicechannels.VoiceChannelsDataSource
+import io.element.android.features.home.impl.voicechannels.VoiceChannelsState
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent.AcceptInvite
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent.DeclineInvite
@@ -92,6 +96,8 @@ class RoomListPresenter(
     private val globalSearchPresenter: Presenter<GlobalSearchState>,
     private val featureFlagService: FeatureFlagService,
     private val sessionStore: SessionStore,
+    private val voiceChannelsDataSource: VoiceChannelsDataSource,
+    private val elementCallEntryPoint: ElementCallEntryPoint,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
 
@@ -171,6 +177,14 @@ class RoomListPresenter(
                         DeclineInvite(event.roomSummary.toInviteData(), blockUser = event.blockUser, shouldConfirm = false)
                     )
                 }
+                is RoomListEvent.JoinVoiceChannel -> elementCallEntryPoint.startCall(
+                    CallData(
+                        sessionId = client.sessionId,
+                        roomId = event.roomId,
+                        isAudioCall = true,
+                        isVoiceChannel = true,
+                    )
+                )
                 is RoomListEvent.ShowDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Shown(event.roomSummary)
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
             }
@@ -194,6 +208,7 @@ class RoomListPresenter(
             showSwipeAvatarBanner,
             showUnreadCount,
             showAllActivity,
+            isSpaceSelected = spaceFiltersState.selectedFilter() != null,
         )
 
         return RoomListState(
@@ -254,10 +269,14 @@ class RoomListPresenter(
         showSwipeAvatarBanner: Boolean,
         showUnreadCount: Boolean,
         showAllActivity: Boolean,
+        isSpaceSelected: Boolean,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
         }
+        val voiceChannelsState by remember {
+            voiceChannelsDataSource.stateFlow(roomListDataSource.roomSummariesFlow)
+        }.collectAsState(VoiceChannelsState.Disabled)
         val loadingState by roomListDataSource.loadingState.collectAsState()
         val showEmpty by remember {
             derivedStateOf {
@@ -279,6 +298,7 @@ class RoomListPresenter(
             else -> {
                 coldStartWatcher.onRoomListVisible()
 
+                val summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList()
                 RoomListContentState.Rooms(
                     securityBannerState = securityBannerState,
                     showNewNotificationSoundBanner = showNewNotificationSoundBanner,
@@ -286,9 +306,13 @@ class RoomListPresenter(
                     showUnreadCount = showUnreadCount,
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
-                    summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
+                    summaries = summaries,
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
+                    // Lattice: inside a space, its text channels and its voice channels apart, as on the desktop.
+                    voiceChannels = voiceChannelsState.copy(
+                        showSections = voiceChannelsState.isEnabled && isSpaceSelected && summaries.any { it.isVoiceChannel },
+                    ),
                 )
             }
         }
@@ -302,6 +326,7 @@ class RoomListPresenter(
             isDm = event.roomSummary.isDm,
             isFavorite = event.roomSummary.isFavorite,
             hasNewContent = event.roomSummary.hasNewContent,
+            isVoiceChannel = event.isVoiceChannel,
         )
         contextMenuState.value = initialState
 

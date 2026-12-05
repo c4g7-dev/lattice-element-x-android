@@ -79,6 +79,8 @@ class RoomListRoomSummaryFactory(
             isTombstoned = roomInfo.successorRoom != null,
             isSpace = roomInfo.isSpace,
             dmUserStatus = roomInfo.dmUserStatus(),
+            isVoiceChannel = roomSummary.isVoiceChannel,
+            callParticipantIds = roomInfo.activeRoomCallParticipants.distinct().toImmutableList(),
         )
     }
 

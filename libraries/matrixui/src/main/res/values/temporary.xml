@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: voice channels, as on the desktop. English only; these strings are not part of Element's Localazy project. -->
+    <string name="lattice_channels_section_text">Text channels</string>
+    <string name="lattice_channels_section_voice">Voice channels</string>
+    <string name="lattice_voice_channel_live">LIVE</string>
+    <string name="lattice_voice_channel_a11y_speaking">speaking</string>
+    <string name="lattice_voice_channel_a11y_muted">muted</string>
+    <string name="lattice_voice_channel_a11y_deafened">deafened</string>
+    <string name="lattice_voice_channel_a11y_sharing">sharing their screen</string>
+    <string name="lattice_voice_channel_join">Join voice</string>
+    <string name="lattice_voice_channel_connected">Connected</string>
+    <plurals name="lattice_voice_channel_people">
+        <item quantity="one">%1$d in voice</item>
+        <item quantity="other">%1$d in voice</item>
+    </plurals>
+    <string name="lattice_voice_channel_open_chat">Open chat</string>
+    <string name="lattice_channels_new_text">New text channel</string>
+    <string name="lattice_channels_new_voice">New voice channel</string>
+</resources>
