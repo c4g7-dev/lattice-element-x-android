@@ -13,6 +13,9 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.roles.LatticeRole
+import io.element.android.libraries.matrix.api.roles.LatticeRoles
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
@@ -21,11 +24,16 @@ import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
+import io.element.android.libraries.matrix.ui.roles.LatticeRolesSource
 import io.element.android.tests.testutils.WarmUpRule
+import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -99,6 +107,69 @@ class RoomMemberListPresenterTest {
             assertThat(loadedRoomMembers.invited).isNotEmpty()
             assertThat(loadedRoomMembers.isEmpty(SelectedSection.MEMBERS)).isFalse()
             assertThat(loadedRoomMembers.isEmpty(SelectedSection.BANNED)).isFalse()
+        }
+    }
+
+    @Test
+    fun `without roles the members are listed as upstream lists them`() = runTest {
+        val room = createFakeJoinedRoom().apply {
+            givenRoomMembersState(RoomMembersState.Ready(aRoomMemberList()))
+        }
+        createPresenter(joinedRoom = room).test {
+            val state = consumeItemsUntilPredicate { it.filteredRoomMembers.dataOrNull() != null }.last()
+            val members = state.filteredRoomMembers.dataOrNull()!!
+            assertThat(state.latticeRoles).isEqualTo(LatticeRoles.NONE)
+            assertThat(members.roleGroups).isEmpty()
+            assertThat(members.joined.map { it.roomMember.userId }).containsExactly(
+                anAlice().userId,
+                aBob().userId,
+                aCarol().userId,
+                aDavid().userId,
+                anEve().userId,
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `with roles the joined members of hoisted roles are grouped in rank order and the others stay`() = runTest {
+        val room = createFakeJoinedRoom().apply {
+            givenRoomMembersState(RoomMembersState.Ready(aRoomMemberList()))
+        }
+        val roles = LatticeRoles(
+            roles = persistentListOf(
+                LatticeRole(id = "admin", name = "Admin", color = 0xe5484d, hoist = true),
+                LatticeRole(id = "mod", name = "Moderator", color = 0x30a46c, hoist = true),
+                LatticeRole(id = "helper", name = "Helper", color = 0x6875f5, hoist = false),
+                LatticeRole(id = "empty", name = "Nobody", color = null, hoist = true),
+            ),
+            memberRoleIds = persistentMapOf(
+                // Bob has two hoisted roles: he is under the higher one only.
+                aBob().userId to persistentListOf("mod", "admin"),
+                aCarol().userId to persistentListOf("mod", "helper"),
+                aDavid().userId to persistentListOf("helper"),
+                // Invited: not grouped.
+                anInvitedVictor().userId to persistentListOf("admin"),
+            ),
+            sourceRoomId = RoomId("!space:example.org"),
+        )
+        createPresenter(joinedRoom = room, latticeRolesSource = { flowOf(roles) }).test {
+            val state = consumeItemsUntilPredicate { it.filteredRoomMembers.dataOrNull()?.roleGroups?.isNotEmpty() == true }.last()
+            val members = state.filteredRoomMembers.dataOrNull()!!
+            assertThat(state.latticeRoles).isEqualTo(roles)
+            assertThat(members.roleGroups.map { it.role.id }).containsExactly("admin", "mod").inOrder()
+            assertThat(members.roleGroups[0].members.map { it.roomMember.userId }).containsExactly(aBob().userId)
+            assertThat(members.roleGroups[1].members.map { it.roomMember.userId }).containsExactly(aCarol().userId)
+            assertThat(members.joined.map { it.roomMember.userId }).containsExactly(anAlice().userId, aDavid().userId, anEve().userId)
+            assertThat(members.invited.map { it.roomMember.userId }).contains(anInvitedVictor().userId)
+            // A search narrows the groups too, and drops those left empty.
+            state.searchQuery.setTextAndPlaceCursorAtEnd("carol")
+            val searched = consumeItemsUntilPredicate { it.filteredRoomMembers.dataOrNull()?.roleGroups?.size == 1 }.last()
+            val found = searched.filteredRoomMembers.dataOrNull()!!
+            assertThat(found.roleGroups.single().role.id).isEqualTo("mod")
+            assertThat(found.joined).isEmpty()
+            assertThat(found.isEmpty(SelectedSection.MEMBERS)).isFalse()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -248,6 +319,7 @@ private fun TestScope.createPresenter(
     joinedRoom: JoinedRoom = createFakeJoinedRoom(),
     encryptedService: FakeEncryptionService = FakeEncryptionService(),
     roomMemberModerationState: RoomMemberModerationState = aRoomMemberModerationState(),
+    latticeRolesSource: LatticeRolesSource = LatticeRolesSource { flowOf(LatticeRoles.NONE) },
 ) = RoomMemberListPresenter(
     room = joinedRoom,
     coroutineDispatchers = coroutineDispatchers,
@@ -255,4 +327,5 @@ private fun TestScope.createPresenter(
         roomMemberModerationState
     },
     encryptionService = encryptedService,
+    latticeRolesSource = latticeRolesSource,
 )

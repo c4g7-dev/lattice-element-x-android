@@ -10,6 +10,8 @@ package io.element.android.libraries.matrix.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,8 @@ fun MatrixUserRow(
     modifier: Modifier = Modifier,
     avatarSize: AvatarSize = AvatarSize.UserListItem,
     verticalSpaceWidth: Dp = 12.dp,
+    // Lattice: a member's colour where roles give them one; the primary text colour when unspecified.
+    nameColor: Color = Color.Unspecified,
     trailingContent: @Composable (() -> Unit)? = null,
 ) = UserRow(
     avatarData = matrixUser.getAvatarData(avatarSize),
@@ -34,7 +38,7 @@ fun MatrixUserRow(
         DisplayNameWithStatus(
             name = matrixUser.getBestName(),
             status = matrixUser.displayedStatus,
-            nameColor = ElementTheme.colors.textPrimary,
+            nameColor = nameColor.takeOrElse { ElementTheme.colors.textPrimary },
             style = ElementTheme.typography.fontBodyLgRegular,
         )
     },

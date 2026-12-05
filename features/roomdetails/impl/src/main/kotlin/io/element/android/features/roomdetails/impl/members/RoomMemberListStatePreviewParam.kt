@@ -26,9 +26,12 @@ import io.element.android.libraries.designsystem.preview.USER_NAME_VICTOR
 import io.element.android.libraries.designsystem.preview.USER_NAME_WALTER
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
+import io.element.android.libraries.matrix.api.roles.LatticeRoles
+import io.element.android.libraries.matrix.api.roles.groupByHoistedRole
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
+import io.element.android.libraries.matrix.ui.roles.aLatticeRolesPreview
 import kotlinx.collections.immutable.persistentListOf
 
 internal class RoomMemberListStatePreviewParam : PreviewParameterProvider<RoomMemberListState> {
@@ -66,7 +69,34 @@ internal class RoomMemberListStatePreviewParam : PreviewParameterProvider<RoomMe
                 searchQuery = "something-with-no-results",
                 selectedSection = SelectedSection.MEMBERS,
             ),
+            aRoomMemberListState(
+                roomMembers = aRoomMembersWithRoles(),
+                selectedSection = SelectedSection.MEMBERS,
+                latticeRoles = aLatticeRolesPreview(),
+            ),
         )
+}
+
+private fun aRoomMembersWithRoles(): AsyncData<RoomMembers> {
+    val joined = listOf(
+        aRoomMember(UserId("@ada:example.org"), "Ada", role = RoomMember.Role.Admin).withIdentity(identityState = IdentityState.Verified),
+        aRoomMember(UserId("@bruno:example.org"), "Bruno", role = RoomMember.Role.Moderator).withIdentity(isInCall = true),
+        aRoomMember(UserId("@chiara:example.org"), "Chiara", role = RoomMember.Role.Moderator).withIdentity(),
+        aRoomMember(UserId("@dmitri:example.org"), "Dmitri").withIdentity(),
+        aRoomMember(UserId("@elif:example.org"), "Elif").withIdentity(),
+        aRoomMember(UserId("@fiona:example.org"), "Fiona").withIdentity(),
+    )
+    val grouping = aLatticeRolesPreview().groupByHoistedRole(joined) { it.roomMember.userId }
+    return AsyncData.Success(
+        RoomMembers(
+            invited = persistentListOf(
+                aRoomMember(UserId("@hana:example.org"), "Hana", membership = RoomMembershipState.INVITE).withIdentity(),
+            ),
+            joined = grouping.rest,
+            banned = persistentListOf(),
+            roleGroups = grouping.groups,
+        )
+    )
 }
 
 private fun aLoadedRoomMembers() = AsyncData.Success(
@@ -95,6 +125,7 @@ internal fun aRoomMemberListState(
     selectedSection: SelectedSection = SelectedSection.MEMBERS,
     searchQuery: String = "",
     canInvite: Boolean = false,
+    latticeRoles: LatticeRoles = LatticeRoles.NONE,
     eventSink: (RoomMemberListEvent) -> Unit = {},
 ) = RoomMemberListState(
     roomMembers = roomMembers,
@@ -103,6 +134,7 @@ internal fun aRoomMemberListState(
     canInvite = canInvite,
     moderationState = moderationState,
     selectedSection = selectedSection,
+    latticeRoles = latticeRoles,
     eventSink = eventSink
 )
 

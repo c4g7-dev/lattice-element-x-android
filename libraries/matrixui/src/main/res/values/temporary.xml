@@ -17,4 +17,6 @@
     <string name="lattice_voice_channel_open_chat">Open chat</string>
     <string name="lattice_channels_new_text">New text channel</string>
     <string name="lattice_channels_new_voice">New voice channel</string>
+    <!-- Lattice: roles, as on the desktop. The header of a role's group in the member list: the role's name and how many have it. -->
+    <string name="lattice_roles_group_header">%1$s — %2$d</string>
 </resources>

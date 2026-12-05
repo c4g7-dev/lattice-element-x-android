@@ -28,6 +28,8 @@ import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
+import io.element.android.libraries.matrix.api.roles.LatticeRoles
+import io.element.android.libraries.matrix.api.roles.groupByHoistedRole
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembersState
@@ -35,6 +37,7 @@ import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
 import io.element.android.libraries.matrix.api.room.roomMembers
 import io.element.android.libraries.matrix.api.room.toMatrixUser
+import io.element.android.libraries.matrix.ui.roles.LatticeRolesSource
 import io.element.android.libraries.matrix.ui.room.PowerLevelRoomMemberComparator
 import io.element.android.libraries.matrix.ui.room.roomMemberIdentityStateChange
 import kotlinx.collections.immutable.ImmutableList
@@ -52,6 +55,7 @@ class RoomMemberListPresenter(
     private val coroutineDispatchers: CoroutineDispatchers,
     private val roomMembersModerationPresenter: Presenter<RoomMemberModerationState>,
     private val encryptionService: EncryptionService,
+    private val latticeRolesSource: LatticeRolesSource,
 ) : Presenter<RoomMemberListState> {
     private val powerLevelRoomMemberComparator = PowerLevelRoomMemberComparator()
 
@@ -62,6 +66,8 @@ class RoomMemberListPresenter(
         val roomInfo by room.roomInfoFlow.collectAsState()
         val canInvite by room.permissionsAsState(false) { perms -> perms.canOwnUserInvite() }
         val roomModerationState = roomMembersModerationPresenter.present()
+        // Lattice: the roles that apply to the room, read again as the list is opened.
+        val latticeRoles by remember { latticeRolesSource.rolesFlow(room.roomId) }.collectAsState(LatticeRoles.NONE)
 
         val roomMemberIdentityStates by produceState(persistentMapOf()) {
             room.roomMemberIdentityStateChange(waitForEncryption = true)
@@ -85,7 +91,7 @@ class RoomMemberListPresenter(
             room.updateMembers()
         }
 
-        LaunchedEffect(membersState, roomMemberIdentityStates, activeCallParticipants) {
+        LaunchedEffect(membersState, roomMemberIdentityStates, activeCallParticipants, latticeRoles) {
             if (membersState is RoomMembersState.Unknown) {
                 return@LaunchedEffect
             }
@@ -102,19 +108,22 @@ class RoomMemberListPresenter(
                     // This result will come from the timeline loading membership events, and it'll be wrong.
                     return@withContext
                 }
+                val joined = members.getOrDefault(RoomMembershipState.JOIN, emptyList())
+                    .sortedWith(comparator)
+                    // .sortedWith(powerLevelRoomMemberComparator)
+                    .map { it.withIdentityState(roomMemberIdentityStates, activeCallParticipants) }
+                // Lattice: the joined members of hoisted roles in a group per role, the others as upstream.
+                val grouping = latticeRoles.groupByHoistedRole(joined) { it.roomMember.userId }
                 val result = RoomMembers(
                     invited = members.getOrDefault(RoomMembershipState.INVITE, emptyList())
                         .map { it.withIdentityState(roomMemberIdentityStates, activeCallParticipants) }
                         .toImmutableList(),
-                    joined = members.getOrDefault(RoomMembershipState.JOIN, emptyList())
-                        .sortedWith(comparator)
-                        // .sortedWith(powerLevelRoomMemberComparator)
-                        .map { it.withIdentityState(roomMemberIdentityStates, activeCallParticipants) }
-                        .toImmutableList(),
+                    joined = grouping.rest,
                     banned = members.getOrDefault(RoomMembershipState.BAN, emptyList())
                         .sortedBy { it.userId.value }
                         .map { it.withIdentityState(roomMemberIdentityStates, activeCallParticipants) }
                         .toImmutableList(),
+                    roleGroups = grouping.groups,
                 )
                 roomMembers = if (membersState is RoomMembersState.Pending) {
                     AsyncData.Loading(result)
@@ -147,6 +156,7 @@ class RoomMemberListPresenter(
             canInvite = canInvite,
             moderationState = roomModerationState,
             selectedSection = selectedSection,
+            latticeRoles = latticeRoles,
             eventSink = ::handleEvent,
         )
         if (!state.showBannedSection && selectedSection == SelectedSection.BANNED) {

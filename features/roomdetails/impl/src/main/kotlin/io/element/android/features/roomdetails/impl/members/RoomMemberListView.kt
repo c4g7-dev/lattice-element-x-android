@@ -31,6 +31,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -58,13 +59,16 @@ import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
+import io.element.android.libraries.matrix.api.roles.LatticeRoles
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.getBestName
 import io.element.android.libraries.matrix.api.room.toMatrixUser
 import io.element.android.libraries.matrix.ui.components.MatrixUserRow
+import io.element.android.libraries.matrix.ui.roles.latticeRoleColorOf
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import io.element.android.libraries.matrix.ui.R as MatrixUiR
 
 @Composable
 fun RoomMemberListView(
@@ -107,6 +111,7 @@ fun RoomMemberListView(
                 selectedSection = state.selectedSection,
                 showBannedSection = state.showBannedSection,
                 searchQuery = state.searchQuery.text.toString(),
+                latticeRoles = state.latticeRoles,
                 onSelectedSectionChange = { state.eventSink(RoomMemberListEvent.ChangeSelectedSection(it)) },
                 onSelectUser = ::onSelectUser,
             )
@@ -120,6 +125,7 @@ private fun RoomMemberList(
     selectedSection: SelectedSection,
     showBannedSection: Boolean,
     searchQuery: String,
+    latticeRoles: LatticeRoles,
     onSelectedSectionChange: (SelectedSection) -> Unit,
     onSelectUser: (RoomMember) -> Unit,
 ) {
@@ -168,6 +174,7 @@ private fun RoomMemberList(
                     memberItems(
                         roomMembers = roomMembers,
                         selectedSection = selectedSection,
+                        latticeRoles = latticeRoles,
                         onSelectUser = onSelectUser,
                     )
                 }
@@ -180,6 +187,7 @@ private fun RoomMemberList(
 private fun LazyListScope.memberItems(
     roomMembers: RoomMembers,
     selectedSection: SelectedSection,
+    latticeRoles: LatticeRoles,
     onSelectUser: (RoomMember) -> Unit,
 ) {
     when (selectedSection) {
@@ -193,6 +201,18 @@ private fun LazyListScope.memberItems(
                 )
                 roomMemberListSectionItems(
                     members = roomMembers.invited,
+                    latticeRoles = latticeRoles,
+                    onMemberSelected = { onSelectUser(it) }
+                )
+            }
+            // Lattice: a group per role shown as a group of its own, in rank order, "<role name> — <count>".
+            roomMembers.roleGroups.forEach { group ->
+                roomMemberListSectionHeader(
+                    text = { stringResource(id = MatrixUiR.string.lattice_roles_group_header, group.role.name, group.members.size) },
+                )
+                roomMemberListSectionItems(
+                    members = group.members,
+                    latticeRoles = latticeRoles,
                     onMemberSelected = { onSelectUser(it) }
                 )
             }
@@ -205,6 +225,7 @@ private fun LazyListScope.memberItems(
                 )
                 roomMemberListSectionItems(
                     members = roomMembers.joined,
+                    latticeRoles = latticeRoles,
                     onMemberSelected = { onSelectUser(it) }
                 )
             }
@@ -220,6 +241,7 @@ private fun LazyListScope.memberItems(
                 )
                 roomMemberListSectionItems(
                     members = roomMembers.banned,
+                    latticeRoles = latticeRoles,
                     onMemberSelected = { onSelectUser(it) }
                 )
             }
@@ -257,12 +279,14 @@ private fun LazyListScope.roomMemberListSectionHeader(
 
 private fun LazyListScope.roomMemberListSectionItems(
     members: ImmutableList<RoomMemberWithIdentityState>?,
+    latticeRoles: LatticeRoles,
     onMemberSelected: (RoomMember) -> Unit,
 ) {
     items(members.orEmpty()) { matrixUser ->
         RoomMemberListItem(
             modifier = Modifier.fillMaxWidth(),
             roomMemberWithIdentity = matrixUser,
+            latticeRoles = latticeRoles,
             onClick = { onMemberSelected(matrixUser.roomMember) }
         )
     }
@@ -287,6 +311,7 @@ private fun LazyListScope.emptySearchItem(searchQuery: String) {
 @Composable
 private fun RoomMemberListItem(
     roomMemberWithIdentity: RoomMemberWithIdentityState,
+    latticeRoles: LatticeRoles,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -302,6 +327,8 @@ private fun RoomMemberListItem(
         modifier = modifier.clickable(onClick = onClick),
         matrixUser = roomMemberWithIdentity.roomMember.toMatrixUser(),
         avatarSize = AvatarSize.UserListItem,
+        // Lattice: the colour of the member's highest coloured role, where roles apply.
+        nameColor = latticeRoleColorOf(member.userId, latticeRoles) ?: Color.Unspecified,
         trailingContent = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
