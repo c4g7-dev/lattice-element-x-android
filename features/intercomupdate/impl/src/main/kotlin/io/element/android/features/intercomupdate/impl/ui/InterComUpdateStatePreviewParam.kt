@@ -62,7 +62,7 @@ fun anUpdateCandidate(
     versionName = versionName,
     versionCode = versionCode,
     apkName = "InterCom-Android-$versionName-arm64-v8a.apk",
-    apkUrl = "https://github.com/c4g7-dev/InterCom/releases/download/android-v$versionName/InterCom-Android-$versionName-arm64-v8a.apk",
+    apkUrl = "https://github.com/c4g7-dev/Lattice/releases/download/android-v$versionName/InterCom-Android-$versionName-arm64-v8a.apk",
     apkSize = 130_000_000,
     sha256 = "0".repeat(64),
     notes = notes,

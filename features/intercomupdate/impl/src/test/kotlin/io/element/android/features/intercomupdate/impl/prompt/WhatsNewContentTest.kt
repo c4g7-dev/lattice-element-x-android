@@ -58,7 +58,7 @@ class WhatsNewContentTest {
             "26.11.1-intercom.18" to true,
         ).inOrder()
         assertThat(content?.earlier?.last()?.sections?.single()?.category).isEqualTo(WhatsNewCategory.Improved)
-        assertThat(content?.releaseUrl).isEqualTo("https://github.com/c4g7-dev/InterCom/releases/tag/android-v26.11.1-intercom.20")
+        assertThat(content?.releaseUrl).isEqualTo("https://github.com/c4g7-dev/Lattice/releases/tag/android-v26.11.1-intercom.20")
         assertThat(whatsNewContent(emptyList(), picture = null)).isNull()
     }
 }

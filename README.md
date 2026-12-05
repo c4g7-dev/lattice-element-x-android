@@ -2,18 +2,18 @@
 > **This is Lattice for Android (called InterCom for Android up to 26.11.1-intercom.14), an independent fork based on
 > Element X Android.**
 > It is not an Element product and is not affiliated with, endorsed by or supported by Element.
-> Please report problems with this fork at <https://github.com/c4g7-dev/InterCom/issues>, not upstream.
+> Please report problems with this fork at <https://github.com/c4g7-dev/Lattice/issues>, not upstream.
 > Everything below the "Lattice for Android" section is the upstream README, kept for reference.
 
 # Lattice for Android
 
-The Android companion of [Lattice](https://github.com/c4g7-dev/InterCom), built from the `intercom` branch of
-this repository. Downloads are on the [releases page](https://github.com/c4g7-dev/InterCom/releases).
+The Android companion of [Lattice](https://github.com/c4g7-dev/Lattice), built from the `intercom` branch of
+this repository. Downloads are on the [releases page](https://github.com/c4g7-dev/Lattice/releases).
 
 The app was called InterCom until 26.11.1-intercom.14. Only what is seen was renamed: the application id, the
-OAuth redirect scheme, the branch, the version's format (`-intercom.<n>`), the names in the code and the main
-repository (`c4g7-dev/InterCom`) are as they were, so 26.11.1-intercom.15 installs over an InterCom and keeps its
-accounts and data.
+OAuth redirect scheme, the branch, the version's format (`-intercom.<n>`) and the names in the code are as they
+were, so 26.11.1-intercom.15 installs over an InterCom and keeps its accounts and data. The main repository was
+renamed from `c4g7-dev/InterCom` to `c4g7-dev/Lattice` after 26.11.1-intercom.20.
 
 What differs from upstream Element X Android:
 
@@ -50,7 +50,7 @@ What differs from upstream Element X Android:
 - No Firebase: push notifications use [UnifiedPush](https://unifiedpush.org/) only, so a distributor app such
   as [ntfy](https://ntfy.sh/) must be installed on the phone.
 - Element's `https://*.element.io` app links are not claimed.
-- **Updates itself** from the [InterCom releases](https://github.com/c4g7-dev/InterCom/releases)
+- **Updates itself** from the [Lattice releases](https://github.com/c4g7-dev/Lattice/releases)
   (`features/intercomupdate`, Settings → Lattice updates). While the app is on screen it looks at the releases
   feed (`releases.atom`, with the ETag of its last answer): when the app comes to the screen or the network returns
   (once a minute at most) and every half hour. Only when the feed's `android-v…` entries changed does it ask the
@@ -85,8 +85,9 @@ What differs from upstream Element X Android:
   - A release carries the APK twice, as `Lattice-Android-…` and as `InterCom-Android-…`: 26.11.1-intercom.14 and
     older take a release only with the second name, with `android-update.json` naming it, and only from below
     `https://github.com/c4g7-dev/InterCom/releases/download/`. GitHub's API names a renamed repository's files by
-    its new name, so the main repository keeps its name until those versions are gone; from 26.11.1-intercom.15
-    on the app also accepts `c4g7-dev/Lattice`, and either name of the APK.
+    its new name: from 26.11.1-intercom.15 on the app also accepts `c4g7-dev/Lattice`, and either name of the APK,
+    which made renaming the main repository possible after 26.11.1-intercom.20. From .21 on the app asks
+    `c4g7-dev/Lattice` itself and still accepts the old name.
 - **Lattice's look**: the near-black neutral surfaces, hairlines and single accent (`#6875f5`) of the desktop app,
   and a light variant, as Compound semantic colours (`libraries/compound/…/theme/InterComPalette.kt`) that every
   component reads; corners of 6, 8, 12 and 16 dp. Green stays for "success", red for "critical".
@@ -185,7 +186,7 @@ git clone -b intercom https://github.com/c4g7-dev/lattice-element-call-android.g
 ./gradlew :app:assembleFdroidRelease
 ```
 
-In the [main](https://github.com/c4g7-dev/InterCom) repository the three are submodules, `matrix-rust-rtc`,
+In the [main](https://github.com/c4g7-dev/Lattice) repository the three are submodules, `matrix-rust-rtc`,
 `element-call-android` and `element-x-android`; its `docs/BUILDING.md` has the details.
 
 The release build is signed with the key given by the environment variables `INTERCOM_ANDROID_STOREFILE`,

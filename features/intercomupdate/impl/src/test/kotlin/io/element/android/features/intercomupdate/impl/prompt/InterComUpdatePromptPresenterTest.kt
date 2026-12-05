@@ -153,7 +153,7 @@ class InterComUpdatePromptPresenterTest {
             assertThat(content.picture).isNull()
             assertThat(content.date).isNull()
             // Without a page of its own, the release's tag.
-            assertThat(content.releaseUrl).isEqualTo("https://github.com/c4g7-dev/InterCom/releases/tag/android-v26.11.1-intercom.6")
+            assertThat(content.releaseUrl).isEqualTo("https://github.com/c4g7-dev/Lattice/releases/tag/android-v26.11.1-intercom.6")
             assertThat(pictureRequests).containsExactly("26.11.1-intercom.6")
             cancelAndIgnoreRemainingEvents()
         }

@@ -40,7 +40,7 @@ fun AboutView(
             supportingContent = {
                 Text(
                     "An independent fork, formerly called InterCom, not affiliated with or endorsed by Element. " +
-                        "Free software under the AGPL-3.0 licence, source code: github.com/c4g7-dev/InterCom"
+                        "Free software under the AGPL-3.0 licence, source code: github.com/c4g7-dev/Lattice"
                 )
             },
         )

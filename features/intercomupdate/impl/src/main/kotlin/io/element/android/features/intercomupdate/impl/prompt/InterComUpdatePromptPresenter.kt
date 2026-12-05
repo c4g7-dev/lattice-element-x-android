@@ -226,6 +226,6 @@ class InterComUpdatePromptPresenter(
 
     private companion object {
         val CONFIRMATION_PATIENCE = 10.seconds
-        const val RELEASES_URL = "https://github.com/c4g7-dev/InterCom/releases"
+        const val RELEASES_URL = "https://github.com/c4g7-dev/Lattice/releases"
     }
 }

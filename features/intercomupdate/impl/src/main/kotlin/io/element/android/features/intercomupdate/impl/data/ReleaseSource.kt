@@ -133,9 +133,9 @@ class DefaultReleaseSource(
     }
 
     companion object {
-        // Under the repository's name from before the app was called Lattice, see ReleaseSelector.DOWNLOAD_PREFIXES.
+        // The repository was c4g7-dev/InterCom up to 26.11.1-intercom.20, see ReleaseSelector.DOWNLOAD_PREFIXES.
         // Should it be renamed one day, GitHub redirects this address, and the redirect is followed.
-        const val RELEASES_URL = "https://api.github.com/repos/c4g7-dev/InterCom/releases?per_page=30"
+        const val RELEASES_URL = "https://api.github.com/repos/c4g7-dev/Lattice/releases?per_page=30"
         private const val HTTP_NOT_MODIFIED = 304
         private const val MAX_TEXT_BYTES = 2L * 1024 * 1024
         private const val MAX_APK_BYTES = 600L * 1024 * 1024

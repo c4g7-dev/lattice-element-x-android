@@ -163,7 +163,7 @@ class ReleaseSelectorTest {
             assets = listOf("Lattice-Android-$version-arm64-v8a.apk", "android-update.json").map { GitHubAsset(it, 1234, "$prefix$tag/$it") },
         )
         val renamed = "https://github.com/c4g7-dev/Lattice/releases/download/"
-        assertThat(ReleaseSelector.DOWNLOAD_PREFIXES).containsExactly("https://github.com/c4g7-dev/InterCom/releases/download/", renamed).inOrder()
+        assertThat(ReleaseSelector.DOWNLOAD_PREFIXES).containsExactly(renamed, "https://github.com/c4g7-dev/InterCom/releases/download/").inOrder()
         val selected = ReleaseSelector.select(listOf(releaseAt(renamed)), 2_026_110_135, includePrereleases = false)
         assertThat(selected?.apk?.downloadUrl).startsWith(renamed)
         assertThat(ReleaseSelector.isReleaseUrl("$renamed$tag/android-update.json")).isTrue()
@@ -180,15 +180,18 @@ class ReleaseSelectorTest {
 
     /**
      * The rules of 26.11.1-intercom.14 and older, which are installed and cannot be changed: only files below the
-     * repository's old name, the APK under the old name, and a manifest that names exactly that file. A release must
-     * keep satisfying them for those installs to find it.
+     * repository's old name, the APK under the old name, and a manifest that names exactly that file. Since the
+     * repository was renamed (after 26.11.1-intercom.20) GitHub gives the new name and those installs find nothing; a
+     * release still has the layout they need, for one served under the old name.
      */
     @Test
     fun `a release with both names is still one that 26_11_1-intercom_14 accepts`() {
         val version = "26.11.1-intercom.15"
-        val release = aLatticeRelease(version)
-        val manifest = aManifest(version)
         val oldPrefix = "https://github.com/c4g7-dev/InterCom/releases/download/"
+        val newPrefix = ReleaseSelector.DOWNLOAD_PREFIXES.first()
+        val served = aLatticeRelease(version)
+        val release = served.copy(assets = served.assets.map { it.copy(downloadUrl = it.downloadUrl.replace(newPrefix, oldPrefix)) })
+        val manifest = aManifest(version)
         val oldName = "InterCom-Android-$version-arm64-v8a.apk"
         val assets = release.assets.filter { it.downloadUrl.startsWith(oldPrefix) }
         val apk = assets.firstOrNull { it.name == oldName }
@@ -234,7 +237,7 @@ class ReleaseSelectorTest {
         ).inOrder()
         // Without a page of its own, "Full release notes" opens the page of the release's tag.
         assertThat(ReleaseSelector.releasePage("26.11.1-intercom.19", "https://example.org/releases/19"))
-            .isEqualTo("https://github.com/c4g7-dev/InterCom/releases/tag/android-v26.11.1-intercom.19")
+            .isEqualTo("https://github.com/c4g7-dev/Lattice/releases/tag/android-v26.11.1-intercom.19")
         assertThat(ReleaseSelector.releasePage("26.11.1-intercom.20", page)).isEqualTo(page)
         assertThat(ReleaseSelector.releasePage("26.11.1-intercom.20", "https://github.com/c4g7-dev/Lattice/releases/tag/android-v26.11.1-intercom.20"))
             .isEqualTo("https://github.com/c4g7-dev/Lattice/releases/tag/android-v26.11.1-intercom.20")

@@ -63,7 +63,7 @@ fun anOffer(
     notes: ImmutableList<ReleaseNote> = persistentListOf(),
 ) = Mode.Offer(
     versionName = VERSION,
-    releaseUrl = "https://github.com/c4g7-dev/InterCom/releases",
+    releaseUrl = "https://github.com/c4g7-dev/Lattice/releases",
     needsInstallPermission = needsInstallPermission,
     isMetered = isMetered,
     notes = notes,

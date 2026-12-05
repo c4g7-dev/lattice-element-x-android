@@ -34,7 +34,7 @@ data class FeedMemory(
 )
 
 object ReleaseFeed {
-    const val URL = "https://github.com/c4g7-dev/InterCom/releases.atom"
+    const val URL = "https://github.com/c4g7-dev/Lattice/releases.atom"
 
     private val entry = Regex("""<entry[\s>].*?</entry>""", RegexOption.DOT_MATCHES_ALL)
     private val tag = Regex("""/releases/tag/([A-Za-z0-9._%+-]+)["'<\s]""")

@@ -26,14 +26,13 @@ object ReleaseSelector {
 
     /**
      * Every file of a release is downloaded from below one of these, and from nowhere else. The releases are in
-     * `c4g7-dev/InterCom`, the repository's name from before the app was called Lattice. It keeps that name because
-     * 26.11.1-intercom.14 and older accept nothing but its prefix, and GitHub's API names a renamed repository by its
-     * new name in every download address: they would find no release again. `c4g7-dev/Lattice` is accepted from
-     * 26.11.1-intercom.15 on, so that the repository can be renamed once nobody runs an older version.
+     * `c4g7-dev/Lattice`, called `c4g7-dev/InterCom` up to 26.11.1-intercom.20. GitHub's API names a renamed
+     * repository's files by its new name, which 26.11.1-intercom.15 and newer accept; the old name stays accepted for
+     * addresses kept from before.
      */
     val DOWNLOAD_PREFIXES = listOf(
-        "https://github.com/c4g7-dev/InterCom/releases/download/",
         "https://github.com/c4g7-dev/Lattice/releases/download/",
+        "https://github.com/c4g7-dev/InterCom/releases/download/",
     )
 
     /** Whether [url] is a file of a release of this app. */
@@ -41,8 +40,8 @@ object ReleaseSelector {
 
     /** The pages of the releases, under either name of the repository (see [DOWNLOAD_PREFIXES]). */
     private val RELEASE_PAGE_PREFIXES = listOf(
-        "https://github.com/c4g7-dev/InterCom/releases/",
         "https://github.com/c4g7-dev/Lattice/releases/",
+        "https://github.com/c4g7-dev/InterCom/releases/",
     )
 
     /** Whether [url] is the page of a release of this app, which "Full release notes" may open. */
