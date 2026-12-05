@@ -36,8 +36,8 @@ data class InterComUpdatePromptState(
         /** [hint]: what the user can do about it, when that is more than trying again. */
         data class Failed(val error: UpdateError, val hint: InstallHint?) : Mode
 
-        /** "What's new in InterCom <version>", once after an update. */
-        data class WhatsNew(val versionName: String, val notes: ImmutableList<ReleaseNote>) : Mode
+        /** "What's new", once after an update, and from "What's new ›" of an offer. */
+        data class WhatsNew(val content: WhatsNewContent) : Mode
     }
 
     sealed interface Phase {

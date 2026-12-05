@@ -16,7 +16,13 @@ sealed interface InterComUpdatePromptEvent {
     /** Closes the progress or the failure; the update itself goes on. */
     data object Hide : InterComUpdatePromptEvent
 
-    /** "What's new" was closed, in whatever way. */
+    /** "What's new ›" of the release on offer: its notes, and those of the releases it skips. */
+    data object ShowWhatsNew : InterComUpdatePromptEvent
+
+    /** Opens or closes the row of a release before the newest one in "What's new". */
+    data class ToggleEarlier(val versionName: String) : InterComUpdatePromptEvent
+
+    /** "What's new" was closed, in whatever way: the notes of an offer give way to the offer again. */
     data object DismissWhatsNew : InterComUpdatePromptEvent
 
     /** The app is on screen again: the time has moved on, and what the user allowed may have changed. */

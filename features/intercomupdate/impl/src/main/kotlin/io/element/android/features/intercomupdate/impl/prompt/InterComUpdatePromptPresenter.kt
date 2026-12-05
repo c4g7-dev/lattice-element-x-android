@@ -24,8 +24,10 @@ import io.element.android.features.intercomupdate.impl.data.InterComUpdateStore
 import io.element.android.features.intercomupdate.impl.data.NetworkMeter
 import io.element.android.features.intercomupdate.impl.data.Snooze
 import io.element.android.features.intercomupdate.impl.data.UpdateSettings
+import io.element.android.features.intercomupdate.impl.data.WhatsNewPictureSource
 import io.element.android.features.intercomupdate.impl.install.ApkInstaller
 import io.element.android.features.intercomupdate.impl.install.InstallHint
+import io.element.android.features.intercomupdate.impl.logic.ReleaseNote
 import io.element.android.features.intercomupdate.impl.logic.UpdatePolicy
 import io.element.android.features.intercomupdate.impl.logic.UpdateState
 import io.element.android.features.intercomupdate.impl.prompt.InterComUpdatePromptState.Mode
@@ -33,6 +35,7 @@ import io.element.android.features.intercomupdate.impl.prompt.InterComUpdateProm
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.services.toolbox.api.systemclock.SystemClock
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -47,6 +50,7 @@ class InterComUpdatePromptPresenter(
     private val networkMeter: NetworkMeter,
     private val clock: SystemClock,
     private val deviceInfo: DeviceInfo,
+    private val pictureSource: WhatsNewPictureSource,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : Presenter<InterComUpdatePromptState> {
     @Composable
@@ -80,6 +84,41 @@ class InterComUpdatePromptPresenter(
             }
         }
 
+        val updateMode = mode(
+            updateState = updateState,
+            settings = settings,
+            snooze = snooze,
+            now = now,
+            isAllowedToInstall = isAllowedToInstall,
+            isMetered = isMetered,
+            isFollowingUpdate = isFollowingUpdate,
+            isFailureHidden = hiddenFailure == updateState,
+            autoInstallFailedVersionCode = autoInstallFailedVersionCode,
+        )
+        // "What's new ›" of the release on offer: its notes, until they are closed or the offer is gone.
+        var offerNotesVersion by remember { mutableStateOf<String?>(null) }
+        val offeredVersion = (updateMode as? Mode.Offer)?.versionName
+        LaunchedEffect(offeredVersion) {
+            if (offeredVersion != offerNotesVersion) offerNotesVersion = null
+        }
+        val showsOfferNotes = offeredVersion != null && offeredVersion == offerNotesVersion
+        // What "What's new" shows: the notes of the release on offer, or once after an update those it brought.
+        val shownNotes: List<ReleaseNote>? = when {
+            showsOfferNotes -> (updateMode as Mode.Offer).notes
+            updateMode == Mode.Hidden -> whatsNew?.takeIf { settings.showWhatsNew }?.notes
+            else -> null
+        }?.takeIf { it.isNotEmpty() }
+        // The rows of the releases before the newest that are open.
+        var expanded by remember { mutableStateOf(persistentSetOf<String>()) }
+        // The picture is looked for before the dialog opens, so that it does not jump when it comes.
+        val newestShown = shownNotes?.first()?.versionName
+        var picture by remember { mutableStateOf<PictureLookup?>(null) }
+        LaunchedEffect(newestShown) {
+            if (newestShown != null && picture?.versionName != newestShown) {
+                picture = PictureLookup(newestShown, pictureSource.pictureFor(newestShown))
+            }
+        }
+
         fun handleEvent(event: InterComUpdatePromptEvent) {
             when (event) {
                 InterComUpdatePromptEvent.UpdateNow -> {
@@ -95,7 +134,21 @@ class InterComUpdatePromptPresenter(
                     isFollowingUpdate = false
                     hiddenFailure = updateState as? UpdateState.Failed
                 }
-                InterComUpdatePromptEvent.DismissWhatsNew -> appCoroutineScope.launch { updater.dismissWhatsNew() }
+                InterComUpdatePromptEvent.ShowWhatsNew -> offerNotesVersion = offeredVersion
+                is InterComUpdatePromptEvent.ToggleEarlier -> expanded = if (event.versionName in expanded) {
+                    expanded.remove(event.versionName)
+                } else {
+                    expanded.add(event.versionName)
+                }
+                InterComUpdatePromptEvent.DismissWhatsNew -> {
+                    expanded = persistentSetOf()
+                    // The notes of an offer give way to the offer again; what was new after an update is not shown again.
+                    if (showsOfferNotes) {
+                        offerNotesVersion = null
+                    } else {
+                        appCoroutineScope.launch { updater.dismissWhatsNew() }
+                    }
+                }
                 InterComUpdatePromptEvent.Resumed -> {
                     if (awaitsConfirmation) resumes++
                     now = clock.epochMillis()
@@ -105,23 +158,12 @@ class InterComUpdatePromptPresenter(
             }
         }
 
-        val mode = mode(
-            updateState = updateState,
-            settings = settings,
-            snooze = snooze,
-            now = now,
-            isAllowedToInstall = isAllowedToInstall,
-            isMetered = isMetered,
-            isFollowingUpdate = isFollowingUpdate,
-            isFailureHidden = hiddenFailure == updateState,
-            autoInstallFailedVersionCode = autoInstallFailedVersionCode,
-        ).let { updateMode ->
-            val new = whatsNew?.takeIf { settings.showWhatsNew && it.notes.isNotEmpty() }
-            if (updateMode == Mode.Hidden && new != null) {
-                Mode.WhatsNew(new.versionName, new.notes.toImmutableList())
-            } else {
-                updateMode
-            }
+        val lookedUp = picture?.takeIf { it.versionName == newestShown }
+        val mode = if (shownNotes != null && lookedUp != null) {
+            val content = remember(shownNotes, lookedUp, expanded) { whatsNewContent(shownNotes, lookedUp.picture, expanded) }
+            content?.let { Mode.WhatsNew(it) } ?: updateMode
+        } else {
+            updateMode
         }
         return InterComUpdatePromptState(
             mode = if (updater.isSupported) mode else Mode.Hidden,
@@ -178,6 +220,9 @@ class InterComUpdatePromptPresenter(
             Mode.Hidden
         }
     }
+
+    /** The picture looked for over the notes of [versionName], and what was found: null for none. */
+    private data class PictureLookup(val versionName: String, val picture: WhatsNewPicture?)
 
     private companion object {
         val CONFIRMATION_PATIENCE = 10.seconds
