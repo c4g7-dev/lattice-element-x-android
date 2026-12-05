@@ -141,12 +141,23 @@ What differs from upstream Element X Android:
   at 1080p (in proportion to the pixels) and never above what would be sent without it. The connection card says so.
   The RTC core sets a track's encoding only when it publishes it, so the people in the call when the share starts, or
   the camera is first turned on, count.
+- **Roles with colours**, as on the desktop, shown only: roles are made and given on the desktop
+  (`libraries/matrix/api/…/roles/`, `libraries/matrixui/…/roles/`). The roles of `io.lattice.roles` and each
+  member's `io.lattice.member_roles` apply from the room itself, else its canonical parent space, else the first
+  joined parent space by room ID that has roles. A member's name takes the colour of their highest coloured role in
+  the timeline, the member list and their profile, made lighter (dark theme) or darker (light theme) until it reads
+  at 3:1 on the background; hoisted roles are groups of their own in the member list (*Admin — 2*), and a member's
+  profile shows their roles as chips. The sync cannot be asked for these events, so they are read from the
+  homeserver with the session's token (`libraries/matrix/impl/…/room/state/RustRoomStateReader.kt`: the room's roles
+  event, then the state of the room that has them, once for all its rooms) when a room, its member list or a member
+  is opened, every two minutes while open and when the sync brings a change, and kept in memory per space. Without
+  roles nothing changes.
 - **Lattice's own ringtone** for incoming calls (Settings → Notifications → Call ringtone; "System default" and
   any other tone can be chosen instead). It is Lattice's own sound, worked out from sine waves by
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
 - The version is `<Element X version>-intercom.<n>` with the same `<n>` as the desktop release of the round
   (`INTERCOM_REVISION` in `plugins/src/main/kotlin/Versions.kt`, 1 to 79), and the version code adds `<n>` after
-  the ABI digit: 2026110139 for 26.11.1-intercom.19.
+  the ABI digit: 2026110140 for 26.11.1-intercom.20.
 
 Known limitations:
 
