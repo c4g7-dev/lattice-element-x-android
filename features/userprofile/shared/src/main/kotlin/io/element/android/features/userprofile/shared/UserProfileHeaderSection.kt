@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,11 +44,16 @@ import io.element.android.libraries.designsystem.theme.components.ButtonSize
 import io.element.android.libraries.designsystem.theme.components.OutlinedButton
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.roles.LatticeRole
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.ui.model.toText
+import io.element.android.libraries.matrix.ui.roles.LatticeRoleChips
+import io.element.android.libraries.matrix.ui.roles.rememberReadableRoleColor
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable
@@ -60,7 +66,8 @@ fun UserProfileHeaderSection(
     onUserIdClick: () -> Unit,
     withdrawVerificationClick: () -> Unit,
     displayedStatus: DisplayedStatus?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    latticeRoles: ImmutableList<LatticeRole> = persistentListOf(),
 ) {
     Column(
         modifier = modifier
@@ -94,6 +101,8 @@ fun UserProfileHeaderSection(
                     },
                 text = userName,
                 style = ElementTheme.typography.fontHeadingLgBold,
+                // Lattice: the colour of the member's highest coloured role, where roles apply.
+                color = rememberReadableRoleColor(latticeRoles.firstNotNullOfOrNull { it.color }) ?: Color.Unspecified,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -115,6 +124,11 @@ fun UserProfileHeaderSection(
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(12.dp))
+        // Lattice: the member's roles in the room, as chips.
+        if (latticeRoles.isNotEmpty()) {
+            LatticeRoleChips(roles = latticeRoles, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         when (verificationState) {
             UserProfileVerificationState.UNKNOWN, UserProfileVerificationState.UNVERIFIED -> Unit
             UserProfileVerificationState.VERIFIED -> {

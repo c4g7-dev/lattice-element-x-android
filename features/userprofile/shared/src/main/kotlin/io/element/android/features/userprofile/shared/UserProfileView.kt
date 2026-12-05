@@ -77,6 +77,7 @@ fun UserProfileView(
                 userName = state.userName,
                 verificationState = state.verificationState,
                 displayedStatus = state.displayedStatus,
+                latticeRoles = state.latticeRoles,
                 openAvatarPreview = { avatarUrl ->
                     openAvatarPreview(state.userName ?: state.userId.value, avatarUrl)
                 },

@@ -18,9 +18,12 @@ import io.element.android.features.userprofile.shared.aUserProfileState
 import io.element.android.libraries.androidutils.clipboard.ClipboardHelper
 import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityStateChange
+import io.element.android.libraries.matrix.api.roles.LatticeRole
+import io.element.android.libraries.matrix.api.roles.LatticeRoles
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
@@ -29,13 +32,16 @@ import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
+import io.element.android.libraries.matrix.ui.roles.LatticeRolesSource
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +72,40 @@ class RoomMemberDetailsPresenterTest {
             val nextState = awaitItem()
             assertThat(nextState.userName).isEqualTo("A custom name")
             assertThat(nextState.avatarUrl).isEqualTo("A custom avatar")
+        }
+    }
+
+    @Test
+    fun `present - without roles the member has none`() = runTest {
+        val room = aJoinedRoom(
+            userDisplayNameResult = { Result.success("Alice") },
+            userAvatarUrlResult = { Result.success(null) },
+            getUpdatedMemberResult = { Result.success(aRoomMember(displayName = "Alice")) },
+        )
+        createRoomMemberDetailsPresenter(room = room).test {
+            assertThat(awaitItem().latticeRoles).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the member's roles in the room, highest first`() = runTest {
+        val room = aJoinedRoom(
+            userDisplayNameResult = { Result.success("Alice") },
+            userAvatarUrlResult = { Result.success(null) },
+            getUpdatedMemberResult = { Result.success(aRoomMember(displayName = "Alice")) },
+        )
+        val admin = LatticeRole(id = "admin", name = "Admin", color = 0xe5484d, hoist = true)
+        val reg = LatticeRole(id = "reg", name = "Regulars", color = null, hoist = false)
+        val roles = LatticeRoles(
+            roles = persistentListOf(admin, reg),
+            memberRoleIds = persistentMapOf(UserId("@alice:server.org") to persistentListOf("reg", "admin", "gone")),
+            sourceRoomId = RoomId("!space:example.org"),
+        )
+        createRoomMemberDetailsPresenter(room = room, latticeRolesSource = { flowOf(roles) }).test {
+            val state = consumeItemsUntilPredicate { it.latticeRoles.isNotEmpty() }.last()
+            assertThat(state.latticeRoles).containsExactly(admin, reg).inOrder()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -365,6 +405,7 @@ class RoomMemberDetailsPresenterTest {
         },
         encryptionService: FakeEncryptionService = FakeEncryptionService(getUserIdentityResult = { Result.success(null) }),
         clipboardHelper: ClipboardHelper = FakeClipboardHelper(),
+        latticeRolesSource: LatticeRolesSource = LatticeRolesSource { flowOf(LatticeRoles.NONE) },
     ): RoomMemberDetailsPresenter {
         return RoomMemberDetailsPresenter(
             roomMemberId = UserId("@alice:server.org"),
@@ -372,6 +413,7 @@ class RoomMemberDetailsPresenterTest {
             userProfilePresenterFactory = userProfilePresenterFactory,
             encryptionService = encryptionService,
             clipboardHelper = clipboardHelper,
+            latticeRolesSource = latticeRolesSource,
         )
     }
 }

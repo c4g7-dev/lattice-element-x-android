@@ -18,8 +18,11 @@ import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.roles.LatticeRole
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.ui.components.aMatrixUser
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 open class UserProfileStatePreviewParam : PreviewParameterProvider<UserProfileState> {
     override val values: Sequence<UserProfileState>
@@ -34,6 +37,18 @@ open class UserProfileStatePreviewParam : PreviewParameterProvider<UserProfileSt
             aUserProfileState(canCall = true),
             aUserProfileState(startDmActionState = ConfirmingStartDmWithMatrixUser(aMatrixUser(), isUserIdentityUnknown = false)),
             aUserProfileState(verificationState = UserProfileVerificationState.VERIFICATION_VIOLATION),
+            // Lattice: a member with roles, in a room of a made-up space.
+            aUserProfileState(
+                userId = UserId("@bruno:example.org"),
+                userName = "Bruno",
+                verificationState = UserProfileVerificationState.VERIFIED,
+                latticeRoles = persistentListOf(
+                    LatticeRole(id = "mod", name = "Moderator", color = 0x30a46c, hoist = true),
+                    LatticeRole(id = "reg", name = "Regulars", color = 0x6875f5, hoist = false),
+                    LatticeRole(id = "owls", name = "Night owls", color = 0x1a1a40, hoist = false),
+                    LatticeRole(id = "events", name = "Event team", color = null, hoist = false),
+                ),
+            ),
         )
 }
 
@@ -50,6 +65,7 @@ fun aUserProfileState(
     canCall: Boolean = false,
     snackbarMessage: SnackbarMessage? = null,
     displayedStatus: DisplayedStatus? = null,
+    latticeRoles: ImmutableList<LatticeRole> = persistentListOf(),
     eventSink: (UserProfileEvent) -> Unit = {},
 ) = UserProfileState(
     userId = userId,
@@ -64,5 +80,6 @@ fun aUserProfileState(
     canCall = canCall,
     snackbarMessage = snackbarMessage,
     displayedStatus = displayedStatus,
+    latticeRoles = latticeRoles,
     eventSink = eventSink,
 )

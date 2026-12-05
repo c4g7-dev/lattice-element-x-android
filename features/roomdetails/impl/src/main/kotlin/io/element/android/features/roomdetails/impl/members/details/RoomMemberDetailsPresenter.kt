@@ -10,6 +10,7 @@ package io.element.android.features.roomdetails.impl.members.details
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -30,7 +31,9 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityStateChange
+import io.element.android.libraries.matrix.api.roles.LatticeRoles
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.ui.roles.LatticeRolesSource
 import io.element.android.libraries.matrix.ui.room.getRoomMemberAsState
 import io.element.android.libraries.matrix.ui.room.roomMemberIdentityStateChange
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -49,6 +52,7 @@ class RoomMemberDetailsPresenter(
     private val encryptionService: EncryptionService,
     private val clipboardHelper: ClipboardHelper,
     userProfilePresenterFactory: UserProfilePresenterFactory,
+    private val latticeRolesSource: LatticeRolesSource,
 ) : Presenter<UserProfileState> {
     interface Factory {
         fun create(roomMemberId: UserId): RoomMemberDetailsPresenter
@@ -84,6 +88,10 @@ class RoomMemberDetailsPresenter(
         }
 
         val userProfileState = userProfilePresenter.present()
+
+        // Lattice: the member's roles in the room, read again as the profile is opened.
+        val latticeRoles by remember { latticeRolesSource.rolesFlow(room.roomId) }.collectAsState(LatticeRoles.NONE)
+        val memberRoles = remember(latticeRoles) { latticeRoles.rolesOf(roomMemberId) }
 
         val identityStateChanges = produceState<IdentityStateChange?>(initialValue = null) {
             // Fetch the initial identity state manually
@@ -132,6 +140,7 @@ class RoomMemberDetailsPresenter(
             displayedStatus = roomMember?.displayedStatus ?: userProfileState.displayedStatus,
             verificationState = verificationState,
             snackbarMessage = snackbarMessage,
+            latticeRoles = memberRoles,
             eventSink = ::handleEvent,
         )
     }

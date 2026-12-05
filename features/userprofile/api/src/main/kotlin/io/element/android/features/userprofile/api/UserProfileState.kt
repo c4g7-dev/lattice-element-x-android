@@ -13,7 +13,9 @@ import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.roles.LatticeRole
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
+import kotlinx.collections.immutable.ImmutableList
 
 data class UserProfileState(
     val userId: UserId,
@@ -28,6 +30,8 @@ data class UserProfileState(
     val canCall: Boolean,
     val snackbarMessage: SnackbarMessage?,
     val displayedStatus: DisplayedStatus?,
+    // Lattice: the member's roles in the room, highest first; empty outside a room and where no roles apply.
+    val latticeRoles: ImmutableList<LatticeRole>,
     val eventSink: (UserProfileEvent) -> Unit
 ) {
     enum class ConfirmationDialog {

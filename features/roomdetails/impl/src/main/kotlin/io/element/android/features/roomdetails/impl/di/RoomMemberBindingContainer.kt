@@ -18,6 +18,7 @@ import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.ui.roles.LatticeRolesSource
 
 @BindingContainer
 @ContributesTo(RoomScope::class)
@@ -28,6 +29,7 @@ object RoomMemberBindingContainer {
         userProfilePresenterFactory: UserProfilePresenterFactory,
         encryptionService: EncryptionService,
         clipboardHelper: ClipboardHelper,
+        latticeRolesSource: LatticeRolesSource,
     ): RoomMemberDetailsPresenter.Factory {
         return object : RoomMemberDetailsPresenter.Factory {
             override fun create(roomMemberId: UserId): RoomMemberDetailsPresenter {
@@ -37,6 +39,7 @@ object RoomMemberBindingContainer {
                     userProfilePresenterFactory = userProfilePresenterFactory,
                     encryptionService = encryptionService,
                     clipboardHelper = clipboardHelper,
+                    latticeRolesSource = latticeRolesSource,
                 )
             }
         }
