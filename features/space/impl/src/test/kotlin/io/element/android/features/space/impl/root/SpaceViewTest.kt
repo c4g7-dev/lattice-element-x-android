@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -25,9 +26,12 @@ import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_NAME
 import io.element.android.libraries.matrix.test.A_ROOM_TOPIC
 import io.element.android.libraries.matrix.test.room.aRoomInfo
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsState
+import io.element.android.libraries.matrix.ui.components.channels.aVoiceChannelParticipant
 import io.element.android.libraries.previewutils.room.aSpaceRoom
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
@@ -40,6 +44,8 @@ import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.pressBack
 import io.element.android.tests.testutils.pressBackKey
 import io.element.android.tests.testutils.robolectric.RobolectricTest
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -242,6 +248,47 @@ class SpaceViewTest : RobolectricTest() {
             onNodeWithText("Lounge").performClick()
             onNodeWithText("Lounge").performTouchInput { longClick() }
         }
+        eventsRecorder.assertSingle(SpaceEvent.JoinVoiceChannel(A_ROOM_ID))
+    }
+
+    @Test
+    fun `who is in a voice channel's call is listed under it, as in the room list`() = runAndroidComposeUiTest {
+        val lounge = aSpaceRoom(
+            roomId = A_ROOM_ID,
+            displayName = "Lounge",
+            roomType = RoomType.Other(RoomType.CALL),
+            state = CurrentUserMembership.JOINED,
+        )
+        val music = aSpaceRoom(
+            roomId = A_ROOM_ID_2,
+            displayName = "Music",
+            roomType = RoomType.Other(RoomType.CALL),
+            state = CurrentUserMembership.JOINED,
+        )
+        val eventsRecorder = EventsRecorder<SpaceEvent>()
+        setSpaceView(
+            aSpaceState(
+                children = listOf(lounge, music),
+                hasMoreToLoad = false,
+                showChannels = true,
+                voiceChannels = VoiceChannelsState(
+                    isEnabled = true,
+                    showSections = false,
+                    connectedRoomId = null,
+                    participants = persistentMapOf(
+                        A_ROOM_ID to persistentListOf(
+                            aVoiceChannelParticipant("@ada:example.org", "Ada"),
+                            aVoiceChannelParticipant("@bob:example.org", "Bob", isMuted = true),
+                        ),
+                    ),
+                ),
+                eventSink = eventsRecorder,
+            ),
+        )
+        onNodeWithContentDescription("Ada").assertExists()
+        onNodeWithContentDescription("Bob", substring = true).assertExists()
+        // A tap on the people joins the channel, as one on its name.
+        onNodeWithContentDescription("Ada").performClick()
         eventsRecorder.assertSingle(SpaceEvent.JoinVoiceChannel(A_ROOM_ID))
     }
 

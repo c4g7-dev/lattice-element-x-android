@@ -94,9 +94,11 @@ import io.element.android.libraries.matrix.ui.components.SpaceHeaderView
 import io.element.android.libraries.matrix.ui.components.SpaceRoomItemView
 import io.element.android.libraries.matrix.ui.components.channels.ChannelKind
 import io.element.android.libraries.matrix.ui.components.channels.ChannelSectionHeader
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelParticipantsView
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.ui.strings.CommonPlurals
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import io.element.android.libraries.matrix.ui.R as MatrixUiR
 
@@ -341,11 +343,14 @@ private fun SpaceChildItem(
     val showUnreadIndicator = isInvitation && spaceRoom.roomId !in state.seenSpaceInvites && !state.isManageMode
     // Lattice: a tap on a voice channel the user is in joins its call, as on the desktop; a long press opens its chat.
     val isJoinedVoiceChannel = channelKind == ChannelKind.Voice && spaceRoom.state == CurrentUserMembership.JOINED && !state.isManageMode
+    // Lattice: who is in a voice channel's call, under its name, as in the room list; its speaker green while the user is.
+    val channelParticipants = if (channelKind == ChannelKind.Voice) state.voiceChannels.participantsOf(spaceRoom.roomId) else persistentListOf()
     SpaceRoomItemView(
         spaceRoom = spaceRoom,
         showUnreadIndicator = showUnreadIndicator,
         hideAvatars = isInvitation && state.hideInvitesAvatar,
         channelKind = channelKind,
+        isChannelConnected = channelKind == ChannelKind.Voice && state.voiceChannels.connectedRoomId == spaceRoom.roomId,
         onClick = {
             if (isJoinedVoiceChannel) {
                 state.eventSink(SpaceEvent.JoinVoiceChannel(spaceRoom.roomId))
@@ -380,7 +385,9 @@ private fun SpaceChildItem(
                 onDeclineClick = {
                     state.eventSink(SpaceEvent.DeclineInvite(spaceRoom))
                 }
-            )
+            ) ?: channelParticipants.takeIf { it.isNotEmpty() }?.let { participants ->
+                { VoiceChannelParticipantsView(participants = participants) }
+            }
         }
     )
 }

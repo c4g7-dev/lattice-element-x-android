@@ -6,7 +6,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-@file:OptIn(FlowPreview::class)
+@file:OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 
 package io.element.android.features.space.impl.root
 
@@ -35,15 +35,19 @@ import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
+import io.element.android.libraries.matrix.api.room.isVoiceChannel
 import io.element.android.libraries.matrix.api.room.join.JoinRoom
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
 import io.element.android.libraries.matrix.api.spaces.SpaceRoomList
 import io.element.android.libraries.matrix.api.spaces.SpaceService
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsSource
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsState
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -52,12 +56,19 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.jvm.optionals.getOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 @Inject
@@ -72,6 +83,7 @@ class SpacePresenter(
     private val spaceService: SpaceService,
     private val featureFlagService: FeatureFlagService,
     private val elementCallEntryPoint: ElementCallEntryPoint,
+    private val voiceChannelsSource: VoiceChannelsSource,
 ) : Presenter<SpaceState> {
     private var children by mutableStateOf<ImmutableList<SpaceRoom>>(persistentListOf())
 
@@ -85,6 +97,15 @@ class SpacePresenter(
         val showChannels by remember {
             featureFlagService.isFeatureEnabledFlow(FeatureFlags.VoiceChannels)
         }.collectAsState(initial = false)
+        // Lattice: who is in each voice channel's call, from the room list's source, so the same people as there.
+        val voiceChannels by remember {
+            voiceChannelsSource.voiceChannelsFlow(
+                spaceRoomList.spaceRoomsFlow
+                    .map { rooms -> rooms.joinedVoiceChannelIds() }
+                    .distinctUntilChanged()
+                    .flatMapLatest(::callParticipantsFlow)
+            )
+        }.collectAsState(VoiceChannelsState.Disabled)
         val seenSpaceInvites by remember {
             seenInvitesStore.seenRoomIds().map { it.toImmutableSet() }
         }.collectAsState(persistentSetOf())
@@ -256,8 +277,24 @@ class SpacePresenter(
             canEditSpaceGraph = canEditSpaceGraph,
             removeRoomsAction = removeRoomsAction,
             showChannels = showChannels,
+            voiceChannels = voiceChannels,
             eventSink = ::handleEvent,
         )
+    }
+
+    /**
+     * Lattice: who the state of each of [voiceChannelIds] says is in its call. Only a room the user has joined has its
+     * state on the device: of a voice channel they have not joined, nothing is known.
+     */
+    private fun callParticipantsFlow(voiceChannelIds: List<RoomId>): Flow<Map<RoomId, List<UserId>>> {
+        if (voiceChannelIds.isEmpty()) return flowOf(emptyMap())
+        return combine(
+            voiceChannelIds.map { roomId ->
+                client.getRoomInfoFlow(roomId).map { roomInfo ->
+                    roomId to roomInfo.getOrNull()?.activeRoomCallParticipants.orEmpty().distinct()
+                }
+            }
+        ) { channels -> channels.toMap() }
     }
 
     private fun CoroutineScope.joinRoom(
@@ -275,6 +312,9 @@ class SpacePresenter(
         }
     }
 }
+
+private fun List<SpaceRoom>.joinedVoiceChannelIds(): List<RoomId> =
+    filter { it.roomType.isVoiceChannel && it.state == CurrentUserMembership.JOINED }.map { it.roomId }.distinct()
 
 private fun SpaceRoom.cannotBeRejoined(): Boolean {
     return state == CurrentUserMembership.LEFT && joinRule == JoinRule.Invite

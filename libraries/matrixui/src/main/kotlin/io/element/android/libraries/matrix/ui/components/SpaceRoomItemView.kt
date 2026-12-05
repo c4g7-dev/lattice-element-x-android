@@ -72,6 +72,8 @@ fun SpaceRoomItemView(
     bottomAction: @Composable (() -> Unit)? = null,
     // Lattice: in a space split into text and voice channels, the channel's icon in place of its avatar, as on the desktop.
     channelKind: ChannelKind? = null,
+    // Lattice: a voice channel whose call the user is in has a green speaker, as in the room list.
+    isChannelConnected: Boolean = false,
 ) {
     val clickModifier = Modifier
         .combinedClickable(
@@ -96,6 +98,7 @@ fun SpaceRoomItemView(
                 .toImmutableList(),
             trailingAction = trailingAction,
             channelKind = channelKind,
+            isChannelConnected = isChannelConnected,
         ) {
             NameAndIndicatorRow(
                 name = spaceRoom.displayName,
@@ -186,6 +189,7 @@ private fun SpaceRoomItemScaffold(
     modifier: Modifier = Modifier,
     trailingAction: @Composable (() -> Unit)? = null,
     channelKind: ChannelKind? = null,
+    isChannelConnected: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Row(
@@ -195,7 +199,7 @@ private fun SpaceRoomItemScaffold(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (channelKind != null) {
-            ChannelIcon(kind = channelKind, size = avatarData.size.dp)
+            ChannelIcon(kind = channelKind, isConnected = isChannelConnected, size = avatarData.size.dp)
         } else {
             Avatar(
                 avatarData = avatarData,

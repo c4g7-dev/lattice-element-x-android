@@ -29,6 +29,7 @@ import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
@@ -42,12 +43,18 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_ID_3
 import io.element.android.libraries.matrix.test.A_ROOM_ID_4
 import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.matrix.test.A_USER_ID_2
+import io.element.android.libraries.matrix.test.A_USER_ID_3
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
+import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.join.FakeJoinRoom
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
 import io.element.android.libraries.matrix.test.spaces.FakeSpaceRoomList
 import io.element.android.libraries.matrix.test.spaces.FakeSpaceService
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsSource
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsState
+import io.element.android.libraries.matrix.ui.components.channels.aVoiceChannelParticipant
 import io.element.android.libraries.previewutils.room.aSpaceRoom
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
@@ -55,12 +62,18 @@ import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Optional
 import im.vector.app.features.analytics.plan.JoinedRoom as AnalyticsJoinedRoom
 
 @RunWith(TestParameterInjector::class)
@@ -692,6 +705,58 @@ class SpacePresenterTest {
     }
 
     @Test
+    fun `present - who is in the voice channels the user has joined comes from the room list's source`() = runTest {
+        val source = RecordingVoiceChannelsSource()
+        val client = FakeMatrixClient().apply {
+            getRoomInfoFlowLambda = { roomId ->
+                flowOf(Optional.of(aRoomInfo(id = roomId, activeRoomCallParticipants = listOf(A_USER_ID_2, A_USER_ID_3, A_USER_ID_2))))
+            }
+        }
+        val presenter = createSpacePresenter(
+            client = client,
+            spaceRoomList = FakeSpaceRoomList(
+                initialSpaceRoomsValue = listOf(
+                    aSpaceRoom(roomId = A_ROOM_ID, roomType = RoomType.Other(RoomType.CALL), state = CurrentUserMembership.JOINED),
+                    // Not joined: its call is not known.
+                    aSpaceRoom(roomId = A_ROOM_ID_2, roomType = RoomType.Other(RoomType.CALL), state = null),
+                    // Not a voice channel.
+                    aSpaceRoom(roomId = A_ROOM_ID_3, roomType = RoomType.Room, state = CurrentUserMembership.JOINED),
+                ),
+                paginateResult = { Result.success(Unit) },
+            ),
+            voiceChannelsSource = source,
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { it.voiceChannels.isEnabled }.last()
+            assertThat(state.voiceChannels.participantsOf(A_ROOM_ID).map { it.userId }).containsExactly(A_USER_ID_2, A_USER_ID_3).inOrder()
+            assertThat(state.voiceChannels.participants.keys).containsExactly(A_ROOM_ID)
+            assertThat(source.requests.last()).containsExactly(A_ROOM_ID, listOf(A_USER_ID_2, A_USER_ID_3))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a space without a voice channel the user has joined asks for none`() = runTest {
+        val source = RecordingVoiceChannelsSource()
+        val presenter = createSpacePresenter(
+            spaceRoomList = FakeSpaceRoomList(
+                initialSpaceRoomsValue = listOf(
+                    aSpaceRoom(roomId = A_ROOM_ID, roomType = RoomType.Other(RoomType.CALL), state = CurrentUserMembership.INVITED),
+                    aSpaceRoom(roomId = A_ROOM_ID_2, roomType = RoomType.Room, state = CurrentUserMembership.JOINED),
+                ),
+                paginateResult = { Result.success(Unit) },
+            ),
+            voiceChannelsSource = source,
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { it.voiceChannels.isEnabled }.last()
+            assertThat(state.voiceChannels.participants).isEmpty()
+            assertThat(source.requests).containsExactly(emptyMap<RoomId, List<UserId>>())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - a tap on a voice channel joins its call, ringing nobody`() = runTest {
         val startCallResult = lambdaRecorder<CallData, Unit> { }
         val presenter = createSpacePresenter(
@@ -720,6 +785,7 @@ class SpacePresenterTest {
         spaceService: FakeSpaceService = FakeSpaceService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         elementCallEntryPoint: FakeElementCallEntryPoint = FakeElementCallEntryPoint(),
+        voiceChannelsSource: VoiceChannelsSource = VoiceChannelsSource { flowOf(VoiceChannelsState.Disabled) },
     ): SpacePresenter {
         return SpacePresenter(
             client = client,
@@ -732,6 +798,24 @@ class SpacePresenterTest {
             spaceService = spaceService,
             featureFlagService = featureFlagService,
             elementCallEntryPoint = elementCallEntryPoint,
+            voiceChannelsSource = voiceChannelsSource,
+        )
+    }
+}
+
+/** Lattice: a source that lists everybody the room's state names, by their ID, and records what it was asked. */
+private class RecordingVoiceChannelsSource : VoiceChannelsSource {
+    val requests = mutableListOf<Map<RoomId, List<UserId>>>()
+
+    override fun voiceChannelsFlow(channels: Flow<Map<RoomId, List<UserId>>>): Flow<VoiceChannelsState> = channels.map { byRoom ->
+        requests += byRoom
+        VoiceChannelsState(
+            isEnabled = true,
+            showSections = false,
+            connectedRoomId = null,
+            participants = byRoom.mapValues { (_, userIds) ->
+                userIds.map { aVoiceChannelParticipant(userId = it.value, name = it.value) }.toImmutableList()
+            }.toImmutableMap(),
         )
     }
 }

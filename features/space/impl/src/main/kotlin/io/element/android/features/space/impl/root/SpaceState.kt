@@ -14,6 +14,7 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
@@ -34,6 +35,8 @@ data class SpaceState(
     val removeRoomsAction: AsyncAction<Unit>,
     /** Lattice: rooms and call rooms as text channels and voice channels, as on the desktop (Labs). */
     val showChannels: Boolean,
+    /** Lattice: who is in each voice channel's call, and which one the user is in, as in the room list. */
+    val voiceChannels: VoiceChannelsState,
     val eventSink: (SpaceEvent) -> Unit
 ) {
     fun isJoining(spaceId: RoomId): Boolean = joinActions[spaceId] == AsyncAction.Loading

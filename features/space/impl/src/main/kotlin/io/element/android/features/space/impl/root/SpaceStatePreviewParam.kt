@@ -21,8 +21,11 @@ import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
+import io.element.android.libraries.matrix.ui.components.channels.VoiceChannelsState
+import io.element.android.libraries.matrix.ui.components.channels.aVoiceChannelParticipant
 import io.element.android.libraries.previewutils.room.aSpaceRoom
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
@@ -69,6 +72,13 @@ open class SpaceStatePreviewParam : PreviewParameterProvider<SpaceState> {
                 children = aListOfChannels(),
                 showChannels = true,
             ),
+            // Lattice: who is in the voice channels, the user among them in one; only the voice channels, to fit
+            aSpaceState(
+                spaceInfo = aSpaceInfo(topic = null),
+                children = aListOfChannels().filter { it.roomType == RoomType.Other(RoomType.CALL) },
+                showChannels = true,
+                voiceChannels = aVoiceChannelsState(),
+            ),
         )
 }
 
@@ -88,6 +98,7 @@ fun aSpaceState(
     canManageRooms: Boolean = true,
     removeRoomsAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
     showChannels: Boolean = false,
+    voiceChannels: VoiceChannelsState = VoiceChannelsState.Disabled,
     eventSink: (SpaceEvent) -> Unit = { },
 ) = SpaceState(
     spaceInfo = spaceInfo,
@@ -104,6 +115,7 @@ fun aSpaceState(
     canEditSpaceGraph = canManageRooms,
     removeRoomsAction = removeRoomsAction,
     showChannels = showChannels,
+    voiceChannels = voiceChannels,
     eventSink = eventSink,
 )
 
@@ -170,6 +182,19 @@ private fun aListOfSpaceRooms(): List<SpaceRoom> {
         ),
     )
 }
+
+private fun aVoiceChannelsState() = VoiceChannelsState(
+    isEnabled = true,
+    showSections = false,
+    connectedRoomId = RoomId("!lounge:example.com"),
+    participants = persistentMapOf(
+        RoomId("!lounge:example.com") to persistentListOf(
+            aVoiceChannelParticipant("@ada:example.org", "Ada", isSpeaking = true),
+            aVoiceChannelParticipant("@bob:example.org", "Bob", isMuted = true, isSharingScreen = true),
+            aVoiceChannelParticipant("@charlie:example.org", "Charlie", isMuted = true, isDeafened = true),
+        ),
+    ),
+)
 
 private fun aListOfChannels(): List<SpaceRoom> {
     return listOf(
