@@ -89,8 +89,8 @@ import kotlinx.coroutines.delay
 
 /**
  * Lattice: a call in the timeline, one tile from its start to its end, as on the desktop. While the call runs it
- * shows who is in it, for how long, and a button to join; afterwards what became of it: ended and how long it took,
- * missed, or declined.
+ * shows who is in it, for how long, and a button to join (and, while it rings for the user, one to decline);
+ * afterwards what became of it: ended and how long it took, missed, or declined.
  */
 @Composable
 internal fun CallTimelineItemView(
@@ -101,6 +101,7 @@ internal fun CallTimelineItemView(
     onLongClick: (TimelineItem.Event) -> Unit,
     onReadReceiptsClick: (TimelineItem.Event) -> Unit,
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
+    onDeclineCallClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val active = content.state as? RtcNotificationState.Active
@@ -121,8 +122,8 @@ internal fun CallTimelineItemView(
             inCall = active?.joinedMemberIds.orEmpty(),
             joined = active?.isJoined == true,
             canJoin = timelineRoomInfo.roomCallState.hasPermissionToJoin(),
-            // In a room, one person declining does not decline the call for everybody.
-            declined = timelineRoomInfo.isDm && content.state is RtcNotificationState.Declined,
+            // In a room, one person declining does not decline the call for everybody; it only stops it ringing for them.
+            declined = (timelineRoomInfo.isDm && content.state is RtcNotificationState.Declined) || active?.isDeclinedByMe == true,
             startTs = startTs,
             history = content.history,
         )
@@ -149,6 +150,7 @@ internal fun CallTimelineItemView(
             isInCall = active?.isJoined == true,
             time = event.sentTime,
             onButtonClick = { onJoinCallClick(isAudioCall) },
+            onDeclineClick = onDeclineCallClick,
             onLongClick = { onLongClick(event) },
         )
         TimelineItemReadReceiptView(
@@ -220,7 +222,7 @@ private fun callDurationText(durationMillis: Long): String = when (val duration 
 
 /**
  * The tile itself, from what it shows: a filled card with the call's state as an icon in its colour, the text, the
- * people in a running call and its clock, a button, and the time.
+ * people in a running call and its clock, Decline while it rings for the user, a button, and the time.
  */
 @Composable
 internal fun CallTile(
@@ -234,6 +236,7 @@ internal fun CallTile(
     onButtonClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDeclineClick: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(12.dp)
     val tileColor = ElementTheme.colors.bgCanvasDefaultLevel1
@@ -294,6 +297,14 @@ internal fun CallTile(
                 style = ElementTheme.typography.fontBodySmMedium,
                 color = ElementTheme.colors.textSuccessPrimary,
                 maxLines = 1,
+            )
+        }
+        if (outcome.canDecline) {
+            CallTileTextButton(
+                label = stringResource(CommonStrings.action_decline),
+                kind = CallTileButtonKind.Critical,
+                enabled = true,
+                onClick = onDeclineClick,
             )
         }
         outcome.button?.let { button ->
@@ -446,20 +457,42 @@ private fun CallTileButtonView(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val isPrimary = button == CallTileButton.Join
+    val label = when (button) {
+        CallTileButton.Join -> stringResource(CommonStrings.action_join)
+        CallTileButton.CallBack -> stringResource(R.string.screen_room_call_tile_call_back)
+    }
+    CallTileTextButton(
+        label = label,
+        kind = if (button == CallTileButton.Join) CallTileButtonKind.Primary else CallTileButtonKind.Secondary,
+        enabled = enabled,
+        onClick = onClick,
+    )
+}
+
+/** How a button of the tile looks: Join filled with the accent, Decline in red on the subtle fill, the others plain. */
+private enum class CallTileButtonKind {
+    Primary,
+    Secondary,
+    Critical,
+}
+
+@Composable
+private fun CallTileTextButton(
+    label: String,
+    kind: CallTileButtonKind,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     val background = when {
         !enabled -> ElementTheme.colors.bgSubtlePrimary
-        isPrimary -> ElementTheme.colors.bgAccentRest
+        kind == CallTileButtonKind.Primary -> ElementTheme.colors.bgAccentRest
         else -> ElementTheme.colors.bgSubtlePrimary
     }
     val textColor = when {
         !enabled -> ElementTheme.colors.textDisabled
-        isPrimary -> ElementTheme.colors.textOnSolidPrimary
+        kind == CallTileButtonKind.Primary -> ElementTheme.colors.textOnSolidPrimary
+        kind == CallTileButtonKind.Critical -> ElementTheme.colors.textCriticalPrimary
         else -> ElementTheme.colors.textPrimary
-    }
-    val label = when (button) {
-        CallTileButton.Join -> stringResource(CommonStrings.action_join)
-        CallTileButton.CallBack -> stringResource(R.string.screen_room_call_tile_call_back)
     }
     val shape = RoundedCornerShape(8.dp)
     Box(
@@ -519,7 +552,7 @@ internal fun CallTilePreview() = ElementPreview {
             onLongClick = {},
         )
         CallTile(
-            outcome = CallTileOutcome(CallTileState.Ringing, button = CallTileButton.Join),
+            outcome = CallTileOutcome(CallTileState.Ringing, button = CallTileButton.Join, canDecline = true),
             isVideo = false,
             title = stringResource(R.string.screen_room_call_tile_calling_in, "Ben"),
             participants = persistentListOf(),
@@ -581,6 +614,17 @@ internal fun CallTilePreview() = ElementPreview {
             clock = "12:40",
             isInCall = false,
             time = "09:05",
+            onButtonClick = {},
+            onLongClick = {},
+        )
+        CallTile(
+            outcome = CallTileOutcome(CallTileState.Ringing),
+            isVideo = true,
+            title = stringResource(R.string.screen_room_call_tile_calling_out),
+            participants = persistentListOf(),
+            clock = null,
+            isInCall = true,
+            time = "22:30",
             onButtonClick = {},
             onLongClick = {},
         )

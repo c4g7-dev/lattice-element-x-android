@@ -117,7 +117,7 @@ internal data class CallFacts(
     val joined: Boolean,
     /** Whether the user may join calls in the room. */
     val canJoin: Boolean,
-    /** Whether the call was declined. */
+    /** Whether the call was declined: in a direct chat by either side, and in any room by the user themselves. */
     val declined: Boolean,
     /** When the call started, in ms since the epoch. */
     val startTs: Long,
@@ -135,13 +135,16 @@ data class CallTileOutcome(
     val button: CallTileButton? = null,
     /** Whether the button can be used now. */
     val isButtonEnabled: Boolean = true,
+    /** Whether the tile offers Decline before its button: a call ringing for the user, as on the desktop. */
+    val canDecline: Boolean = false,
 )
 
 /**
  * The state mapping: what the tile of a call says, from what is known of the call.
  *
  * - A running call is [CallTileState.Ongoing]; while it rings and nobody but the caller is in it,
- *   [CallTileState.Ringing]. The user can join it, unless they are in it.
+ *   [CallTileState.Ringing]. The user can join it, unless they are in it; a call ringing for the user can also be
+ *   declined, which ends its ringing for them.
  * - A call that is over was [CallTileState.Declined] if somebody declined it; [CallTileState.Missed] if it rang
  *   and nobody but the caller was ever in it; otherwise [CallTileState.Ended], with how long it took where the
  *   room's history shows its end.
@@ -154,7 +157,12 @@ internal fun callTileOutcome(facts: CallFacts): CallTileOutcome {
         return if (facts.joined) {
             CallTileOutcome(state)
         } else {
-            CallTileOutcome(state, button = CallTileButton.Join, isButtonEnabled = facts.canJoin)
+            CallTileOutcome(
+                state = state,
+                button = CallTileButton.Join,
+                isButtonEnabled = facts.canJoin,
+                canDecline = ringing && !facts.outgoing,
+            )
         }
     }
     if (facts.declined) return CallTileOutcome(CallTileState.Declined)
