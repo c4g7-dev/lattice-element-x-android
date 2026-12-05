@@ -38,6 +38,11 @@ class FakeRoomStateReader(
         local.value += roomId to events
     }
 
+    /** Adds [events] to what the sync stored for [roomId], keeping what it holds. */
+    fun addLocalState(roomId: RoomId, events: List<RawStateEvent>) {
+        local.value += roomId to local.value[roomId].orEmpty() + events
+    }
+
     override suspend fun fetchStateEvent(roomId: RoomId, eventType: String, stateKey: String): Result<String?> {
         requests += "$roomId $eventType/$stateKey"
         fetchFailure(roomId)?.let { return Result.failure(it) }

@@ -9,6 +9,7 @@ package io.element.android.libraries.matrix.api.roles
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.roles.LatticeRolesResolution.SPACE_CHILD_EVENT_TYPE
 import io.element.android.libraries.matrix.api.roles.LatticeRolesResolution.SPACE_PARENT_EVENT_TYPE
 import io.element.android.libraries.matrix.api.room.state.RawStateEvent
 import kotlinx.coroutines.test.runTest
@@ -81,7 +82,9 @@ class LatticeRolesResolutionTest {
                 // A removed link has no via.
                 parent(spaceC, """{}"""),
                 parent(RoomId("!ddd:example.org"), """{"via": "example.org", "canonical": true}"""),
-                parent(RoomId("!eee:example.org"), """{"via": [], "canonical": "true"}"""),
+                // An empty via is no link, as on the desktop.
+                parent(RoomId("!eee:example.org"), """{"via": [], "canonical": true}"""),
+                parent(RoomId("!ggg:example.org"), """{"via": ["example.org"], "canonical": "true"}"""),
                 // The room is not its own parent, and a state key that is no room id is nobody.
                 parent(room, """{"via": ["example.org"], "canonical": true}"""),
                 RawStateEvent(SPACE_PARENT_EVENT_TYPE, "#alias:example.org", """{"via": ["example.org"]}"""),
@@ -89,7 +92,25 @@ class LatticeRolesResolutionTest {
                 parent(RoomId("!fff:example.org"), "not json"),
             ),
         )
-        assertThat(parents).containsExactly(spaceA, true, spaceB, false, RoomId("!eee:example.org"), false)
+        assertThat(parents).containsExactly(spaceA, true, spaceB, false, RoomId("!ggg:example.org"), false)
+    }
+
+    @Test
+    fun `a space links to a child with an m space child event for it that has a via`() {
+        fun child(childId: RoomId, content: String) = RawStateEvent(SPACE_CHILD_EVENT_TYPE, childId.value, content)
+        val links = listOf(child(spaceA, """{"via": ["example.org"]}"""), child(room, """{"via": ["example.org"]}"""))
+        assertThat(LatticeRolesResolution.isChildLink(room, links)).isTrue()
+        listOf(
+            emptyList(),
+            listOf(child(spaceA, """{"via": ["example.org"]}""")),
+            listOf(child(room, """{}""")),
+            listOf(child(room, """{"via": []}""")),
+            listOf(child(room, """{"via": "example.org"}""")),
+            listOf(child(room, "not json")),
+            listOf(RawStateEvent(SPACE_PARENT_EVENT_TYPE, room.value, """{"via": ["example.org"]}""")),
+        ).forEach { events ->
+            assertThat(LatticeRolesResolution.isChildLink(room, events)).isFalse()
+        }
     }
 
     @Test

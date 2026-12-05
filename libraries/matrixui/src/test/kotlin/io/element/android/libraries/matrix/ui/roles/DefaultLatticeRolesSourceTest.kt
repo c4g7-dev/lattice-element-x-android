@@ -14,6 +14,7 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.roles.LatticeRoles
 import io.element.android.libraries.matrix.api.roles.LatticeRolesParser.MEMBER_ROLES_EVENT_TYPE
 import io.element.android.libraries.matrix.api.roles.LatticeRolesParser.ROLES_EVENT_TYPE
+import io.element.android.libraries.matrix.api.roles.LatticeRolesResolution.SPACE_CHILD_EVENT_TYPE
 import io.element.android.libraries.matrix.api.roles.LatticeRolesResolution.SPACE_PARENT_EVENT_TYPE
 import io.element.android.libraries.matrix.api.room.state.RawStateEvent
 import io.element.android.libraries.matrix.test.FakeMatrixClient
@@ -46,14 +47,23 @@ class DefaultLatticeRolesSourceTest {
     private fun memberRoles(userId: UserId, vararg ids: String) =
         RawStateEvent(MEMBER_ROLES_EVENT_TYPE, "_${userId.value}", """{"roles": [${ids.joinToString(",") { "\"$it\"" }}]}""")
 
-    private fun parentEvent(spaceId: RoomId, canonical: Boolean) =
-        RawStateEvent(SPACE_PARENT_EVENT_TYPE, spaceId.value, """{"via": ["example.org"], "canonical": $canonical}""")
+    private fun parentEvent(spaceId: RoomId, canonical: Boolean, via: String = """["example.org"]""") =
+        RawStateEvent(SPACE_PARENT_EVENT_TYPE, spaceId.value, """{"via": $via, "canonical": $canonical}""")
 
+    private fun childEvent(childId: RoomId, via: String = """["example.org"]""") =
+        RawStateEvent(SPACE_CHILD_EVENT_TYPE, childId.value, """{"via": $via}""")
+
+    /**
+     * A source where the SDK's space graph gives [joinedParents] as the parents of any room, each linking to [children] with
+     * its `m.space.child`, and where [joinedSpaces] are the spaces the user has joined.
+     */
     private fun TestScope.createSource(
         reader: FakeRoomStateReader,
         joinedParents: List<RoomId> = emptyList(),
         joinedSpaces: Set<RoomId> = joinedParents.toSet(),
+        children: List<RoomId> = listOf(room),
     ): DefaultLatticeRolesSource {
+        joinedParents.forEach { parentId -> reader.addLocalState(parentId, children.map { childEvent(it) }) }
         val client = FakeMatrixClient(
             roomStateReader = reader,
             spaceService = FakeSpaceService(
@@ -151,10 +161,43 @@ class DefaultLatticeRolesSourceTest {
     }
 
     @Test
+    fun `a link to a parent without a via, on either side, is no link`() = runTest {
+        val reader = FakeRoomStateReader(
+            remoteState = mapOf(
+                spaceA to listOf(rolesEvent("a" to "#111111"), memberRoles(alice, "a")),
+                spaceB to listOf(rolesEvent("b" to "#222222"), memberRoles(alice, "b")),
+            ),
+            localState = mapOf(
+                // The SDK's graph gives space A, whose m.space.child names the room with an empty via.
+                spaceA to listOf(childEvent(room, via = "[]")),
+                // The room names space B, joined, as its canonical parent, with an empty via.
+                room to listOf(parentEvent(spaceB, canonical = true, via = "[]")),
+            ),
+        )
+        createSource(reader, joinedParents = listOf(spaceA), joinedSpaces = setOf(spaceA, spaceB), children = emptyList()).rolesFlow(room).test {
+            assertThat(awaitItem()).isEqualTo(LatticeRoles.NONE)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(reader.requests).containsExactly("$room $ROLES_EVENT_TYPE/")
+    }
+
+    @Test
+    fun `a parent linked from the room's side only counts, with a via`() = runTest {
+        val reader = FakeRoomStateReader(
+            remoteState = mapOf(spaceB to listOf(rolesEvent("b" to "#222222"), memberRoles(alice, "b"))),
+            localState = mapOf(room to listOf(parentEvent(spaceB, canonical = false))),
+        )
+        createSource(reader, joinedSpaces = setOf(spaceB)).rolesFlow(room).test {
+            assertThat(awaitItem().colorOf(alice)).isEqualTo(0x222222)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `rooms of one space share one fetch of its state, and a room opened again shows what was known at once`() = runTest {
         val otherRoom = RoomId("!random:example.org")
         val reader = FakeRoomStateReader(remoteState = mapOf(spaceA to listOf(rolesEvent("admin" to "#e5484d"), memberRoles(alice, "admin"))))
-        val source = createSource(reader, joinedParents = listOf(spaceA))
+        val source = createSource(reader, joinedParents = listOf(spaceA), children = listOf(room, otherRoom))
         source.rolesFlow(room).test {
             assertThat(awaitItem().sourceRoomId).isEqualTo(spaceA)
             cancelAndIgnoreRemainingEvents()
@@ -194,7 +237,7 @@ class DefaultLatticeRolesSourceTest {
             runCurrent()
             val newState = listOf(rolesEvent("admin" to "#e5484d"), memberRoles(alice, "admin"), memberRoles(bob, "admin"))
             reader.setRemoteState(spaceA, newState)
-            reader.setLocalState(spaceA, listOf(memberRoles(bob, "admin")))
+            reader.addLocalState(spaceA, listOf(memberRoles(bob, "admin")))
             assertThat(awaitItem().colorOf(bob)).isEqualTo(0xe5484d)
             cancelAndIgnoreRemainingEvents()
         }

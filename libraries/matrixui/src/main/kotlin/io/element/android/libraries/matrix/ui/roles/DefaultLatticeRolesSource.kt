@@ -132,9 +132,9 @@ class DefaultLatticeRolesSource(
     private class Parents(val canonical: List<RoomId>, val joined: List<RoomId>)
 
     /**
-     * The room's joined parent spaces, from the SDK's space graph (which follows `m.space.child` of joined spaces and
-     * `m.space.parent` of spaces) and the room's own `m.space.parent` events, which the sync brings; and of those, the
-     * canonical one.
+     * The room's joined parent spaces, from its own `m.space.parent` events and the `m.space.child` events of the joined
+     * spaces the SDK's space graph gives as its parents, all of which the sync brings; and of those, the canonical ones.
+     * As on the desktop, a link counts only with a `via` that is not empty, which the SDK's graph does not check.
      */
     private suspend fun parentsOf(roomId: RoomId): Parents {
         val spaceParents = LatticeRolesResolution.spaceParents(
@@ -148,7 +148,13 @@ class DefaultLatticeRolesSource(
             .map { it.roomId }
             .filter { it != roomId }
             .toSet()
-        val joinedSpaces = graphParents + spaceParents.keys.filter { isJoinedSpace(it) }
+        val childOf = graphParents.filter { parentId ->
+            LatticeRolesResolution.isChildLink(
+                childId = roomId,
+                events = client.roomStateReader.localStateEvents(parentId, LatticeRolesResolution.SPACE_CHILD_EVENT_TYPE),
+            )
+        }
+        val joinedSpaces = (childOf + spaceParents.keys.filter { it in graphParents || isJoinedSpace(it) }).toSet()
         return Parents(
             canonical = LatticeRolesResolution.canonicalParents(spaceParents) { it in joinedSpaces },
             joined = joinedSpaces.toList(),
