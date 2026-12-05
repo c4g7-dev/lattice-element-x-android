@@ -25,6 +25,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import im.vector.app.features.analytics.plan.CreatedRoom
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
@@ -36,6 +37,7 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.createroom.CreateRoomParameters
 import io.element.android.libraries.matrix.api.createroom.RoomPreset
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.room.alias.RoomAliasHelper
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.join.JoinRule
@@ -66,6 +68,7 @@ import kotlin.time.Duration.Companion.seconds
 class ConfigureRoomPresenter(
     @Assisted private val isSpace: Boolean,
     @Assisted private val initialParentSpaceId: RoomId?,
+    @Assisted private val channel: CreateRoomEntryPoint.Channel?,
     private val dataStore: CreateRoomConfigStore,
     private val matrixClient: MatrixClient,
     private val mediaPickerProvider: PickerProvider,
@@ -79,7 +82,7 @@ class ConfigureRoomPresenter(
 ) : Presenter<ConfigureRoomState> {
     @AssistedFactory
     interface Factory {
-        fun create(isSpace: Boolean, initialParentSpaceId: RoomId?): ConfigureRoomPresenter
+        fun create(isSpace: Boolean, initialParentSpaceId: RoomId?, channel: CreateRoomEntryPoint.Channel?): ConfigureRoomPresenter
     }
 
     private val cameraPermissionPresenter: PermissionsPresenter = permissionsPresenterFactory.create(android.Manifest.permission.CAMERA)
@@ -154,6 +157,12 @@ class ConfigureRoomPresenter(
         val availableJoinRules = remember(parentSpace, isSpace, isKnockFeatureEnabled, arePublicRoomsDisabled) {
             when {
                 isSpace && parentSpace != null -> TODO("Adding a space to a parent space is not supported yet! How did you get here?")
+                // Lattice: a channel of a public space is open to the space's members, as a channel of a private one.
+                channel != null && parentSpace != null && parentSpace.joinRule == JoinRule.Public -> listOfNotNull(
+                    JoinRuleItem.PrivateVisibility.Restricted(parentSpace.roomId),
+                    JoinRuleItem.PublicVisibility.Public.takeIf { !arePublicRoomsDisabled },
+                    JoinRuleItem.PrivateVisibility.Private,
+                ).toImmutableList()
                 parentSpace == null || parentSpace.joinRule == JoinRule.Public -> listOfNotNull(
                     JoinRuleItem.PublicVisibility.Public.takeIf { !arePublicRoomsDisabled },
                     JoinRuleItem.PublicVisibility.AskToJoin.takeIf { !isSpace && isKnockFeatureEnabled },
@@ -231,6 +240,7 @@ class ConfigureRoomPresenter(
             availableJoinRules = availableJoinRules,
             spaces = spaces,
             isSpace = isSpace,
+            channel = channel,
             eventSink = ::handleEvent,
         )
     }
@@ -257,6 +267,7 @@ class ConfigureRoomPresenter(
                         avatar = avatarUrl,
                         roomAliasName = config.visibilityState.roomAddress(),
                         isSpace = isSpace,
+                        roomType = roomType(),
                     )
                 }
                 is RoomVisibilityState.Private -> {
@@ -274,6 +285,7 @@ class ConfigureRoomPresenter(
                         invite = config.invites.map { it.userId },
                         avatar = avatarUrl,
                         isSpace = isSpace,
+                        roomType = roomType(),
                     )
                 }
             }
@@ -303,6 +315,9 @@ class ConfigureRoomPresenter(
         }.runCatchingUpdatingState(createRoomAction)
             .onFailure { Timber.e(it, "Could not create room or add it to parent space ${config.parentSpace?.roomId}") }
     }
+
+    /** Lattice: a voice channel is a call room, as the desktop creates it. */
+    private fun roomType(): String? = RoomType.CALL.takeIf { channel == CreateRoomEntryPoint.Channel.Voice }
 
     private suspend fun uploadAvatar(avatarUri: Uri): String {
         val preprocessed = mediaPreProcessor.process(

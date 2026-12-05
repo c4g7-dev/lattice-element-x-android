@@ -9,6 +9,7 @@
 package io.element.android.features.createroom.impl.configureroom
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -123,6 +124,7 @@ open class ConfigureRoomStatePreviewParam : PreviewParameterProvider<ConfigureRo
 fun aConfigureRoomState(
     config: CreateRoomConfig = CreateRoomConfig(),
     isSpace: Boolean = false,
+    channel: CreateRoomEntryPoint.Channel? = null,
     isKnockFeatureEnabled: Boolean = true,
     avatarActions: List<AvatarAction> = emptyList(),
     createRoomAction: AsyncAction<RoomId> = AsyncAction.Uninitialized,
@@ -147,6 +149,7 @@ fun aConfigureRoomState(
 ) = ConfigureRoomState(
     config = config,
     isSpace = isSpace,
+    channel = channel,
     avatarActions = avatarActions.toImmutableList(),
     createRoomAction = createRoomAction,
     cameraPermissionState = cameraPermissionState,

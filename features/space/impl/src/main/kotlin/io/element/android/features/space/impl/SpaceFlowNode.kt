@@ -83,7 +83,10 @@ class SpaceFlowNode(
         data object Leave : NavTarget
 
         @Parcelize
-        data object CreateRoom : NavTarget
+        data class CreateRoom(
+            /** Lattice: a channel of the space rather than a room. */
+            val channel: CreateRoomEntryPoint.Channel? = null,
+        ) : NavTarget
 
         @Parcelize
         data object AddRoom : NavTarget
@@ -141,7 +144,11 @@ class SpaceFlowNode(
                     }
 
                     override fun onCreateRoom() {
-                        backstack.push(NavTarget.CreateRoom)
+                        backstack.push(NavTarget.CreateRoom())
+                    }
+
+                    override fun onCreateChannel(channel: CreateRoomEntryPoint.Channel) {
+                        backstack.push(NavTarget.CreateRoom(channel))
                     }
 
                     override fun navigateToAddRoom() {
@@ -184,6 +191,7 @@ class SpaceFlowNode(
                         callback = callback,
                     )
                     .setParentSpace(spaceRoomList.spaceId)
+                    .apply { navTarget.channel?.let { setChannel(it) } }
                     .build()
             }
             NavTarget.AddRoom -> {

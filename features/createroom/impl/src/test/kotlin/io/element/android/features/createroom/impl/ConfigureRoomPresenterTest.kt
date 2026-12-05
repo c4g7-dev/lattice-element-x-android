@@ -12,6 +12,7 @@ import androidx.core.net.toUri
 import app.cash.turbine.TurbineTestContext
 import com.google.common.truth.Truth.assertThat
 import im.vector.app.features.analytics.plan.CreatedRoom
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.createroom.impl.configureroom.ConfigureRoomEvent
 import io.element.android.features.createroom.impl.configureroom.ConfigureRoomPresenter
 import io.element.android.features.createroom.impl.configureroom.ConfigureRoomState
@@ -28,6 +29,7 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.createroom.CreateRoomParameters
 import io.element.android.libraries.matrix.api.room.RoomInfo
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.room.alias.ResolvedRoomAlias
 import io.element.android.libraries.matrix.api.room.alias.RoomAliasHelper
 import io.element.android.libraries.matrix.api.room.join.JoinRule
@@ -37,6 +39,7 @@ import io.element.android.libraries.matrix.test.AN_AVATAR_URL
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_MESSAGE
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_NAME
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.aRoomInfo
@@ -549,6 +552,56 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - a channel of a public space is open to the space's members by default`() = runTest {
+        val parentSpace = aSpaceRoom(roomId = A_ROOM_ID_2, joinRule = JoinRule.Public)
+        val presenter = createConfigureRoomPresenter(
+            matrixClient = createMatrixClient(
+                spaceService = FakeSpaceService(editableSpacesResult = { Result.success(listOf(parentSpace)) }),
+            ),
+            initialParenSpaceId = parentSpace.roomId,
+            channel = CreateRoomEntryPoint.Channel.Voice,
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate {
+                it.config.parentSpace == parentSpace &&
+                    it.config.visibilityState.joinRuleItem == JoinRuleItem.PrivateVisibility.Restricted(parentSpace.roomId)
+            }.last()
+            assertThat(state.availableJoinRules).contains(JoinRuleItem.PrivateVisibility.Restricted(parentSpace.roomId))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a voice channel is created as a call room, a text channel as a room`() = runTest {
+        listOf(
+            CreateRoomEntryPoint.Channel.Voice to RoomType.CALL,
+            CreateRoomEntryPoint.Channel.Text to null,
+            null to null,
+        ).forEach { (channel, expectedRoomType) ->
+            val createRoomLambda = lambdaRecorder<CreateRoomParameters, Result<RoomId>> { Result.success(A_ROOM_ID) }
+            val matrixClient = createMatrixClient().apply {
+                createRoomResult = createRoomLambda
+            }
+            val presenter = createConfigureRoomPresenter(
+                matrixClient = matrixClient,
+                channel = channel,
+            )
+            presenter.test {
+                val initialState = initialState()
+                assertThat(initialState.channel).isEqualTo(channel)
+
+                initialState.eventSink(ConfigureRoomEvent.JoinRuleChanged(JoinRuleItem.PrivateVisibility.Private))
+                initialState.eventSink(ConfigureRoomEvent.CreateRoom)
+
+                assertThat(awaitItem().createRoomAction.isLoading()).isTrue()
+                assertThat(awaitItem().createRoomAction.isSuccess()).isTrue()
+
+                createRoomLambda.assertions().isCalledOnce().with(matching<CreateRoomParameters> { it.roomType == expectedRoomType })
+            }
+        }
+    }
+
+    @Test
     fun `present - when public rooms are disabled by the HS, the public join rule is not available`() = runTest {
         val presenter = createConfigureRoomPresenter(
             sessionEnterpriseService = FakeSessionEnterpriseService(
@@ -606,6 +659,7 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
     private fun createConfigureRoomPresenter(
         isSpace: Boolean = false,
         initialParenSpaceId: RoomId? = null,
+        channel: CreateRoomEntryPoint.Channel? = null,
         roomAliasHelper: RoomAliasHelper = FakeRoomAliasHelper(),
         dataStore: CreateRoomConfigStore = CreateRoomConfigStore(roomAliasHelper),
         matrixClient: MatrixClient = createMatrixClient(),
@@ -622,6 +676,7 @@ class ConfigureRoomPresenterTest : RobolectricTest() {
     ) = ConfigureRoomPresenter(
         isSpace = isSpace,
         initialParentSpaceId = initialParenSpaceId,
+        channel = channel,
         dataStore = dataStore,
         matrixClient = matrixClient,
         mediaPickerProvider = pickerProvider,

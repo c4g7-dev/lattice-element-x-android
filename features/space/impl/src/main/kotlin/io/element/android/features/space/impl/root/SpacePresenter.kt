@@ -21,6 +21,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import im.vector.app.features.analytics.plan.JoinedRoom.Trigger
+import io.element.android.features.call.api.CallData
+import io.element.android.features.call.api.ElementCallEntryPoint
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
@@ -29,6 +31,8 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.mapState
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
+import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
@@ -66,6 +70,8 @@ class SpacePresenter(
     private val acceptDeclineInvitePresenter: Presenter<AcceptDeclineInviteState>,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
     private val spaceService: SpaceService,
+    private val featureFlagService: FeatureFlagService,
+    private val elementCallEntryPoint: ElementCallEntryPoint,
 ) : Presenter<SpaceState> {
     private var children by mutableStateOf<ImmutableList<SpaceRoom>>(persistentListOf())
 
@@ -76,6 +82,9 @@ class SpacePresenter(
         }
 
         val hideInvitesAvatar by client.rememberHideInvitesAvatar()
+        val showChannels by remember {
+            featureFlagService.isFeatureEnabledFlow(FeatureFlags.VoiceChannels)
+        }.collectAsState(initial = false)
         val seenSpaceInvites by remember {
             seenInvitesStore.seenRoomIds().map { it.toImmutableSet() }
         }.collectAsState(persistentSetOf())
@@ -157,6 +166,14 @@ class SpacePresenter(
                 is SpaceEvent.Join -> {
                     sessionCoroutineScope.joinRoom(event.spaceRoom, joinActions, setJoinActions)
                 }
+                is SpaceEvent.JoinVoiceChannel -> elementCallEntryPoint.startCall(
+                    CallData(
+                        sessionId = client.sessionId,
+                        roomId = event.roomId,
+                        isAudioCall = true,
+                        isVoiceChannel = true,
+                    )
+                )
                 SpaceEvent.ClearFailures -> {
                     val failedActions = joinActions
                         .filterValues { it is AsyncAction.Failure }
@@ -238,6 +255,7 @@ class SpacePresenter(
             selectedRoomIds = selectedRoomIds.toImmutableSet(),
             canEditSpaceGraph = canEditSpaceGraph,
             removeRoomsAction = removeRoomsAction,
+            showChannels = showChannels,
             eventSink = ::handleEvent,
         )
     }

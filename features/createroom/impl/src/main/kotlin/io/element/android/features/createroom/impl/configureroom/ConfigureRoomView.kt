@@ -37,6 +37,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.createroom.impl.R
 import io.element.android.libraries.architecture.coverage.ExcludeFromCoverage
 import io.element.android.libraries.designsystem.atomic.atoms.RoundedIconAtom
@@ -69,6 +70,7 @@ import io.element.android.libraries.permissions.api.PermissionsView
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.jvm.optionals.getOrNull
+import io.element.android.libraries.matrix.ui.R as MatrixUiR
 
 @Composable
 fun ConfigureRoomView(
@@ -91,6 +93,7 @@ fun ConfigureRoomView(
         topBar = {
             ConfigureRoomToolbar(
                 isSpace = isSpace,
+                channel = state.channel,
                 isNextActionEnabled = state.isValid,
                 onBackClick = onBackClick,
                 onNextClick = {
@@ -181,12 +184,21 @@ fun ConfigureRoomView(
 @Composable
 private fun ConfigureRoomToolbar(
     isSpace: Boolean,
+    channel: CreateRoomEntryPoint.Channel?,
     isNextActionEnabled: Boolean,
     onBackClick: () -> Unit,
     onNextClick: () -> Unit,
 ) {
     TopAppBar(
-        titleStr = stringResource(if (isSpace) R.string.screen_create_room_new_space_title else R.string.screen_create_room_new_room_title),
+        titleStr = stringResource(
+            when {
+                isSpace -> R.string.screen_create_room_new_space_title
+                // Lattice: as on the desktop.
+                channel == CreateRoomEntryPoint.Channel.Text -> MatrixUiR.string.lattice_channels_new_text
+                channel == CreateRoomEntryPoint.Channel.Voice -> MatrixUiR.string.lattice_channels_new_voice
+                else -> R.string.screen_create_room_new_room_title
+            }
+        ),
         navigationIcon = { BackButton(onClick = onBackClick) },
         actions = {
             TextButton(

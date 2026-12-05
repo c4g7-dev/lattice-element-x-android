@@ -14,6 +14,9 @@ import io.element.android.libraries.matrix.api.spaces.SpaceRoom
 sealed interface SpaceEvent {
     data object LoadMore : SpaceEvent
     data class Join(val spaceRoom: SpaceRoom) : SpaceEvent
+
+    /** Lattice: a tap on a joined voice channel joins its call, without opening the room, as on the desktop. */
+    data class JoinVoiceChannel(val roomId: RoomId) : SpaceEvent
     data object ClearFailures : SpaceEvent
     data class AcceptInvite(val spaceRoom: SpaceRoom) : SpaceEvent
     data class DeclineInvite(val spaceRoom: SpaceRoom) : SpaceEvent

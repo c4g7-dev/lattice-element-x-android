@@ -29,11 +29,24 @@ interface CreateRoomEntryPoint : FeatureEntryPoint {
          */
         fun setParentSpace(parentSpaceId: RoomId): Builder
 
+        /**
+         * Lattice: create a channel of the parent space rather than a room, as on the desktop: a text channel, or a voice
+         * channel (a call room). Every member of the space can join it, or anyone if the space is public, and nobody is
+         * invited once it is created.
+         */
+        fun setChannel(channel: Channel): Builder
+
         /** Builds the node with the options configured so far. */
         fun build(): Node
     }
 
     fun builder(parentNode: Node, buildContext: BuildContext, callback: Callback): Builder
+
+    /** Lattice: what a space's channel is. */
+    enum class Channel {
+        Text,
+        Voice,
+    }
 
     interface Callback : Plugin {
         fun onRoomCreated(roomId: RoomId)

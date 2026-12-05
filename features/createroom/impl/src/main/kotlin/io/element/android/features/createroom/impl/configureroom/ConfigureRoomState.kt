@@ -8,6 +8,7 @@
 
 package io.element.android.features.createroom.impl.configureroom
 
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
@@ -18,6 +19,8 @@ import kotlinx.collections.immutable.ImmutableList
 
 data class ConfigureRoomState(
     val isSpace: Boolean,
+    /** Lattice: creating a channel of the parent space rather than a room. */
+    val channel: CreateRoomEntryPoint.Channel?,
     val config: CreateRoomConfig,
     val avatarActions: ImmutableList<AvatarAction>,
     val createRoomAction: AsyncAction<RoomId>,

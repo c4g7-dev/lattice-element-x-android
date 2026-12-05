@@ -19,6 +19,7 @@ import com.bumble.appyx.core.plugin.Plugin
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteView
 import io.element.android.features.space.impl.di.SpaceFlowScope
 import io.element.android.libraries.androidutils.R
@@ -49,6 +50,9 @@ class SpaceNode(
         fun navigateToAddRoom()
 
         fun onCreateRoom()
+
+        /** Lattice: a text or voice channel of the space, as on the desktop. */
+        fun onCreateChannel(channel: CreateRoomEntryPoint.Channel)
     }
 
     private val callback: Callback = callback()
@@ -108,6 +112,7 @@ class SpaceNode(
                 )
             },
             onCreateRoomClick = callback::onCreateRoom,
+            onCreateChannelClick = callback::onCreateChannel,
             modifier = modifier
         )
     }

@@ -18,6 +18,7 @@ class FakeCreateRoomEntryPoint : CreateRoomEntryPoint {
     class Builder : CreateRoomEntryPoint.Builder {
         override fun setIsSpace(isSpace: Boolean): Builder = this
         override fun setParentSpace(parentSpaceId: RoomId): Builder = this
+        override fun setChannel(channel: CreateRoomEntryPoint.Channel): Builder = this
         override fun build(): Node = lambdaError()
     }
 

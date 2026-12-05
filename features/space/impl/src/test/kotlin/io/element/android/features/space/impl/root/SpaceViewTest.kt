@@ -14,11 +14,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_NAME
@@ -216,6 +220,55 @@ class SpaceViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `a tap on a joined voice channel joins its call, a long press opens its chat`() = runAndroidComposeUiTest {
+        val lounge = aSpaceRoom(
+            roomId = A_ROOM_ID,
+            displayName = "Lounge",
+            roomType = RoomType.Other(RoomType.CALL),
+            state = CurrentUserMembership.JOINED,
+        )
+        val eventsRecorder = EventsRecorder<SpaceEvent>()
+        ensureCalledOnceWithParam(lounge) {
+            setSpaceView(
+                aSpaceState(
+                    children = listOf(lounge),
+                    hasMoreToLoad = false,
+                    showChannels = true,
+                    eventSink = eventsRecorder,
+                ),
+                onRoomClick = it,
+            )
+            onNodeWithText("Voice channels").assertExists()
+            onNodeWithText("Lounge").performClick()
+            onNodeWithText("Lounge").performTouchInput { longClick() }
+        }
+        eventsRecorder.assertSingle(SpaceEvent.JoinVoiceChannel(A_ROOM_ID))
+    }
+
+    @Test
+    fun `without the voice channels of Labs, a tap on a call room opens it`() = runAndroidComposeUiTest {
+        val lounge = aSpaceRoom(
+            roomId = A_ROOM_ID,
+            displayName = "Lounge",
+            roomType = RoomType.Other(RoomType.CALL),
+            state = CurrentUserMembership.JOINED,
+        )
+        val eventsRecorder = EventsRecorder<SpaceEvent>(expectEvents = false)
+        ensureCalledOnceWithParam(lounge) {
+            setSpaceView(
+                aSpaceState(
+                    children = listOf(lounge),
+                    hasMoreToLoad = false,
+                    eventSink = eventsRecorder,
+                ),
+                onRoomClick = it,
+            )
+            onNodeWithText("Voice channels").assertDoesNotExist()
+            onNodeWithText("Lounge").performClick()
+        }
+    }
+
+    @Test
     fun `clicking add existing room button calls the expected callback`() = runAndroidComposeUiTest {
         val onAddRoomClick = lambdaRecorder<Unit> { }
         setSpaceView(
@@ -242,6 +295,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setSpaceView(
     onViewMembersClick: () -> Unit = EnsureNeverCalled(),
     onCreateRoomClick: () -> Unit = EnsureNeverCalled(),
     onAddRoomClick: () -> Unit = EnsureNeverCalled(),
+    onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit = EnsureNeverCalledWithParam(),
     acceptDeclineInviteView: @Composable () -> Unit = {},
 ) {
     setContent {
@@ -256,6 +310,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setSpaceView(
             onAddRoomClick = onAddRoomClick,
             acceptDeclineInviteView = acceptDeclineInviteView,
             onCreateRoomClick = onCreateRoomClick,
+            onCreateChannelClick = onCreateChannelClick,
         )
     }
 }

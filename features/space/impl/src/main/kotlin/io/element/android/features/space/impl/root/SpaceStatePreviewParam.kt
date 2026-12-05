@@ -17,6 +17,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomInfo
+import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
@@ -62,6 +63,12 @@ open class SpaceStatePreviewParam : PreviewParameterProvider<SpaceState> {
                 selectedRoomIds = setOf(RoomId("!spaceId0:example.com")),
                 removeRoomsAction = AsyncAction.ConfirmingNoParams,
             ),
+            // Lattice: text and voice channels, without a topic so that both sections fit on the screen
+            aSpaceState(
+                spaceInfo = aSpaceInfo(topic = null),
+                children = aListOfChannels(),
+                showChannels = true,
+            ),
         )
 }
 
@@ -80,6 +87,7 @@ fun aSpaceState(
     selectedRoomIds: Set<RoomId> = emptySet(),
     canManageRooms: Boolean = true,
     removeRoomsAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
+    showChannels: Boolean = false,
     eventSink: (SpaceEvent) -> Unit = { },
 ) = SpaceState(
     spaceInfo = spaceInfo,
@@ -95,17 +103,19 @@ fun aSpaceState(
     selectedRoomIds = selectedRoomIds.toImmutableSet(),
     canEditSpaceGraph = canManageRooms,
     removeRoomsAction = removeRoomsAction,
+    showChannels = showChannels,
     eventSink = eventSink,
 )
 
 private fun aSpaceInfo(
     joinRule: JoinRule? = null,
+    topic: String? = "Space description goes here. " + LoremIpsum(20).values.first(),
 ): RoomInfo {
     return RoomInfo(
         id = RoomId("!spaceId0:example.com"),
         name = "A Space",
         rawName = "A Space",
-        topic = "Space description goes here. " + LoremIpsum(20).values.first(),
+        topic = topic,
         avatarUrl = null,
         isPublic = true,
         isDirect = false,
@@ -157,6 +167,37 @@ private fun aListOfSpaceRooms(): List<SpaceRoom> {
         aSpaceRoom(
             roomId = RoomId("!spaceId2:example.com"),
             state = CurrentUserMembership.INVITED,
+        ),
+    )
+}
+
+private fun aListOfChannels(): List<SpaceRoom> {
+    return listOf(
+        aSpaceRoom(
+            roomId = RoomId("!subspace:example.com"),
+            displayName = "Events",
+            state = CurrentUserMembership.JOINED,
+        ),
+        aSpaceRoom(
+            roomId = RoomId("!general:example.com"),
+            displayName = "general",
+            roomType = RoomType.Room,
+            numJoinedMembers = 12,
+            state = CurrentUserMembership.JOINED,
+        ),
+        aSpaceRoom(
+            roomId = RoomId("!lounge:example.com"),
+            displayName = "Lounge",
+            roomType = RoomType.Other(RoomType.CALL),
+            numJoinedMembers = 8,
+            state = CurrentUserMembership.JOINED,
+        ),
+        aSpaceRoom(
+            roomId = RoomId("!music:example.com"),
+            displayName = "Music",
+            roomType = RoomType.Other(RoomType.CALL),
+            numJoinedMembers = 3,
+            state = null,
         ),
     )
 }

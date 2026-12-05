@@ -19,6 +19,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import im.vector.app.features.analytics.plan.MobileScreen
 import io.element.android.annotations.ContributesNode
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.libraries.architecture.NodeInputs
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.architecture.inputs
@@ -43,11 +44,13 @@ class ConfigureRoomNode(
     data class Inputs(
         val isSpace: Boolean,
         val parentSpaceId: RoomId?,
+        /** Lattice: a channel of the parent space, see [CreateRoomEntryPoint.Builder.setChannel]. */
+        val channel: CreateRoomEntryPoint.Channel? = null,
     ) : NodeInputs, Parcelable
 
     private val inputs = inputs<Inputs>()
 
-    private val presenter = presenterFactory.create(inputs.isSpace, inputs.parentSpaceId)
+    private val presenter = presenterFactory.create(inputs.isSpace, inputs.parentSpaceId, inputs.channel)
 
     init {
         lifecycle.subscribe(

@@ -14,6 +14,8 @@ import com.google.common.truth.Truth.assertThat
 import com.google.testing.junit.testparameterinjector.KotlinTestParameters.namedTestValues
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import io.element.android.features.call.api.CallData
+import io.element.android.features.call.test.FakeElementCallEntryPoint
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
@@ -22,6 +24,8 @@ import io.element.android.features.invite.api.toInviteData
 import io.element.android.features.invite.test.InMemorySeenInvitesStore
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
@@ -37,6 +41,7 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_ID_3
 import io.element.android.libraries.matrix.test.A_ROOM_ID_4
+import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.join.FakeJoinRoom
@@ -45,6 +50,7 @@ import io.element.android.libraries.matrix.test.spaces.FakeSpaceRoomList
 import io.element.android.libraries.matrix.test.spaces.FakeSpaceService
 import io.element.android.libraries.previewutils.room.aSpaceRoom
 import io.element.android.tests.testutils.EventsRecorder
+import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
@@ -673,6 +679,33 @@ class SpacePresenterTest {
         }
     }
 
+    @Test
+    fun `present - channels follow the voice channels of Labs`() = runTest {
+        val featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.VoiceChannels.key to false))
+        val presenter = createSpacePresenter(featureFlagService = featureFlagService)
+        presenter.test {
+            assertThat(awaitItem().showChannels).isFalse()
+            featureFlagService.setFeatureEnabled(FeatureFlags.VoiceChannels, true)
+            assertThat(consumeItemsUntilPredicate { it.showChannels }.last().showChannels).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a tap on a voice channel joins its call, ringing nobody`() = runTest {
+        val startCallResult = lambdaRecorder<CallData, Unit> { }
+        val presenter = createSpacePresenter(
+            elementCallEntryPoint = FakeElementCallEntryPoint(startCallResult = startCallResult),
+        )
+        presenter.test {
+            awaitItem().eventSink(SpaceEvent.JoinVoiceChannel(A_ROOM_ID))
+            startCallResult.assertions().isCalledOnce().with(
+                value(CallData(sessionId = A_SESSION_ID, roomId = A_ROOM_ID, isAudioCall = true, isVoiceChannel = true))
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun TestScope.createSpacePresenter(
         client: MatrixClient = FakeMatrixClient(),
         room: BaseRoom = FakeBaseRoom(),
@@ -685,6 +718,8 @@ class SpacePresenterTest {
         ),
         acceptDeclineInvitePresenter: Presenter<AcceptDeclineInviteState> = Presenter { anAcceptDeclineInviteState() },
         spaceService: FakeSpaceService = FakeSpaceService(),
+        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        elementCallEntryPoint: FakeElementCallEntryPoint = FakeElementCallEntryPoint(),
     ): SpacePresenter {
         return SpacePresenter(
             client = client,
@@ -695,6 +730,8 @@ class SpacePresenterTest {
             acceptDeclineInvitePresenter = acceptDeclineInvitePresenter,
             sessionCoroutineScope = this,
             spaceService = spaceService,
+            featureFlagService = featureFlagService,
+            elementCallEntryPoint = elementCallEntryPoint,
         )
     }
 }

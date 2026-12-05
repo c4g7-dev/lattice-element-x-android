@@ -48,6 +48,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.space.impl.R
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.designsystem.atomic.molecules.ButtonColumnMolecule
@@ -91,10 +92,13 @@ import io.element.android.libraries.matrix.api.spaces.SpaceRoomVisibility
 import io.element.android.libraries.matrix.ui.components.JoinButton
 import io.element.android.libraries.matrix.ui.components.SpaceHeaderView
 import io.element.android.libraries.matrix.ui.components.SpaceRoomItemView
+import io.element.android.libraries.matrix.ui.components.channels.ChannelKind
+import io.element.android.libraries.matrix.ui.components.channels.ChannelSectionHeader
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.ui.strings.CommonPlurals
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.coroutines.delay
+import io.element.android.libraries.matrix.ui.R as MatrixUiR
 
 @Composable
 fun SpaceView(
@@ -107,6 +111,7 @@ fun SpaceView(
     onViewMembersClick: () -> Unit,
     onCreateRoomClick: () -> Unit,
     onAddRoomClick: () -> Unit,
+    onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit,
     modifier: Modifier = Modifier,
     acceptDeclineInviteView: @Composable () -> Unit,
 ) {
@@ -154,6 +159,8 @@ fun SpaceView(
                         onManageRoomsClick = { state.eventSink(SpaceEvent.EnterManageMode) },
                         onAddRoomClick = onAddRoomClick,
                         onCreateRoomClick = onCreateRoomClick,
+                        showChannels = state.showChannels,
+                        onCreateChannelClick = onCreateChannelClick,
                     )
                 }
             }
@@ -289,51 +296,26 @@ private fun SpaceViewContent(
                 )
             }
         } else {
+            // Lattice: with the voice channels of Labs, a space's text channels and voice channels apart, as on the desktop.
+            val entries = spaceEntries(state.children, state.showChannels)
             itemsIndexed(
-                items = state.children,
-                key = { _, spaceRoom -> spaceRoom.roomId }
-            ) { index, spaceRoom ->
-                val isInvitation = spaceRoom.state == CurrentUserMembership.INVITED
-                val isCurrentlyJoining = state.isJoining(spaceRoom.roomId)
-                val isSelected = state.isSelected(spaceRoom.roomId)
-                val showUnreadIndicator = isInvitation && spaceRoom.roomId !in state.seenSpaceInvites && !state.isManageMode
-                SpaceRoomItemView(
-                    spaceRoom = spaceRoom,
-                    showUnreadIndicator = showUnreadIndicator,
-                    hideAvatars = isInvitation && state.hideInvitesAvatar,
-                    onClick = {
-                        onRoomClick(spaceRoom)
-                    },
-                    onLongClick = {
-                        // TODO
-                    },
-                    trailingAction = if (state.isManageMode) {
-                        {
-                            Checkbox(
-                                checked = isSelected,
-                                onCheckedChange = null,
-                            )
-                        }
-                    } else {
-                        spaceRoom.trailingAction(isCurrentlyJoining = isCurrentlyJoining) {
-                            state.eventSink(SpaceEvent.Join(spaceRoom))
-                        }
-                    },
-                    bottomAction = if (state.isManageMode) {
-                        null
-                    } else {
-                        spaceRoom.inviteButtons(
-                            onAcceptClick = {
-                                state.eventSink(SpaceEvent.AcceptInvite(spaceRoom))
-                            },
-                            onDeclineClick = {
-                                state.eventSink(SpaceEvent.DeclineInvite(spaceRoom))
-                            }
+                items = entries,
+                key = { _, entry -> entry.key },
+                contentType = { _, entry -> entry::class.simpleName },
+            ) { index, entry ->
+                when (entry) {
+                    is SpaceEntry.Header -> ChannelSectionHeader(kind = entry.kind)
+                    is SpaceEntry.Child -> {
+                        SpaceChildItem(
+                            state = state,
+                            spaceRoom = entry.spaceRoom,
+                            channelKind = entry.channelKind,
+                            onRoomClick = onRoomClick,
                         )
+                        if (index != entries.lastIndex && entries[index + 1] is SpaceEntry.Child) {
+                            HorizontalDivider()
+                        }
                     }
-                )
-                if (index != state.children.lastIndex) {
-                    HorizontalDivider()
                 }
             }
 
@@ -344,6 +326,63 @@ private fun SpaceViewContent(
             }
         }
     }
+}
+
+@Composable
+private fun SpaceChildItem(
+    state: SpaceState,
+    spaceRoom: SpaceRoom,
+    channelKind: ChannelKind?,
+    onRoomClick: (spaceRoom: SpaceRoom) -> Unit,
+) {
+    val isInvitation = spaceRoom.state == CurrentUserMembership.INVITED
+    val isCurrentlyJoining = state.isJoining(spaceRoom.roomId)
+    val isSelected = state.isSelected(spaceRoom.roomId)
+    val showUnreadIndicator = isInvitation && spaceRoom.roomId !in state.seenSpaceInvites && !state.isManageMode
+    // Lattice: a tap on a voice channel the user is in joins its call, as on the desktop; a long press opens its chat.
+    val isJoinedVoiceChannel = channelKind == ChannelKind.Voice && spaceRoom.state == CurrentUserMembership.JOINED && !state.isManageMode
+    SpaceRoomItemView(
+        spaceRoom = spaceRoom,
+        showUnreadIndicator = showUnreadIndicator,
+        hideAvatars = isInvitation && state.hideInvitesAvatar,
+        channelKind = channelKind,
+        onClick = {
+            if (isJoinedVoiceChannel) {
+                state.eventSink(SpaceEvent.JoinVoiceChannel(spaceRoom.roomId))
+            } else {
+                onRoomClick(spaceRoom)
+            }
+        },
+        onLongClick = {
+            if (isJoinedVoiceChannel) {
+                onRoomClick(spaceRoom)
+            }
+        },
+        trailingAction = if (state.isManageMode) {
+            {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = null,
+                )
+            }
+        } else {
+            spaceRoom.trailingAction(isCurrentlyJoining = isCurrentlyJoining) {
+                state.eventSink(SpaceEvent.Join(spaceRoom))
+            }
+        },
+        bottomAction = if (state.isManageMode) {
+            null
+        } else {
+            spaceRoom.inviteButtons(
+                onAcceptClick = {
+                    state.eventSink(SpaceEvent.AcceptInvite(spaceRoom))
+                },
+                onDeclineClick = {
+                    state.eventSink(SpaceEvent.DeclineInvite(spaceRoom))
+                }
+            )
+        }
+    )
 }
 
 @Composable
@@ -415,6 +454,8 @@ private fun SpaceViewTopBar(
     onManageRoomsClick: () -> Unit,
     onAddRoomClick: () -> Unit,
     onCreateRoomClick: () -> Unit,
+    showChannels: Boolean,
+    onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     TopAppBar(
@@ -453,14 +494,34 @@ private fun SpaceViewTopBar(
                 onDismissRequest = { showMenu = false }
             ) {
                 if (canEditSpaceGraph) {
-                    SpaceMenuItem(
-                        titleRes = CommonStrings.action_create_room,
-                        icon = CompoundIcons.Plus(),
-                        onClick = {
-                            showMenu = false
-                            onCreateRoomClick()
-                        }
-                    )
+                    if (showChannels) {
+                        // Lattice: a space's channels, as in the desktop's menu of a space.
+                        SpaceMenuItem(
+                            titleRes = MatrixUiR.string.lattice_channels_new_text,
+                            icon = CompoundIcons.Plus(),
+                            onClick = {
+                                showMenu = false
+                                onCreateChannelClick(CreateRoomEntryPoint.Channel.Text)
+                            }
+                        )
+                        SpaceMenuItem(
+                            titleRes = MatrixUiR.string.lattice_channels_new_voice,
+                            icon = CompoundIcons.VolumeOn(),
+                            onClick = {
+                                showMenu = false
+                                onCreateChannelClick(CreateRoomEntryPoint.Channel.Voice)
+                            }
+                        )
+                    } else {
+                        SpaceMenuItem(
+                            titleRes = CommonStrings.action_create_room,
+                            icon = CompoundIcons.Plus(),
+                            onClick = {
+                                showMenu = false
+                                onCreateRoomClick()
+                            }
+                        )
+                    }
                     SpaceMenuItem(
                         titleRes = CommonStrings.action_add_existing_rooms,
                         icon = CompoundIcons.Room(),
@@ -694,6 +755,7 @@ internal fun SpaceViewPreview(
         onViewMembersClick = {},
         onCreateRoomClick = {},
         onAddRoomClick = {},
+        onCreateChannelClick = {},
         onBackClick = {},
     )
 }

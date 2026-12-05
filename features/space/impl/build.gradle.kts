@@ -37,6 +37,8 @@ dependencies {
     implementation(projects.services.analytics.api)
     implementation(libs.coil.compose)
     implementation(projects.features.createroom.api)
+    implementation(projects.features.call.api)
+    implementation(projects.libraries.featureflag.api)
     implementation(projects.features.invite.api)
     implementation(projects.libraries.previewutils)
     implementation(projects.features.securityandprivacy.api)
@@ -48,6 +50,8 @@ dependencies {
     testImplementation(projects.services.analytics.test)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.features.createroom.test)
+    testImplementation(projects.features.call.test)
+    testImplementation(projects.libraries.featureflag.test)
     testImplementation(projects.features.invite.test)
     testImplementation(projects.features.rolesandpermissions.test)
 }
