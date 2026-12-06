@@ -73,6 +73,8 @@ dependencies {
     implementation(projects.features.rageshake.api)
     implementation(projects.features.lockscreen.api)
     implementation(projects.features.analytics.api)
+    // Lattice: the user's own call settings, through the native call component.
+    implementation(projects.features.callnative.api)
     implementation(projects.features.enterprise.api)
     implementation(projects.features.intercomupdate.api)
     implementation(projects.features.licenses.api)

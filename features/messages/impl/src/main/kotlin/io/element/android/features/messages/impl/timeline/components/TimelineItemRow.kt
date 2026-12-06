@@ -222,6 +222,7 @@ private fun TimelineItemRowContent(
                         onLongClick = onLongClick,
                         onReadReceiptsClick = onReadReceiptClick,
                         onJoinCallClick = onJoinCallClick,
+                        onDeclineCallClick = { timelineItem.eventId?.let { eventSink(TimelineEvent.DeclineCall(it)) } },
                     )
                     else -> {
                         val a11yVoiceMessage = stringResource(CommonStrings.a11y_voice_message)

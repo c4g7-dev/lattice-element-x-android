@@ -22,4 +22,23 @@
     <string name="lattice_screen_notification_settings_builtin_push_background_subtitle">Some phones, such as Xiaomi ones, stop Lattice in the background, and with it notifications.</string>
     <string name="lattice_screen_notification_settings_builtin_push_hide_title">Hide the connection notification</string>
     <string name="lattice_screen_notification_settings_builtin_push_hide_subtitle">Lattice shows a quiet notification while it keeps its connection for notifications. You can turn it off: notifications keep arriving.</string>
+    <!-- Lattice: the user's own microphone and deafen, outside calls, as in the desktop's user panel. English only; these strings are not part of Element's Localazy project. -->
+    <string name="screen_preferences_call_voice_mute">Mute microphone</string>
+    <string name="screen_preferences_call_voice_mute_description">Calls you join start muted.</string>
+    <string name="screen_preferences_call_voice_deafen">Deafen</string>
+    <string name="screen_preferences_call_voice_deafen_description">Calls you join are silent, and your microphone is muted.</string>
+    <!-- Lattice: the call's own preferences outside calls, as in the desktop's settings. English only, as above. -->
+    <string name="screen_preferences_calls_title">Calls</string>
+    <string name="screen_preferences_calls_layout">Call layout</string>
+    <string name="screen_preferences_calls_layout_description">How a call shows the people in it. A call in progress changes at once.</string>
+    <string name="screen_preferences_calls_layout_automatic">Auto</string>
+    <string name="screen_preferences_calls_layout_grid">Grid</string>
+    <string name="screen_preferences_calls_alone">Alone in a private call</string>
+    <string name="screen_preferences_calls_alone_description">When the other person has left a call in a direct chat, you stay this long, with a countdown, before you are disconnected.</string>
+    <string name="screen_preferences_calls_alone_minutes">%1$s min</string>
+    <string name="screen_preferences_calls_alone_never">Never</string>
+    <string name="screen_preferences_calls_camera">Camera quality</string>
+    <string name="screen_preferences_calls_camera_description">1080p is sharper, and uses more data and battery: phones run warm at it. From the next call.</string>
+    <string name="screen_preferences_calls_camera_720p">720p</string>
+    <string name="screen_preferences_calls_camera_1080p">1080p</string>
 </resources>

@@ -175,13 +175,14 @@
         </activity-alias>
 
         <!--
-          InterCom: the native call library declares this service with `microphone|camera` only. Sharing the
-          screen needs `mediaProjection` too, declared by the host (element-call-android README, host requirements).
+          InterCom: the native call library declares this service with `microphone|camera|mediaPlayback` only.
+          Sharing the screen needs `mediaProjection` too, declared by the host (element-call-android README, host
+          requirements). Lattice: `mediaPlayback` keeps a call whose microphone was refused, which listens.
         -->
         <service
             android:name="io.element.android.call.impl.services.ElementCallForegroundService"
             android:exported="false"
-            android:foregroundServiceType="microphone|camera|mediaProjection"
+            android:foregroundServiceType="microphone|camera|mediaProjection|mediaPlayback"
             tools:node="merge" />
 
         <provider

@@ -112,7 +112,8 @@ class TimelineItemContentFactory(
                             joinedMemberIds = itemContent.activeMembers,
                             isJoined = itemContent.isJoined,
                             callStartTsMillis = itemContent.callStartTsMillis,
-                            callIntent = itemContent.callIntent
+                            callIntent = itemContent.callIntent,
+                            isDeclinedByMe = itemContent.declinedBy.any { it == sessionId },
                         )
                     }
                     else -> {

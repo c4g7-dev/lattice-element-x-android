@@ -22,6 +22,8 @@ sealed interface RtcNotificationState {
         val isJoined: Boolean,
         val callStartTsMillis: Long?,
         val callIntent: CallIntent,
+        /** Lattice: whether the user declined it while it still runs, so that it no longer rings for them. */
+        val isDeclinedByMe: Boolean = false,
     ) : RtcNotificationState
 
     /** Some users have declined, byMe indicates if the current user is one of them. */
