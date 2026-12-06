@@ -48,6 +48,7 @@ object LatticeRenderPreviews : TestParameterValuesProvider() {
         "MiniPlayerViewEmbedPreview",
         "MiniPlayerViewFullScreenPreview",
         "ChatSettingsViewPreview",
+        "SpaceWelcomeViewPreview",
     )
 
     override fun provideValues(context: Context): List<ComposablePreview<AndroidPreviewInfo>> =

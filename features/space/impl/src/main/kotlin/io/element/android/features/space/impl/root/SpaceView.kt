@@ -50,6 +50,9 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.space.impl.R
+import io.element.android.features.space.impl.welcome.SpaceWelcomeEvent
+import io.element.android.features.space.impl.welcome.SpaceWelcomeSheet
+import io.element.android.features.space.impl.welcome.SpaceWelcomeState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.designsystem.atomic.molecules.ButtonColumnMolecule
 import io.element.android.libraries.designsystem.atomic.molecules.IconTitleSubtitleMolecule
@@ -67,6 +70,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
+import io.element.android.libraries.designsystem.components.lattice.OpenDialogs
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Button
@@ -85,6 +89,7 @@ import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
@@ -114,6 +119,7 @@ fun SpaceView(
     onCreateRoomClick: () -> Unit,
     onAddRoomClick: () -> Unit,
     onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit,
+    onWelcomeChannelClick: (roomId: RoomId, viaParameters: List<String>) -> Unit,
     modifier: Modifier = Modifier,
     acceptDeclineInviteView: @Composable () -> Unit,
 ) {
@@ -163,6 +169,8 @@ fun SpaceView(
                         onCreateRoomClick = onCreateRoomClick,
                         showChannels = state.showChannels,
                         onCreateChannelClick = onCreateChannelClick,
+                        showWelcome = state.welcomeState.welcome != null,
+                        onWelcomeClick = { state.welcomeState.eventSink(SpaceWelcomeEvent.Show) },
                     )
                 }
             }
@@ -191,6 +199,10 @@ fun SpaceView(
                     hasAnyFailure = state.hasAnyJoinFailures,
                     eventSink = state.eventSink
                 )
+                if (state.removeRoomsAction != AsyncAction.Uninitialized) {
+                    // Lattice: a space's welcome screen does not open over it.
+                    OpenDialogs.Track()
+                }
                 RemoveRoomsActionView(
                     spaceDisplayName = state.spaceInfo.name ?: state.spaceInfo.id.value,
                     removeRoomsAction = state.removeRoomsAction,
@@ -203,12 +215,50 @@ fun SpaceView(
         },
     )
     if (state.topicViewerState is TopicViewerState.Shown) {
+        // Lattice: a space's welcome screen does not open over it.
+        OpenDialogs.Track()
         TopicViewerBottomSheet(
             topicViewerState = state.topicViewerState,
             onDismiss = {
                 state.eventSink(SpaceEvent.HideTopicViewer)
             }
         )
+    }
+    SpaceWelcome(
+        state = state.welcomeState,
+        spaceInfo = state.spaceInfo,
+        onWelcomeChannelClick = onWelcomeChannelClick,
+    )
+}
+
+/**
+ * Lattice: the space's welcome screen, when it is open; and a channel it opens, which closes it. A channel joined from it
+ * is opened once joined.
+ */
+@Composable
+private fun SpaceWelcome(
+    state: SpaceWelcomeState,
+    spaceInfo: RoomInfo,
+    onWelcomeChannelClick: (roomId: RoomId, viaParameters: List<String>) -> Unit,
+) {
+    val welcome = state.welcome
+    if (state.isShown && welcome != null) {
+        SpaceWelcomeSheet(
+            welcome = welcome,
+            spaceName = spaceInfo.name,
+            avatarData = spaceInfo.getAvatarData(AvatarSize.SpaceWelcome),
+            onChannelClick = { channel -> state.eventSink(SpaceWelcomeEvent.OpenChannel(channel.roomId)) },
+            onDismiss = { state.eventSink(SpaceWelcomeEvent.Dismiss) },
+        )
+    }
+    val channelToOpen = state.channelToOpen
+    val latestOnWelcomeChannelClick by rememberUpdatedState(onWelcomeChannelClick)
+    val latestEventSink by rememberUpdatedState(state.eventSink)
+    LaunchedEffect(channelToOpen) {
+        if (channelToOpen != null) {
+            latestOnWelcomeChannelClick(channelToOpen.roomId, channelToOpen.via)
+            latestEventSink(SpaceWelcomeEvent.ChannelOpened)
+        }
     }
 }
 
@@ -463,6 +513,8 @@ private fun SpaceViewTopBar(
     onCreateRoomClick: () -> Unit,
     showChannels: Boolean,
     onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit,
+    showWelcome: Boolean,
+    onWelcomeClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     TopAppBar(
@@ -488,6 +540,10 @@ private fun SpaceViewTopBar(
         },
         actions = {
             var showMenu by remember { mutableStateOf(false) }
+            if (showMenu) {
+                // Lattice: a space's welcome screen does not open over it.
+                OpenDialogs.Track()
+            }
             IconButton(
                 onClick = { showMenu = !showMenu }
             ) {
@@ -548,6 +604,17 @@ private fun SpaceViewTopBar(
                         )
                     }
                     HorizontalDivider()
+                }
+                if (showWelcome) {
+                    // Lattice: the space's welcome screen, for everyone, whenever it has one, as on the desktop.
+                    SpaceMenuItem(
+                        titleRes = R.string.lattice_space_welcome_menu,
+                        icon = CompoundIcons.Explore(),
+                        onClick = {
+                            showMenu = false
+                            onWelcomeClick()
+                        }
+                    )
                 }
                 SpaceMenuItem(
                     titleRes = R.string.screen_space_menu_action_members,
@@ -763,6 +830,7 @@ internal fun SpaceViewPreview(
         onCreateRoomClick = {},
         onAddRoomClick = {},
         onCreateChannelClick = {},
+        onWelcomeChannelClick = { _, _ -> },
         onBackClick = {},
     )
 }

@@ -86,5 +86,8 @@ enum class AvatarSize(val dp: Dp) {
     ActiveCallItem(20.dp),
 
     // Lattice: the people listed under a voice channel
-    VoiceChannelParticipant(24.dp)
+    VoiceChannelParticipant(24.dp),
+
+    // Lattice: a space's welcome screen
+    SpaceWelcome(56.dp),
 }
