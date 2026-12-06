@@ -165,8 +165,10 @@ What differs from upstream Element X Android:
   spaces were welcomed is kept in the account data `io.lattice.welcome_seen`, shared with the desktop; on the first
   start of this version every space the user is in counts as welcomed.
 - **Invite links to spaces** (`features/invitelinks`), as on the desktop, through Lattice Server's invite service,
-  which the homeserver's `.well-known/matrix/client` names (`io.lattice.invites`) and which signs the user in with an
-  OpenID token of the homeserver. "Invite people" in a space's menu, and the member list's invite button of a space,
+  which the homeserver's `.well-known/matrix/client` names (`io.lattice.invites`) and which must be on the
+  homeserver's own origin. Making and listing links signs in with the session's access token, sent to that service
+  only; joining with a link sends the link's service an OpenID token of its own, asked for once Join is pressed, and a
+  link of another server says so. "Invite people" in a space's menu, and the member list's invite button of a space,
   open *Invite friends to …*: the user's link to copy or share, how long it lasts, Edit (expiry and uses, remembered
   for the next link) and a new link; the search hands over to Element's invite by name. Who may invite turns the
   links on once by inviting the service's helper account; without the service, a public space gives its address

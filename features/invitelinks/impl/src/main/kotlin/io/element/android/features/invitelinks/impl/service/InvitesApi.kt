@@ -54,12 +54,36 @@ data class InviteRedeemed(
     val via: List<String>,
 )
 
-/** An OpenID token of the homeserver, as the service takes it. */
+/**
+ * What proves the user to an invite service. Each is for one service only, which [InvitesApi] checks before sending it:
+ * a token handed to one service is never sent to another.
+ */
+sealed interface InviteAuth {
+    /** The base URL of the one service this may be sent to. */
+    val serviceBaseUrl: String
+
+    /** The bearer token, a secret. */
+    val token: String
+}
+
+/**
+ * The user's Matrix access token, for the management calls (create, list, revoke) of the homeserver's own invite
+ * service, which is on the homeserver's origin: see [InviteAccessTokens].
+ */
+data class AccessTokenAuth(
+    override val serviceBaseUrl: String,
+    override val token: String,
+) : InviteAuth {
+    override fun toString(): String = "AccessTokenAuth(serviceBaseUrl=$serviceBaseUrl)"
+}
+
+/** An OpenID token of the homeserver, to redeem a link at the one service [serviceBaseUrl]: see [InviteOpenIdTokens]. */
 data class OpenIdAuth(
-    val accessToken: String,
+    override val serviceBaseUrl: String,
+    override val token: String,
     val matrixServerName: String,
-) {
-    override fun toString(): String = "OpenIdAuth(matrixServerName=$matrixServerName)"
+) : InviteAuth {
+    override fun toString(): String = "OpenIdAuth(serviceBaseUrl=$serviceBaseUrl, matrixServerName=$matrixServerName)"
 }
 
 /**
@@ -90,6 +114,9 @@ class InviteServiceException(
  * Lattice: the client of an invite service of Lattice Server, as the desktop's `InvitesApi`. Answers that don't look
  * like the service's are refused, as if the service weren't there.
  *
+ * The management calls take the user's Matrix access token, and only the homeserver's own service is given one; redeem
+ * takes an OpenID token, of this service only. Info and preview are not authenticated.
+ *
  * @param baseUrl the service, e.g. `https://matrix.example.org/_lattice/invites`.
  * @param http how requests go out.
  */
@@ -105,7 +132,7 @@ class InvitesApi(
         )
     }
 
-    suspend fun createLink(spaceId: String, auth: OpenIdAuth, expiresInS: Long?, maxUses: Long?): InviteLinkObject {
+    suspend fun createLink(spaceId: String, auth: AccessTokenAuth, expiresInS: Long?, maxUses: Long?): InviteLinkObject {
         val body = buildJsonObject {
             put("expires_in_s", expiresInS)
             put("max_uses", maxUses)
@@ -114,13 +141,13 @@ class InvitesApi(
         return data.toLinkObject() ?: throw notTheService(HTTP_OK)
     }
 
-    suspend fun listLinks(spaceId: String, auth: OpenIdAuth): List<InviteLinkObject> {
+    suspend fun listLinks(spaceId: String, auth: AccessTokenAuth): List<InviteLinkObject> {
         val data = request("GET", "/v1/spaces/${encode(spaceId)}/links", auth)
         val links = data["links"] as? JsonArray ?: throw notTheService(HTTP_OK)
         return links.mapNotNull { (it as? JsonObject)?.toLinkObject() }
     }
 
-    suspend fun revokeLink(code: String, auth: OpenIdAuth) {
+    suspend fun revokeLink(code: String, auth: AccessTokenAuth) {
         request("DELETE", "/v1/links/${encode(code)}", auth)
     }
 
@@ -144,14 +171,14 @@ class InvitesApi(
         )
     }
 
-    private suspend fun request(method: String, path: String, auth: OpenIdAuth? = null, body: JsonObject? = null): JsonObject {
+    private suspend fun request(method: String, path: String, auth: InviteAuth? = null, body: JsonObject? = null): JsonObject {
+        // A token is for its one service: never sent to another, whatever the caller did.
+        require(auth == null || auth.serviceBaseUrl == baseUrl) { "A token of another invite service" }
         val headers = buildMap {
             put("Accept", "application/json")
             if (body != null) put("Content-Type", "application/json")
-            if (auth != null) {
-                put("Authorization", "Bearer ${auth.accessToken}")
-                put("X-Matrix-Server-Name", auth.matrixServerName)
-            }
+            if (auth != null) put("Authorization", "Bearer ${auth.token}")
+            if (auth is OpenIdAuth) put("X-Matrix-Server-Name", auth.matrixServerName)
         }
         val answer = try {
             http.request(method, baseUrl + path, headers, body?.toString())

@@ -10,6 +10,8 @@ package io.element.android.features.invitelinks.impl.join
 import app.cash.turbine.TurbineTestContext
 import com.google.common.truth.Truth.assertThat
 import im.vector.app.features.analytics.plan.JoinedRoom
+import io.element.android.features.invitelinks.impl.service.A_BASE_URL
+import io.element.android.features.invitelinks.impl.service.A_HOMESERVER
 import io.element.android.features.invitelinks.impl.service.A_SPACE_ID
 import io.element.android.features.invitelinks.impl.service.FakeInviteHttp
 import io.element.android.features.invitelinks.impl.service.FakeInviteOpenIdTokens
@@ -76,6 +78,7 @@ class JoinInviteLinkPresenterTest {
             assertThat(ready.preview?.name).isEqualTo("Harbour Club")
             assertThat(ready.preview?.memberCount).isEqualTo(42L)
             assertThat(ready.isAddress).isFalse()
+            assertThat(ready.foreignHost).isNull()
             assertThat(ready.canJoin).isTrue()
             assertThat(http.requests.map { it.url }).containsExactly("https://matrix.example.org/_lattice/invites/v1/links/Ab3dE9xY")
             assertThat(http.requests.single().headers).doesNotContainKey("Authorization")
@@ -120,10 +123,12 @@ class JoinInviteLinkPresenterTest {
         }
         val joins = mutableListOf<Pair<RoomIdOrAlias, List<String>>>()
         val navigator = FakeJoinInviteLinkNavigator()
+        val tokens = FakeInviteOpenIdTokens()
         val presenter = createJoinInviteLinkPresenter(
             initialLink = A_LINK,
             http = http,
             navigator = navigator,
+            tokens = tokens,
             joinRoom = FakeJoinRoom { roomIdOrAlias, serverNames, trigger ->
                 assertThat(trigger).isEqualTo(JoinedRoom.Trigger.Invite)
                 joins += roomIdOrAlias to serverNames
@@ -141,6 +146,51 @@ class JoinInviteLinkPresenterTest {
         val redeem = http.requests.last()
         assertThat(redeem.url).isEqualTo("https://matrix.example.org/_lattice/invites/v1/links/Ab3dE9xY/redeem")
         assertThat(redeem.headers["Authorization"]).isEqualTo("Bearer an_openid_token")
+        assertThat(redeem.headers["X-Matrix-Server-Name"]).isEqualTo("example.org")
+        assertThat(tokens.requestedFor).containsExactly(A_BASE_URL)
+    }
+
+    @Test
+    fun `a link of another server is previewed without a token, says where it comes from, and gets a token of its own on Join`() = runTest {
+        val elsewhere = "https://invites.elsewhere.net/_lattice/invites"
+        val http = FakeInviteHttp { request ->
+            if (request.method == "POST") answer(200, """{"space_id": "$A_SPACE_ID", "via": ["elsewhere.net"]}""") else answer(200, A_PREVIEW)
+        }
+        val tokens = FakeInviteOpenIdTokens()
+        val presenter = createJoinInviteLinkPresenter(
+            initialLink = "https://Invites.Elsewhere.net/invite/Ab3dE9xY",
+            http = http,
+            tokens = tokens,
+            joinRoom = FakeJoinRoom { _, _, _ -> Result.success(Unit) },
+        )
+        presenter.test {
+            val ready = awaitUntil { it.status == JoinInviteLinkStatus.Ready }
+            assertThat(ready.foreignHost).isEqualTo("invites.elsewhere.net")
+            advanceUntilIdle()
+            // Nothing but the preview, and no token of any kind, before Join.
+            assertThat(tokens.requestedFor).isEmpty()
+            assertThat(http.requests.map { it.method to it.url }).containsExactly("GET" to "$elsewhere/v1/links/Ab3dE9xY")
+            assertThat(http.requests.single().headers.keys).containsExactly("Accept")
+            ready.eventSink(JoinInviteLinkEvent.Join)
+            advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(tokens.requestedFor).containsExactly(elsewhere)
+        val redeem = http.requests.last()
+        assertThat(redeem.url).isEqualTo("$elsewhere/v1/links/Ab3dE9xY/redeem")
+        assertThat(redeem.headers["Authorization"]).isEqualTo("Bearer an_openid_token_for_$elsewhere")
+        assertThat(http.requests.none { it.headers["Authorization"] == "Bearer an_openid_token" }).isTrue()
+    }
+
+    @Test
+    fun `a link of the homeserver, or of the server of the user's ID, comes from no other server`() = runTest {
+        listOf("https://matrix.example.org/invite/Ab3dE9xY", "https://server.org/invite/Ab3dE9xY").forEach { link ->
+            val presenter = createJoinInviteLinkPresenter(initialLink = link, http = FakeInviteHttp { answer(200, A_PREVIEW) })
+            presenter.test {
+                assertThat(awaitUntil { it.status == JoinInviteLinkStatus.Ready }.foreignHost).isNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
     }
 
     @Test
@@ -167,7 +217,7 @@ class JoinInviteLinkPresenterTest {
     fun `a link of a server without federation, and a ban the client knows of`() = runTest {
         val ownUsers = answer(403, """{"errcode": "M_FORBIDDEN", "error": "This server's invite links are for its own users only"}""")
         val http = FakeInviteHttp { request -> if (request.method == "POST") ownUsers else answer(200, A_PREVIEW) }
-        val client = FakeMatrixClient()
+        val client = FakeMatrixClient(homeserverUrl = A_HOMESERVER)
         val presenter = createJoinInviteLinkPresenter(initialLink = A_LINK, http = http, client = client)
         presenter.test {
             awaitUntil { it.status == JoinInviteLinkStatus.Ready }.eventSink(JoinInviteLinkEvent.Join)
@@ -220,14 +270,15 @@ class JoinInviteLinkPresenterTest {
         http: FakeInviteHttp = FakeInviteHttp(),
         navigator: FakeJoinInviteLinkNavigator = FakeJoinInviteLinkNavigator(),
         joinRoom: FakeJoinRoom = FakeJoinRoom { _, _, _ -> lambdaError() },
-        client: FakeMatrixClient = FakeMatrixClient(),
+        client: FakeMatrixClient = FakeMatrixClient(homeserverUrl = A_HOMESERVER),
         permalinkParser: FakePermalinkParser = FakePermalinkParser(),
+        tokens: FakeInviteOpenIdTokens = FakeInviteOpenIdTokens(),
     ) = JoinInviteLinkPresenter(
         initialLink = initialLink,
         navigator = navigator,
         client = client,
         http = http,
-        tokens = FakeInviteOpenIdTokens(),
+        tokens = tokens,
         joinRoom = joinRoom,
         permalinkParser = permalinkParser,
     )

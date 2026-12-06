@@ -37,9 +37,9 @@ class InvitesApiTest {
     }
 
     @Test
-    fun `creating a link sends the token, the settings, and the space in the path`() = runTest {
+    fun `creating a link sends the access token, the settings, and the space in the path`() = runTest {
         val http = fakeInviteHttpAnswering(answer(201, aLinkJson(maxUses = "10")))
-        val link = InvitesApi(A_BASE_URL, http).createLink(A_SPACE_ID, AN_AUTH, expiresInS = 604_800L, maxUses = 10L)
+        val link = InvitesApi(A_BASE_URL, http).createLink(A_SPACE_ID, AN_ACCESS_AUTH, expiresInS = 604_800L, maxUses = 10L)
         assertThat(link.code).isEqualTo(A_CODE)
         assertThat(link.maxUses).isEqualTo(10L)
         assertThat(link.expiresAt).isEqualTo(1_000_000L + 604_800_000L)
@@ -50,8 +50,7 @@ class InvitesApiTest {
             mapOf(
                 "Accept" to "application/json",
                 "Content-Type" to "application/json",
-                "Authorization" to "Bearer an_openid_token",
-                "X-Matrix-Server-Name" to "example.org",
+                "Authorization" to "Bearer an_access_token",
             )
         )
         assertThat(Json.parseToJsonElement(request.body!!)).isEqualTo(Json.parseToJsonElement("""{"expires_in_s": 604800, "max_uses": 10}"""))
@@ -60,7 +59,7 @@ class InvitesApiTest {
     @Test
     fun `never and no limit are sent as null`() = runTest {
         val http = fakeInviteHttpAnswering(answer(201, aLinkJson(expiresAt = "null")))
-        val link = InvitesApi(A_BASE_URL, http).createLink(A_SPACE_ID, AN_AUTH, expiresInS = null, maxUses = null)
+        val link = InvitesApi(A_BASE_URL, http).createLink(A_SPACE_ID, AN_ACCESS_AUTH, expiresInS = null, maxUses = null)
         assertThat(link.expiresAt).isNull()
         assertThat(Json.parseToJsonElement(http.requests.single().body!!)).isEqualTo(Json.parseToJsonElement("""{"expires_in_s": null, "max_uses": null}"""))
     }
@@ -68,7 +67,7 @@ class InvitesApiTest {
     @Test
     fun `a created link that isn't a link object is not the service's`() = runTest {
         val error = serviceError {
-            InvitesApi(A_BASE_URL, fakeInviteHttpAnswering(answer(201, """{"code": "Ab3dE9xY"}"""))).createLink(A_SPACE_ID, AN_AUTH, null, null)
+            InvitesApi(A_BASE_URL, fakeInviteHttpAnswering(answer(201, """{"code": "Ab3dE9xY"}"""))).createLink(A_SPACE_ID, AN_ACCESS_AUTH, null, null)
         }
         assertThat(error.errcode).isEqualTo(InviteServiceException.NOT_A_SERVICE)
     }
@@ -78,7 +77,7 @@ class InvitesApiTest {
         val http = fakeInviteHttpAnswering(
             answer(200, """{"links": [${aLinkJson(code = "Bc4eF5gH")}, {"code": 3}, ${aLinkJson(maxUses = "\"ten\"")}, ${aLinkJson(code = "Cd5fG6hJ")}]}""")
         )
-        val links = InvitesApi(A_BASE_URL, http).listLinks(A_SPACE_ID, AN_AUTH)
+        val links = InvitesApi(A_BASE_URL, http).listLinks(A_SPACE_ID, AN_ACCESS_AUTH)
         assertThat(links.map { it.code }).containsExactly("Bc4eF5gH", "Cd5fG6hJ").inOrder()
         assertThat(http.requests.single().method).isEqualTo("GET")
         assertThat(http.requests.single().headers).doesNotContainKey("Content-Type")
@@ -92,9 +91,9 @@ class InvitesApiTest {
             answer(404, """{"errcode": "M_NOT_FOUND", "error": "No such link"}"""),
         )
         val api = InvitesApi(A_BASE_URL, http)
-        api.revokeLink(A_CODE, AN_AUTH)
-        api.revokeLink(A_CODE, AN_AUTH)
-        val error = serviceError { api.revokeLink("Zz9yX8wV", AN_AUTH) }
+        api.revokeLink(A_CODE, AN_ACCESS_AUTH)
+        api.revokeLink(A_CODE, AN_ACCESS_AUTH)
+        val error = serviceError { api.revokeLink("Zz9yX8wV", AN_ACCESS_AUTH) }
         assertThat(error.status).isEqualTo(404)
         assertThat(error.errcode).isEqualTo("M_NOT_FOUND")
         assertThat(http.requests.map { it.method }.toSet()).containsExactly("DELETE")
@@ -138,20 +137,34 @@ class InvitesApiTest {
         assertThat(previewError.status).isEqualTo(410)
         assertThat(previewError.reason).isEqualTo("unknown")
         assertThat(inviteErrorKind(previewError, InviteAction.Preview)).isEqualTo(InviteErrorKind.Invalid)
-        val redeemError = serviceError { api.redeem(A_CODE, AN_AUTH) }
+        val redeemError = serviceError { api.redeem(A_CODE, AN_OPENID_AUTH) }
         assertThat(inviteErrorKind(redeemError, InviteAction.Redeem)).isEqualTo(InviteErrorKind.Invalid)
     }
 
     @Test
     fun `redeeming gives the space and the servers to join through, also for a member already`() = runTest {
         val http = fakeInviteHttpAnswering(answer(200, """{"space_id": "!harbour:example.org", "via": ["example.org", 3, null]}"""))
-        val redeemed = InvitesApi(A_BASE_URL, http).redeem(A_CODE, AN_AUTH)
+        val redeemed = InvitesApi(A_BASE_URL, http).redeem(A_CODE, AN_OPENID_AUTH)
         assertThat(redeemed).isEqualTo(InviteRedeemed(spaceId = A_SPACE_ID, via = listOf("example.org")))
         val request = http.requests.single()
         assertThat(request.method).isEqualTo("POST")
         assertThat(request.path).isEqualTo("/v1/links/Ab3dE9xY/redeem")
         assertThat(request.body).isEqualTo("{}")
         assertThat(request.headers["Authorization"]).isEqualTo("Bearer an_openid_token")
+        assertThat(request.headers["X-Matrix-Server-Name"]).isEqualTo("example.org")
+    }
+
+    @Test
+    fun `a token is sent to its own service only`() = runTest {
+        val http = FakeInviteHttp()
+        val elsewhere = InvitesApi("https://invites.elsewhere.net/_lattice/invites", http)
+        assertThat(failureOf { elsewhere.redeem(A_CODE, AN_OPENID_AUTH) }).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(failureOf { elsewhere.listLinks(A_SPACE_ID, AN_ACCESS_AUTH) }).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(failureOf { elsewhere.createLink(A_SPACE_ID, AN_ACCESS_AUTH, null, null) }).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(failureOf { elsewhere.revokeLink(A_CODE, AN_ACCESS_AUTH) }).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(http.requests).isEmpty()
+        assertThat(AN_ACCESS_AUTH.toString()).doesNotContain(AN_ACCESS_AUTH.token)
+        assertThat(AN_OPENID_AUTH.toString()).doesNotContain(AN_OPENID_AUTH.token)
     }
 
     @Test
@@ -167,11 +180,11 @@ class InvitesApiTest {
         val unknown = """{"errcode": "M_UNKNOWN", "error": "The homeserver can't be reached"}"""
         val http = fakeInviteHttpAnswering(answer(502, unknown), answer(502, unknown), answer(502, unknown))
         val api = InvitesApi(A_BASE_URL, http)
-        val createError = serviceError { api.createLink(A_SPACE_ID, AN_AUTH, null, null) }
+        val createError = serviceError { api.createLink(A_SPACE_ID, AN_ACCESS_AUTH, null, null) }
         assertThat(createError.errcode).isEqualTo("M_UNKNOWN")
         assertThat(inviteErrorKind(createError, InviteAction.Create)).isEqualTo(InviteErrorKind.Unreachable)
-        assertThat(inviteErrorKind(serviceError { api.listLinks(A_SPACE_ID, AN_AUTH) }, InviteAction.List)).isEqualTo(InviteErrorKind.Unreachable)
-        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_AUTH) }, InviteAction.Redeem)).isEqualTo(InviteErrorKind.Unreachable)
+        assertThat(inviteErrorKind(serviceError { api.listLinks(A_SPACE_ID, AN_ACCESS_AUTH) }, InviteAction.List)).isEqualTo(InviteErrorKind.Unreachable)
+        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_OPENID_AUTH) }, InviteAction.Redeem)).isEqualTo(InviteErrorKind.Unreachable)
     }
 
     @Test
@@ -191,7 +204,7 @@ class InvitesApiTest {
     @Test
     fun `too many tries carry when to try again`() = runTest {
         val http = fakeInviteHttpAnswering(answer(429, """{"errcode": "M_LIMIT_EXCEEDED", "error": "Too many", "retry_after_ms": 5000}"""))
-        val error = serviceError { InvitesApi(A_BASE_URL, http).redeem(A_CODE, AN_AUTH) }
+        val error = serviceError { InvitesApi(A_BASE_URL, http).redeem(A_CODE, AN_OPENID_AUTH) }
         assertThat(error.retryAfterMs).isEqualTo(5000L)
         assertThat(inviteErrorKind(error, InviteAction.Redeem)).isEqualTo(InviteErrorKind.RateLimited)
     }
@@ -202,11 +215,12 @@ class InvitesApiTest {
         val banned = """{"errcode": "M_FORBIDDEN", "error": "You are banned from this room"}"""
         val http = fakeInviteHttpAnswering(answer(403, ownUsers), answer(403, banned), answer(403, banned), answer(403, ownUsers))
         val api = InvitesApi(A_BASE_URL, http)
-        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_AUTH) }, InviteAction.Redeem)).isEqualTo(InviteErrorKind.OwnServerOnly)
-        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_AUTH) }, InviteAction.Redeem)).isEqualTo(InviteErrorKind.Banned)
-        assertThat(inviteErrorKind(serviceError { api.createLink(A_SPACE_ID, AN_AUTH, null, null) }, InviteAction.Create)).isEqualTo(InviteErrorKind.Forbidden)
+        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_OPENID_AUTH) }, InviteAction.Redeem)).isEqualTo(InviteErrorKind.OwnServerOnly)
+        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_OPENID_AUTH) }, InviteAction.Redeem)).isEqualTo(InviteErrorKind.Banned)
+        val createError = serviceError { api.createLink(A_SPACE_ID, AN_ACCESS_AUTH, null, null) }
+        assertThat(inviteErrorKind(createError, InviteAction.Create)).isEqualTo(InviteErrorKind.Forbidden)
         // Known to be banned, the user is told so, whatever the service says.
-        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_AUTH) }, InviteAction.Redeem) { true }).isEqualTo(InviteErrorKind.Banned)
+        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_OPENID_AUTH) }, InviteAction.Redeem) { true }).isEqualTo(InviteErrorKind.Banned)
     }
 
     @Test
@@ -214,16 +228,16 @@ class InvitesApiTest {
         val notInSpace = """{"errcode": "LATTICE_BOT_NOT_IN_SPACE", "error": "The helper account is not in the space"}"""
         val http = fakeInviteHttpAnswering(answer(409, notInSpace), answer(409, notInSpace))
         val api = InvitesApi(A_BASE_URL, http)
-        val createError = serviceError { api.createLink(A_SPACE_ID, AN_AUTH, null, null) }
+        val createError = serviceError { api.createLink(A_SPACE_ID, AN_ACCESS_AUTH, null, null) }
         assertThat(createError.isHelperNotInSpace()).isTrue()
         assertThat(inviteErrorKind(createError, InviteAction.Create)).isEqualTo(InviteErrorKind.Failed)
-        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_AUTH) }, InviteAction.Redeem)).isEqualTo(InviteErrorKind.Invalid)
+        assertThat(inviteErrorKind(serviceError { api.redeem(A_CODE, AN_OPENID_AUTH) }, InviteAction.Redeem)).isEqualTo(InviteErrorKind.Invalid)
     }
 
     @Test
     fun `a refused token is unreachable, after the retry`() = runTest {
         val http = fakeInviteHttpAnswering(answer(401, """{"errcode": "M_UNAUTHORIZED", "error": "Bad token"}"""))
-        val error = serviceError { InvitesApi(A_BASE_URL, http).redeem(A_CODE, AN_AUTH) }
+        val error = serviceError { InvitesApi(A_BASE_URL, http).redeem(A_CODE, AN_OPENID_AUTH) }
         assertThat(error.status).isEqualTo(401)
         assertThat(inviteErrorKind(error, InviteAction.Redeem)).isEqualTo(InviteErrorKind.Unreachable)
     }

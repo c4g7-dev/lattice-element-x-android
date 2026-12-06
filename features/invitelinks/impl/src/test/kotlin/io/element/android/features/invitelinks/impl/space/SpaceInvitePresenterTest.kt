@@ -13,11 +13,11 @@ import io.element.android.features.invitelinks.impl.links.FakeInviteLinkSettings
 import io.element.android.features.invitelinks.impl.links.InviteLinkSettings
 import io.element.android.features.invitelinks.impl.links.InviteRemainingTime
 import io.element.android.features.invitelinks.impl.links.InviteTimeUnit
-import io.element.android.features.invitelinks.impl.service.AN_AUTH
+import io.element.android.features.invitelinks.impl.service.AN_ACCESS_AUTH
 import io.element.android.features.invitelinks.impl.service.A_BASE_URL
 import io.element.android.features.invitelinks.impl.service.A_SPACE_ID
+import io.element.android.features.invitelinks.impl.service.FakeInviteAccessTokens
 import io.element.android.features.invitelinks.impl.service.FakeInviteHttp
-import io.element.android.features.invitelinks.impl.service.FakeInviteOpenIdTokens
 import io.element.android.features.invitelinks.impl.service.FakeInviteServiceDiscovery
 import io.element.android.features.invitelinks.impl.service.InviteErrorKind
 import io.element.android.features.invitelinks.impl.service.InviteHttpAnswer
@@ -204,7 +204,8 @@ class SpaceInvitePresenterTest {
     }
 
     @Test
-    fun `without a good link, one is made with the last settings`() = runTest {
+    fun `without a good link, one is made with the last settings, with the access token and no OpenID token`() = runTest {
+        val accessTokens = FakeInviteAccessTokens()
         val http = aServiceHttp(
             onCreate = {
                 answer(201, aLinkJson(code = "NewLinkA", createdBy = A_SESSION_ID.value, createdAt = NOW, expiresAt = "${NOW + HOUR}", maxUses = "5"))
@@ -213,6 +214,7 @@ class SpaceInvitePresenterTest {
         val presenter = createSpaceInvitePresenter(
             http = http,
             settingsStore = FakeInviteLinkSettingsStore(InviteLinkSettings(expiresInS = 3600, maxUses = 5)),
+            accessTokens = accessTokens,
         )
         presenter.test {
             val link = awaitUntil { it.mode != SpaceInviteMode.Loading }.mode as SpaceInviteMode.Link
@@ -222,7 +224,11 @@ class SpaceInvitePresenterTest {
             assertThat(link.addressLink).isNull()
             val create = http.requests.last()
             assertThat(create.method).isEqualTo("POST")
-            assertThat(create.headers["Authorization"]).isEqualTo("Bearer ${AN_AUTH.accessToken}")
+            assertThat(create.headers["Authorization"]).isEqualTo("Bearer ${AN_ACCESS_AUTH.token}")
+            assertThat(http.requests.filter { it.path.startsWith(LINKS_PATH) }.map { it.headers["Authorization"] }.toSet())
+                .containsExactly("Bearer ${AN_ACCESS_AUTH.token}")
+            assertThat(http.requests.none { it.headers.containsKey("X-Matrix-Server-Name") }).isTrue()
+            assertThat(accessTokens.requests).containsExactly(A_BASE_URL to false)
             assertThat(Json.parseToJsonElement(create.body!!)).isEqualTo(Json.parseToJsonElement("""{"expires_in_s": 3600, "max_uses": 5}"""))
             cancelAndIgnoreRemainingEvents()
         }
@@ -419,11 +425,12 @@ class SpaceInvitePresenterTest {
         discovery: FakeInviteServiceDiscovery = FakeInviteServiceDiscovery { InviteServiceHandle(api = InvitesApi(A_BASE_URL, http), info = AN_INFO) },
         settingsStore: FakeInviteLinkSettingsStore = FakeInviteLinkSettingsStore(),
         clipboardHelper: FakeClipboardHelper = FakeClipboardHelper(),
+        accessTokens: FakeInviteAccessTokens = FakeInviteAccessTokens(),
     ) = SpaceInvitePresenter(
         room = room,
         client = FakeMatrixClient(userIdServerNameLambda = { "example.org" }),
         discovery = discovery,
-        tokens = FakeInviteOpenIdTokens(),
+        accessTokens = accessTokens,
         settingsStore = settingsStore,
         clipboardHelper = clipboardHelper,
         clock = FakeSystemClock(epochMillisResult = NOW),

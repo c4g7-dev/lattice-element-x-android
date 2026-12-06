@@ -7,15 +7,18 @@
 
 package io.element.android.features.invitelinks.impl.service
 
-class FakeInviteOpenIdTokens(
-    private val auth: OpenIdAuth = AN_AUTH,
-) : InviteOpenIdTokens {
-    var clears = 0
-        private set
+/** Gives each service a token of its own, `an_openid_token` at [A_BASE_URL], and records which services asked. */
+class FakeInviteOpenIdTokens : InviteOpenIdTokens {
+    val requestedFor = mutableListOf<String>()
+    val clearedFor = mutableListOf<String>()
 
-    override suspend fun get(): OpenIdAuth = auth
+    override suspend fun get(serviceBaseUrl: String): OpenIdAuth {
+        requestedFor += serviceBaseUrl
+        val token = if (serviceBaseUrl == A_BASE_URL) AN_OPENID_AUTH.token else "an_openid_token_for_$serviceBaseUrl"
+        return OpenIdAuth(serviceBaseUrl = serviceBaseUrl, token = token, matrixServerName = AN_OPENID_AUTH.matrixServerName)
+    }
 
-    override fun clear() {
-        clears++
+    override fun clear(serviceBaseUrl: String) {
+        clearedFor += serviceBaseUrl
     }
 }

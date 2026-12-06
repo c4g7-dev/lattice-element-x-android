@@ -14,16 +14,22 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Lattice: the OpenID tokens that prove the user to invite services, as the desktop's `OpenIdTokenCache`.
+ * Lattice: the OpenID tokens that prove the user to an invite service when redeeming a link, as the desktop's
+ * `OpenIdTokenCache`. An OpenID token has no audience, so a service could replay one to another: each token is kept for
+ * the one service it was handed to, and never given to another.
  */
 interface InviteOpenIdTokens {
-    /** A token, the last one while it has more than a minute left, else a new one from the homeserver. */
-    suspend fun get(): OpenIdAuth
+    /**
+     * A token for the service [serviceBaseUrl] only: its last one while it has more than a minute left, else a new one
+     * from the homeserver.
+     */
+    suspend fun get(serviceBaseUrl: String): OpenIdAuth
 
-    /** Forgets the last token, which a service refused. */
-    fun clear()
+    /** Forgets the last token of the service [serviceBaseUrl], which refused it. */
+    fun clear(serviceBaseUrl: String)
 }
 
 @SingleIn(SessionScope::class)
@@ -34,21 +40,21 @@ class DefaultInviteOpenIdTokens(
 ) : InviteOpenIdTokens {
     private val lock = Mutex()
 
-    @Volatile
-    private var cached: CachedToken? = null
+    /** The last token of each service, by its base URL. */
+    private val cached = ConcurrentHashMap<String, CachedToken>()
 
-    override suspend fun get(): OpenIdAuth = lock.withLock {
-        val current = cached
-        if (current != null && clock.epochMillis() < current.useUntil) return@withLock current.auth
-        val requestedAt = clock.epochMillis()
+    override suspend fun get(serviceBaseUrl: String): OpenIdAuth = lock.withLock {
+        val now = clock.epochMillis()
+        cached.values.removeIf { now >= it.useUntil }
+        cached[serviceBaseUrl]?.let { return@withLock it.auth }
         val token = client.requestOpenIdToken().getOrThrow()
-        val auth = OpenIdAuth(accessToken = token.accessToken, matrixServerName = token.matrixServerName)
-        cached = CachedToken(auth = auth, useUntil = requestedAt + token.expiresInSeconds * MILLIS_PER_SECOND - MARGIN_MS)
+        val auth = OpenIdAuth(serviceBaseUrl = serviceBaseUrl, token = token.accessToken, matrixServerName = token.matrixServerName)
+        cached[serviceBaseUrl] = CachedToken(auth = auth, useUntil = now + token.expiresInSeconds * MILLIS_PER_SECOND - MARGIN_MS)
         auth
     }
 
-    override fun clear() {
-        cached = null
+    override fun clear(serviceBaseUrl: String) {
+        cached.remove(serviceBaseUrl)
     }
 
     private class CachedToken(val auth: OpenIdAuth, val useUntil: Long)
@@ -60,17 +66,17 @@ class DefaultInviteOpenIdTokens(
 }
 
 /**
- * Calls an invite service with a token, and once more with a new one if the service refuses it (401): the
- * homeserver may have forgotten the token before its time.
+ * Calls the invite service [api] with an OpenID token of its own, and once more with a new one if the service refuses
+ * it (401): the homeserver may have forgotten the token before its time.
  */
-suspend fun <T> InviteOpenIdTokens.withOpenId(call: suspend (OpenIdAuth) -> T): T {
+suspend fun <T> InviteOpenIdTokens.withOpenId(api: InvitesApi, call: suspend (OpenIdAuth) -> T): T {
     return try {
-        call(get())
+        call(get(api.baseUrl))
     } catch (e: InviteServiceException) {
         if (e.status != HTTP_UNAUTHORIZED) throw e
-        clear()
-        call(get())
+        clear(api.baseUrl)
+        call(get(api.baseUrl))
     }
 }
 
-private const val HTTP_UNAUTHORIZED = 401
+internal const val HTTP_UNAUTHORIZED = 401

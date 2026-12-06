@@ -82,6 +82,7 @@
     <string name="lattice_invites_join_hint">Füge einen Einladungslink oder eine matrix.to-Adresse ein.</string>
     <string name="lattice_invites_join_not_a_link">Das ist kein Einladungslink. Füge den ganzen Link ein.</string>
     <string name="lattice_invites_join_loading">Die Einladung wird nachgeschlagen…</string>
+    <string name="lattice_invites_join_from_host">Diese Einladung kommt von %1$s.</string>
     <string name="lattice_invites_invited_to">Du bist eingeladen zu</string>
     <plurals name="lattice_invites_members">
         <item quantity="one">%1$d Mitglied</item>

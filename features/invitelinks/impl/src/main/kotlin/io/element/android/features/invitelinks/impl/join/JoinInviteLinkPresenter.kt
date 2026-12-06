@@ -42,12 +42,15 @@ import io.element.android.libraries.matrix.api.room.join.JoinRoom
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.net.URI
+import java.net.URISyntaxException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Lattice: "Join with an invite link", as the desktop's `JoinInviteViewModel`: the preview of the link's space, then
- * Join, which redeems the link and joins the space.
+ * Join, which redeems the link and joins the space. The preview is not authenticated: the link's service, which may be
+ * on any server, is given an OpenID token of its own only once the user pressed Join.
  */
 @AssistedInject
 class JoinInviteLinkPresenter(
@@ -149,6 +152,7 @@ class JoinInviteLinkPresenter(
             status = status,
             preview = preview,
             isAddress = target is Target.Address,
+            foreignHost = (target as? Target.Link)?.let { foreignHostOf(it.link) },
             error = error,
             eventSink = ::handleEvent,
         )
@@ -157,7 +161,7 @@ class JoinInviteLinkPresenter(
     /** The service invites the user; then they join, through the servers the service names. */
     private suspend fun join(link: ParsedInviteLink): Result<RoomId> = runCatchingExceptions {
         val api = InvitesApi(link.baseUrl, http)
-        val redeemed = tokens.withOpenId { auth -> api.redeem(link.code, auth) }
+        val redeemed = tokens.withOpenId(api) { auth -> api.redeem(link.code, auth) }
         if (!MatrixPatterns.isRoomId(redeemed.spaceId)) {
             throw InviteServiceException(status = HTTP_BAD_GATEWAY, errcode = InviteServiceException.NOT_A_SERVICE)
         }
@@ -170,6 +174,19 @@ class JoinInviteLinkPresenter(
         if (!MatrixPatterns.isRoomId(spaceId)) return false
         val info = client.getRoomInfo(RoomId(spaceId)).getOrNull()
         return info?.currentUserMembership == CurrentUserMembership.BANNED
+    }
+
+    /** The host of the link, when it is not the user's homeserver, nor the server of their user ID. */
+    private fun foreignHostOf(link: ParsedInviteLink): String? {
+        val host = hostOf(link.url) ?: return null
+        val ownHosts = setOfNotNull(hostOf(client.homeserverUrl), client.sessionId.domainName?.let { hostOf("https://$it") })
+        return host.takeIf { it !in ownHosts }
+    }
+
+    private fun hostOf(url: String): String? = try {
+        URI(url).host?.lowercase()
+    } catch (e: URISyntaxException) {
+        null
     }
 
     /** A space's or a room's `matrix.to` address, which goes through the app's own join. */

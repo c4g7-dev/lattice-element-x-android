@@ -74,6 +74,13 @@ fun JoinInviteLinkView(
         ) {
             LinkField(state = state)
             state.preview?.let { SpacePreview(it) }
+            state.foreignHost?.let {
+                Text(
+                    text = stringResource(R.string.lattice_invites_join_from_host, it),
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                    color = ElementTheme.colors.textSecondary,
+                )
+            }
             state.error?.let {
                 Text(
                     text = inviteErrorText(it),

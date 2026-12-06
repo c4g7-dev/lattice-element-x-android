@@ -38,6 +38,7 @@ class DefaultInviteServiceDiscoveryTest {
     fun `the service is found through the homeserver's well-known, and its info is asked once`() = runTest {
         val urls = mutableListOf<String>()
         val client = FakeMatrixClient(
+            homeserverUrl = A_HOMESERVER,
             userIdServerNameLambda = { "example.org:8448" },
             getUrlLambda = { url ->
                 urls += url
@@ -59,11 +60,13 @@ class DefaultInviteServiceDiscoveryTest {
     @Test
     fun `without the key there is no service, and a service that doesn't answer has no info`() = runTest {
         val withoutService = FakeMatrixClient(
+            homeserverUrl = A_HOMESERVER,
             userIdServerNameLambda = { "example.org" },
             getUrlLambda = { Result.success("""{"m.homeserver": {"base_url": "https://matrix.example.org"}}""".toByteArray()) },
         )
         assertThat(DefaultInviteServiceDiscovery(withoutService, FakeInviteHttp()).find()).isNull()
         val withService = FakeMatrixClient(
+            homeserverUrl = A_HOMESERVER,
             userIdServerNameLambda = { "example.org" },
             getUrlLambda = { Result.success("""{"io.lattice.invites": {"base_url": "https://matrix.example.org/_lattice/invites"}}""".toByteArray()) },
         )
@@ -73,9 +76,30 @@ class DefaultInviteServiceDiscoveryTest {
     }
 
     @Test
+    fun `a service on another origin than the homeserver is none, and is not asked anything`() = runTest {
+        listOf(
+            "https://invites.elsewhere.net/_lattice/invites",
+            "https://example.org/_lattice/invites",
+            "https://matrix.example.org:8443/_lattice/invites",
+        ).forEach { baseUrl ->
+            val client = FakeMatrixClient(
+                homeserverUrl = A_HOMESERVER,
+                userIdServerNameLambda = { "example.org" },
+                getUrlLambda = { Result.success("""{"io.lattice.invites": {"base_url": "$baseUrl"}}""".toByteArray()) },
+            )
+            val http = FakeInviteHttp()
+            val discovery = DefaultInviteServiceDiscovery(client, http)
+            assertThat(discovery.find()).isNull()
+            assertThat(discovery.find()).isNull()
+            assertThat(http.requests).isEmpty()
+        }
+    }
+
+    @Test
     fun `a well-known that can't be read is read again next time`() = runTest {
         var reads = 0
         val client = FakeMatrixClient(
+            homeserverUrl = A_HOMESERVER,
             userIdServerNameLambda = { "example.org" },
             getUrlLambda = {
                 reads++

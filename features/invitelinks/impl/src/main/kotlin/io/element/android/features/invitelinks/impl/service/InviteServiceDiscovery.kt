@@ -37,7 +37,9 @@ data class InviteServiceHandle(
 
 /**
  * Lattice: finds the invite service of the user's own homeserver, which makes the user's links, as the desktop's
- * `InviteDiscovery`: Lattice Server advertises it in the homeserver's client well-known.
+ * `InviteDiscovery`: Lattice Server advertises it in the homeserver's client well-known. The service is given the
+ * user's access token, so it must be on the homeserver's own origin (scheme, host and port); one elsewhere is taken
+ * for none.
  */
 interface InviteServiceDiscovery {
     /** The service, or null if the homeserver has none. */
@@ -78,7 +80,13 @@ class DefaultInviteServiceDiscovery(
             ?.getOrNull()
             ?: return@withLock null
         // The well-known was read: whether it names a service or not, that is known for the session.
-        val baseUrl = parseInvitesBaseUrl(wellKnown.toString(Charsets.UTF_8)).orEmpty()
+        val advertised = parseInvitesBaseUrl(wellKnown.toString(Charsets.UTF_8))
+        val baseUrl = if (advertised != null && !isSameOrigin(advertised, client.homeserverUrl)) {
+            Timber.w("Lattice invites: the advertised invite service is not on the homeserver's origin, so it is not used")
+            ""
+        } else {
+            advertised.orEmpty()
+        }
         knownBaseUrl = baseUrl
         baseUrl
     }

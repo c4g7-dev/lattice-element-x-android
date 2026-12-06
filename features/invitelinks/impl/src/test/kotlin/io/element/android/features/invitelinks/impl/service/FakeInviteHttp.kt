@@ -50,7 +50,9 @@ fun answer(code: Int, body: String) = InviteHttpAnswer(code = code, body = body)
 const val A_BASE_URL = "https://matrix.example.org/_lattice/invites"
 const val A_SPACE_ID = "!harbour:example.org"
 const val A_CODE = "Ab3dE9xY"
-val AN_AUTH = OpenIdAuth(accessToken = "an_openid_token", matrixServerName = "example.org")
+const val A_HOMESERVER = "https://matrix.example.org"
+val AN_OPENID_AUTH = OpenIdAuth(serviceBaseUrl = A_BASE_URL, token = "an_openid_token", matrixServerName = "example.org")
+val AN_ACCESS_AUTH = AccessTokenAuth(serviceBaseUrl = A_BASE_URL, token = "an_access_token")
 
 fun aLinkJson(
     code: String = A_CODE,

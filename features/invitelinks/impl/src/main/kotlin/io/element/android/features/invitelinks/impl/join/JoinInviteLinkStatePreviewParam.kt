@@ -28,6 +28,7 @@ class JoinInviteLinkStatePreviewParam : PreviewParameterProvider<JoinInviteLinkS
                 preview = null,
                 isAddress = true,
             ),
+            aJoinInviteLinkState(text = "https://invites.elsewhere.net/invite/Ab3dE9xY", foreignHost = "invites.elsewhere.net"),
         )
 }
 
@@ -49,6 +50,7 @@ internal fun aJoinInviteLinkState(
     status: JoinInviteLinkStatus = JoinInviteLinkStatus.Ready,
     preview: InvitePreview? = anInvitePreview(),
     isAddress: Boolean = false,
+    foreignHost: String? = null,
     error: InviteErrorKind? = null,
     eventSink: (JoinInviteLinkEvent) -> Unit = {},
 ) = JoinInviteLinkState(
@@ -56,6 +58,7 @@ internal fun aJoinInviteLinkState(
     status = status,
     preview = preview,
     isAddress = isAddress,
+    foreignHost = foreignHost,
     error = error,
     eventSink = eventSink,
 )

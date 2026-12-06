@@ -26,15 +26,15 @@ import io.element.android.features.invitelinks.impl.links.localpartFromName
 import io.element.android.features.invitelinks.impl.links.pickReusableLink
 import io.element.android.features.invitelinks.impl.links.remainingTime
 import io.element.android.features.invitelinks.impl.links.settings
+import io.element.android.features.invitelinks.impl.service.InviteAccessTokens
 import io.element.android.features.invitelinks.impl.service.InviteAction
 import io.element.android.features.invitelinks.impl.service.InviteErrorKind
 import io.element.android.features.invitelinks.impl.service.InviteLinkObject
-import io.element.android.features.invitelinks.impl.service.InviteOpenIdTokens
 import io.element.android.features.invitelinks.impl.service.InviteServiceDiscovery
 import io.element.android.features.invitelinks.impl.service.InvitesApi
 import io.element.android.features.invitelinks.impl.service.inviteErrorKind
 import io.element.android.features.invitelinks.impl.service.isHelperNotInSpace
-import io.element.android.features.invitelinks.impl.service.withOpenId
+import io.element.android.features.invitelinks.impl.service.withAccessToken
 import io.element.android.libraries.androidutils.clipboard.ClipboardHelper
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -64,7 +64,7 @@ class SpaceInvitePresenter(
     private val room: JoinedRoom,
     private val client: MatrixClient,
     private val discovery: InviteServiceDiscovery,
-    private val tokens: InviteOpenIdTokens,
+    private val accessTokens: InviteAccessTokens,
     private val settingsStore: InviteLinkSettingsStore,
     private val clipboardHelper: ClipboardHelper,
     private val clock: SystemClock,
@@ -258,7 +258,7 @@ class SpaceInvitePresenter(
     private suspend fun ensureLink(api: InvitesApi, helper: HelperAccount, addressLink: String?): SpaceInviteMode {
         val settings = settingsStore.load()
         return runCatchingExceptions {
-            tokens.withOpenId { auth ->
+            accessTokens.withAccessToken(api) { auth ->
                 val links = api.listLinks(room.roomId.value, auth)
                 pickReusableLink(links, client.sessionId.value, settings, clock.epochMillis())
                     ?: api.createLink(room.roomId.value, auth, settings.expiresInS, settings.maxUses)
@@ -279,7 +279,7 @@ class SpaceInvitePresenter(
         helper: () -> HelperAccount?,
     ): SpaceInviteMode {
         return runCatchingExceptions {
-            tokens.withOpenId { auth -> api.createLink(room.roomId.value, auth, settings.expiresInS, settings.maxUses) }
+            accessTokens.withAccessToken(api) { auth -> api.createLink(room.roomId.value, auth, settings.expiresInS, settings.maxUses) }
         }.fold(
             onSuccess = { link ->
                 settingsStore.save(settings)
