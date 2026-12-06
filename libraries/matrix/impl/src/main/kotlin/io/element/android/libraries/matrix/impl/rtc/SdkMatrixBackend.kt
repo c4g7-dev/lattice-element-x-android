@@ -43,12 +43,25 @@ import timber.log.Timber
  * @param sessionScope lives as long as the Matrix session; the core's subscriptions run in it until it
  * cancels them.
  * @param dispatchers where SDK calls run.
+ * @param delayedEvents Lattice: the core's delayed events (MSC4140), over the homeserver's HTTP API.
  */
-class SdkMatrixBackend(
+class SdkMatrixBackend internal constructor(
     private val client: Client,
     private val sessionScope: CoroutineScope,
     private val dispatchers: CoroutineDispatchers,
+    private val delayedEvents: MatrixDelayedEvents,
 ) : MatrixBackend {
+    constructor(client: Client, sessionScope: CoroutineScope, dispatchers: CoroutineDispatchers) : this(
+        client = client,
+        sessionScope = sessionScope,
+        dispatchers = dispatchers,
+        delayedEvents = MatrixDelayedEvents(
+            session = { client.session().let { MatrixDelayedEvents.Session(homeserverUrl = it.homeserverUrl, accessToken = it.accessToken) } },
+            // An authenticated request of the SDK's own, which renews the token where the server issues refresh tokens.
+            refreshSession = { runCatchingExceptions { client.requestOpenidToken() } },
+        ),
+    )
+
     private val userId = client.userId()
     private val deviceId = client.deviceId()
 
@@ -63,12 +76,14 @@ class SdkMatrixBackend(
         send("sendStickyEvent($eventType)") { room(roomId).use { it.sendStickyRaw(eventType, contentJson, durationMs, noRetry) } }
 
     /**
-     * The bindings have no delayed events (matrix-rust-sdk#6973), so this answers as a homeserver without MSC4140:
-     * the core joins without a dead man's switch, never asks again this session, and shortens the membership's
-     * lifetime instead.
+     * Lattice: the bindings have no delayed events (matrix-rust-sdk#6973), so they go over HTTP on the session's token
+     * ([MatrixDelayedEvents]). A homeserver without them answers `M_UNRECOGNIZED`: the core then joins without a dead man's
+     * switch, never asks again this session, and shortens the membership's lifetime instead, as it did before.
      */
     override suspend fun sendDelayedStateEvent(roomId: String, eventType: String, stateKey: String, contentJson: String, delayMs: ULong): String =
-        throw delayedEventsNotSupported()
+        send("sendDelayedStateEvent($eventType, ${delayMs}ms)") {
+            delayedEvents.scheduleStateEvent(roomId, eventType, stateKey, contentJson, delayMs.toLong())
+        }
 
     override suspend fun sendDelayedStickyEvent(
         roomId: String,
@@ -76,12 +91,15 @@ class SdkMatrixBackend(
         contentJson: String,
         stickyDurationMs: ULong,
         delayMs: ULong,
-    ): String = throw delayedEventsNotSupported()
+    ): String = send("sendDelayedStickyEvent($eventType, ${delayMs}ms)") {
+        delayedEvents.scheduleStickyEvent(roomId, eventType, contentJson, stickyDurationMs.toLong(), delayMs.toLong())
+    }
 
-    // Never called: no delayed event was ever scheduled.
-    override suspend fun restartDelayedEvent(roomId: String, delayId: String) = throw delayedEventsNotSupported()
+    override suspend fun restartDelayedEvent(roomId: String, delayId: String) =
+        send("restartDelayedEvent($delayId)") { delayedEvents.restart(delayId) }
 
-    override suspend fun cancelDelayedEvent(roomId: String, delayId: String) = throw delayedEventsNotSupported()
+    override suspend fun cancelDelayedEvent(roomId: String, delayId: String) =
+        send("cancelDelayedEvent($delayId)") { delayedEvents.cancel(delayId) }
 
     override suspend fun sendStateEvent(roomId: String, eventType: String, stateKey: String, contentJson: String): String =
         send("sendStateEvent($eventType)") { room(roomId).use { it.sendStateEventRaw(eventType, stateKey, contentJson, noRetry) } }
@@ -160,14 +178,6 @@ class SdkMatrixBackend(
 
     /** The SDK falls back to the well-known when the homeserver lacks the MSC4143 endpoint; neither answering is none. */
     override suspend fun rtcTransports(): String = send("rtcTransports") { client.discoverRtcTransports().orEmpty().toJson() }
-
-    private fun delayedEventsNotSupported() = FfiBackendException.Failed(
-        errcode = "M_UNRECOGNIZED",
-        status = null,
-        retryAfterMs = null,
-        permanent = false,
-        reason = "Delayed events are not exposed by the SDK bindings",
-    )
 
     /** The caller closes it. */
     private fun room(roomId: String): Room {
