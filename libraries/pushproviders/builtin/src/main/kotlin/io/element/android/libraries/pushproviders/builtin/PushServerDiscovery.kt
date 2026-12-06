@@ -73,7 +73,8 @@ class DefaultPushServerDiscovery : PushServerDiscovery {
             val root = runCatchingExceptions { Json.parseToJsonElement(json) }.getOrNull() as? JsonObject ?: return null
             val push = root[PUSH_KEY] as? JsonObject ?: return null
             val value = (push[NTFY_URL_KEY] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
-            if (value.isEmpty() || value.length > MAX_URL_LENGTH || value.any { it.isWhitespace() || it.isISOControl() }) return null
+            val hasStrayCharacters = value.any { it.isWhitespace() || it.isISOControl() }
+            if (value.isEmpty() || value.length > MAX_URL_LENGTH || hasStrayCharacters) return null
             val uri = runCatchingExceptions { URI(value) }.getOrNull() ?: return null
             val isPlainServer = uri.scheme.equals("https", ignoreCase = true) &&
                 !uri.host.isNullOrEmpty() &&
