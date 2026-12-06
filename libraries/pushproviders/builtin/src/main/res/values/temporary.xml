@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: the built-in push connection. These strings are not part of Element's Localazy project; German is in values-de. -->
+    <string name="lattice_builtin_push_distributor_name">Built-in connection via %1$s</string>
+    <string name="lattice_builtin_push_channel_name">Connection for notifications</string>
+    <string name="lattice_builtin_push_channel_description">Shown while Lattice keeps its own connection for notifications. You can turn it off: notifications keep arriving.</string>
+    <string name="lattice_builtin_push_notification_connected">Lattice is connected for notifications</string>
+    <string name="lattice_builtin_push_notification_connecting">Lattice is connecting for notifications…</string>
+    <string name="lattice_builtin_push_notification_waiting_for_network">Lattice is waiting for a network for notifications</string>
+    <string name="lattice_builtin_push_notification_hint">Tap to hide this notification</string>
+
+    <string name="lattice_troubleshoot_builtin_push_connection_title">Built-in connection</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_description">Make sure Lattice\'s own connection for notifications is open.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_success">Connected to %1$s.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_not_subscribed">This account is not connected for notifications yet.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_no_network">The phone has no network connection.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_failure">Could not connect to %1$s. Lattice keeps trying.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_refused">%1$s refused the connection (error %2$d). Lattice keeps trying, less often.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_quick_fix">Reconnect</string>
+
+    <string name="lattice_troubleshoot_builtin_push_battery_title">Running in the background</string>
+    <string name="lattice_troubleshoot_builtin_push_battery_description">Check whether Android may stop Lattice in the background.</string>
+    <string name="lattice_troubleshoot_builtin_push_battery_success">Lattice may run in the background without restrictions.</string>
+    <string name="lattice_troubleshoot_builtin_push_battery_failure">Android may stop Lattice in the background, and with it notifications. Some phones, such as Xiaomi ones, do so often.</string>
+    <string name="lattice_troubleshoot_builtin_push_battery_quick_fix">Allow</string>
+</resources>
