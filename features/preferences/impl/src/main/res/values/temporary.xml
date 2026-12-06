@@ -19,12 +19,12 @@
     <string name="screen_preferences_calls_title">Calls</string>
     <string name="screen_preferences_calls_layout">Call layout</string>
     <string name="screen_preferences_calls_layout_description">How a call shows the people in it. A call in progress changes at once.</string>
-    <string name="screen_preferences_calls_layout_automatic">Automatic</string>
-    <string name="screen_preferences_calls_layout_grid">Equal grid</string>
+    <string name="screen_preferences_calls_layout_automatic">Auto</string>
+    <string name="screen_preferences_calls_layout_grid">Grid</string>
     <string name="screen_preferences_calls_alone">Alone in a private call</string>
     <string name="screen_preferences_calls_alone_description">When the other person has left a call in a direct chat, you stay this long, with a countdown, before you are disconnected.</string>
-    <string name="screen_preferences_calls_alone_minutes">Leave after %1$s min</string>
-    <string name="screen_preferences_calls_alone_never">Never leave</string>
+    <string name="screen_preferences_calls_alone_minutes">%1$s min</string>
+    <string name="screen_preferences_calls_alone_never">Never</string>
     <string name="screen_preferences_calls_camera">Camera quality</string>
     <string name="screen_preferences_calls_camera_description">1080p is sharper, and uses more data and battery: phones run warm at it. From the next call.</string>
     <string name="screen_preferences_calls_camera_720p">720p</string>
