@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: these strings are not part of Element's Localazy project. -->
+    <string name="lattice_troubleshoot_notifications_test_unified_push_switch">Integrierte Verbindung nutzen</string>
+    <string name="lattice_troubleshoot_notifications_test_unified_push_switched">Es wird kein Verteiler mehr gebraucht: Benachrichtigungen kommen jetzt über eine andere Verbindung.</string>
+</resources>
