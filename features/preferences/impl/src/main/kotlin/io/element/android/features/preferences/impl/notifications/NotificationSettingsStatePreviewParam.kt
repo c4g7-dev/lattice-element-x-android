@@ -16,6 +16,7 @@ import io.element.android.libraries.fullscreenintent.api.aFullScreenIntentPermis
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.pushproviders.api.Distributor
+import io.element.android.libraries.pushproviders.api.PushServerSource
 import kotlinx.collections.immutable.toImmutableList
 
 open class NotificationSettingsStatePreviewParam : PreviewParameterProvider<NotificationSettingsState> {
@@ -157,8 +158,8 @@ open class NotificationSettingsStatePreviewParam : PreviewParameterProvider<Noti
                 ),
                 // Lattice: the built-in push connection, which has settings of its own
                 aNotificationSettingsState(
-                    currentPushDistributor = AsyncData.Success(aDistributor("Built-in connection via ntfy.sh")),
-                    availablePushDistributors = listOf(aDistributor("Built-in connection via ntfy.sh")),
+                    currentPushDistributor = AsyncData.Success(aDistributor("Built-in connection")),
+                    availablePushDistributors = listOf(aDistributor("Built-in connection")),
                     builtInPush = aBuiltInPushSettingsState(isIgnoringBatteryOptimizations = false),
                 ),
             ),
@@ -205,12 +206,14 @@ fun aNotificationSettingsState(
 
 fun aBuiltInPushSettingsState(
     serverUrl: String = "https://ntfy.sh",
+    serverSource: PushServerSource = PushServerSource.Default,
     defaultServerUrl: String = "https://ntfy.sh",
     isIgnoringBatteryOptimizations: Boolean = true,
     showChangeServerDialog: Boolean = false,
     changeServerAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
 ) = BuiltInPushSettingsState(
     serverUrl = serverUrl,
+    serverSource = serverSource,
     defaultServerUrl = defaultServerUrl,
     isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
     showChangeServerDialog = showChangeServerDialog,

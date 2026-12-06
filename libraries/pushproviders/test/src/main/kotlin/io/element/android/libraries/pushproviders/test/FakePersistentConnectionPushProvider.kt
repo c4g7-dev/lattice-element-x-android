@@ -12,14 +12,16 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.api.Config
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PersistentConnectionPushProvider
+import io.element.android.libraries.pushproviders.api.PushServer
+import io.element.android.libraries.pushproviders.api.PushServerSource
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakePersistentConnectionPushProvider(
     override val index: Int = 2,
     override val name: String = "Lattice",
     override val defaultServerUrl: String = "https://ntfy.sh",
-    private val distributor: Distributor = Distributor("io.lattice.builtin", "Built-in connection via ntfy.sh"),
-    var currentServerUrl: String = defaultServerUrl,
+    private val distributor: Distributor = Distributor("io.lattice.builtin", "Built-in connection"),
+    var currentServer: PushServer = PushServer(defaultServerUrl, PushServerSource.Default),
     var isIgnoringBatteryOptimizationsResult: Boolean = false,
     private val setServerUrlResult: (MatrixClient, String?) -> Result<Unit> = { _, _ -> lambdaError() },
     private val requestIgnoringBatteryOptimizationsResult: () -> Boolean = { lambdaError() },
@@ -43,11 +45,17 @@ class FakePersistentConnectionPushProvider(
 
     override fun canRotateToken(): Boolean = false
 
-    override fun getServerUrl(): String = currentServerUrl
+    override suspend fun getServer(sessionId: SessionId): PushServer = currentServer
 
     override suspend fun setServerUrl(matrixClient: MatrixClient, serverUrl: String?): Result<Unit> {
         return setServerUrlResult(matrixClient, serverUrl)
-            .onSuccess { currentServerUrl = serverUrl ?: defaultServerUrl }
+            .onSuccess {
+                currentServer = if (serverUrl == null) {
+                    PushServer(defaultServerUrl, PushServerSource.Default)
+                } else {
+                    PushServer(serverUrl, PushServerSource.User)
+                }
+            }
     }
 
     override fun isIgnoringBatteryOptimizations(): Boolean = isIgnoringBatteryOptimizationsResult

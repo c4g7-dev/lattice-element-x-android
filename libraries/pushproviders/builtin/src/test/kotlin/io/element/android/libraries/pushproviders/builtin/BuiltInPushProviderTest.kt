@@ -13,6 +13,8 @@ import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.pushproviders.api.Config
 import io.element.android.libraries.pushproviders.api.InvalidPushServerException
+import io.element.android.libraries.pushproviders.api.PushServer
+import io.element.android.libraries.pushproviders.api.PushServerSource
 import io.element.android.libraries.pushstore.test.userpushstore.clientsecret.FakePushClientSecret
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.tests.testutils.lambda.any
@@ -33,7 +35,8 @@ class BuiltInPushProviderTest {
         assertThat(provider.supportMultipleDistributors).isFalse()
         val distributor = provider.getDistributors().single()
         assertThat(distributor.value).isEqualTo("io.lattice.builtin")
-        assertThat(distributor.name).contains("ntfy.sh")
+        // The same for every session, whatever its server: the settings show that.
+        assertThat(distributor.name).doesNotContain("ntfy.sh")
         assertThat(provider.canRotateToken()).isFalse()
     }
 
@@ -88,7 +91,20 @@ class BuiltInPushProviderTest {
     }
 
     @Test
-    fun `setServerUrl checks the server, stores it and registers again`() = runTest {
+    fun `getServer tells where the server of the session comes from`() = runTest {
+        val store = InMemoryBuiltInPushStore()
+        val provider = createProvider(store = store)
+        assertThat(provider.getServer(A_SESSION_ID)).isEqualTo(PushServer("https://ntfy.sh", PushServerSource.Default))
+        store.setAdvertisedServer(aClientSecret, AdvertisedPushServer("https://ntfy.example.org"))
+        assertThat(provider.getServer(A_SESSION_ID)).isEqualTo(PushServer("https://ntfy.example.org", PushServerSource.Homeserver))
+        store.setAdvertisedServer(aClientSecret, AdvertisedPushServer("https://ntfy.example.org", lastFailureMillis = 1_765_000_000_000))
+        assertThat(provider.getServer(A_SESSION_ID)).isEqualTo(PushServer("https://ntfy.sh", PushServerSource.Default))
+        store.setChosenServerUrl("https://push.example.net")
+        assertThat(provider.getServer(A_SESSION_ID)).isEqualTo(PushServer("https://push.example.net", PushServerSource.User))
+    }
+
+    @Test
+    fun `setServerUrl checks the server, stores it as picked by the user and registers again`() = runTest {
         val store = InMemoryBuiltInPushStore()
         val register = lambdaRecorder<MatrixClient, String, Result<Unit>> { _, _ -> Result.success(Unit) }
         val provider = createProvider(
@@ -99,12 +115,41 @@ class BuiltInPushProviderTest {
             ),
         )
         assertThat(provider.setServerUrl(FakeMatrixClient(), "ntfy.example.org").isSuccess).isTrue()
-        assertThat(provider.getServerUrl()).isEqualTo("https://ntfy.example.org")
+        assertThat(provider.getServer(A_SESSION_ID)).isEqualTo(PushServer("https://ntfy.example.org", PushServerSource.User))
         register.assertions().isCalledOnce()
-        // Back to the default server, which needs no check
+        // Back to the automatic choice, which needs no check
         assertThat(provider.setServerUrl(FakeMatrixClient(), null).isSuccess).isTrue()
-        assertThat(provider.getServerUrl()).isEqualTo("https://ntfy.sh")
+        assertThat(store.getChosenServerUrl()).isNull()
+        assertThat(provider.getServer(A_SESSION_ID)).isEqualTo(PushServer("https://ntfy.sh", PushServerSource.Default))
         register.assertions().isCalledExactly(2)
+    }
+
+    @Test
+    fun `setServerUrl to ntfy-sh picks it, even over the server of the homeserver`() = runTest {
+        val store = InMemoryBuiltInPushStore(advertisedServers = mapOf(aClientSecret to AdvertisedPushServer("https://ntfy.example.org")))
+        val provider = createProvider(
+            store = store,
+            registrar = FakeBuiltInPushRegistrar(
+                registerResult = { _, _ -> Result.success(Unit) },
+                checkServerResult = { Result.success("https://ntfy.sh") },
+            ),
+        )
+        assertThat(provider.setServerUrl(FakeMatrixClient(), "ntfy.sh").isSuccess).isTrue()
+        assertThat(provider.getServer(A_SESSION_ID)).isEqualTo(PushServer("https://ntfy.sh", PushServerSource.User))
+    }
+
+    @Test
+    fun `setServerUrl back to the automatic choice checks the server of the homeserver again`() = runTest {
+        val store = InMemoryBuiltInPushStore(
+            chosenServerUrl = "https://push.example.net",
+            advertisedServers = mapOf(aClientSecret to AdvertisedPushServer("https://ntfy.example.org", lastFailureMillis = 1_765_000_000_000)),
+        )
+        val register = lambdaRecorder<MatrixClient, String, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val provider = createProvider(store = store, registrar = FakeBuiltInPushRegistrar(registerResult = register))
+        assertThat(provider.setServerUrl(FakeMatrixClient(), " ").isSuccess).isTrue()
+        assertThat(store.getAdvertisedServer(aClientSecret)).isEqualTo(AdvertisedPushServer("https://ntfy.example.org"))
+        assertThat(provider.getServer(A_SESSION_ID)).isEqualTo(PushServer("https://ntfy.example.org", PushServerSource.Homeserver))
+        register.assertions().isCalledOnce()
     }
 
     @Test
@@ -116,13 +161,16 @@ class BuiltInPushProviderTest {
         )
         val result = provider.setServerUrl(FakeMatrixClient(), "https://example.org")
         assertThat(result.exceptionOrNull()).isInstanceOf(InvalidPushServerException::class.java)
-        assertThat(provider.getServerUrl()).isEqualTo("https://ntfy.sh")
+        assertThat(store.getChosenServerUrl()).isNull()
     }
 
     @Test
-    fun `setServerUrl to the server in use does nothing`() = runTest {
-        val provider = createProvider(registrar = FakeBuiltInPushRegistrar(checkServerResult = { Result.success("https://ntfy.sh") }))
-        assertThat(provider.setServerUrl(FakeMatrixClient(), "https://ntfy.sh/").isSuccess).isTrue()
+    fun `setServerUrl to the server picked already does nothing`() = runTest {
+        val provider = createProvider(
+            store = InMemoryBuiltInPushStore(chosenServerUrl = "https://ntfy.example.org"),
+            registrar = FakeBuiltInPushRegistrar(checkServerResult = { Result.success("https://ntfy.example.org") }),
+        )
+        assertThat(provider.setServerUrl(FakeMatrixClient(), "https://ntfy.example.org/").isSuccess).isTrue()
     }
 
     private fun createProvider(

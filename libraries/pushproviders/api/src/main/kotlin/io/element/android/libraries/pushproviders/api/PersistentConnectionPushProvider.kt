@@ -8,23 +8,25 @@
 package io.element.android.libraries.pushproviders.api
 
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.SessionId
 
 /**
  * Lattice: a push provider which keeps its own connection to a push server, which the user can choose, instead of relying on
  * another app or on Google.
  */
 interface PersistentConnectionPushProvider : PushProvider {
-    /** The push server used unless the user chose another one. */
+    /** The push server used when the user chose none and the homeserver advertises none, or one which can't be used. */
     val defaultServerUrl: String
 
-    /** The push server in use for new subscriptions. */
-    fun getServerUrl(): String
+    /** The push server of the session [sessionId], and where it comes from. */
+    suspend fun getServer(sessionId: SessionId): PushServer
 
     /**
      * Checks that [serverUrl] is a push server this provider can use, then moves the subscription of the session to it.
      *
      * @param matrixClient the session to move.
-     * @param serverUrl the address of the server, or null for [defaultServerUrl].
+     * @param serverUrl the address of the server, or null to choose none: the homeserver's push server is then used, checked
+     * again even if it could not be used before, or else [defaultServerUrl].
      * @return a failure with [InvalidPushServerException] if the server can't be used.
      */
     suspend fun setServerUrl(matrixClient: MatrixClient, serverUrl: String?): Result<Unit>
@@ -51,3 +53,28 @@ interface PersistentConnectionPushProvider : PushProvider {
 class InvalidPushServerException(val isInvalidUrl: Boolean) : Exception(
     if (isInvalidUrl) "Invalid push server address" else "Not a reachable push server"
 )
+
+/**
+ * Lattice: the push server of a session.
+ *
+ * @property url the address of the server.
+ * @property source where it comes from.
+ */
+data class PushServer(
+    val url: String,
+    val source: PushServerSource,
+)
+
+/**
+ * Lattice: where the push server of a session comes from, in the order it is chosen.
+ */
+enum class PushServerSource {
+    /** The user picked it in the settings. */
+    User,
+
+    /** The session's homeserver advertises it in its client well-known. */
+    Homeserver,
+
+    /** The provider's own, as nothing else was chosen or could be used. */
+    Default,
+}

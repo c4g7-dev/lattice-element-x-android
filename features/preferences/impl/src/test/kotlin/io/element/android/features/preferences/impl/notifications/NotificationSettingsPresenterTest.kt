@@ -34,6 +34,8 @@ import io.element.android.libraries.push.test.notifications.sound.FakeNotificati
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.InvalidPushServerException
 import io.element.android.libraries.pushproviders.api.PushProvider
+import io.element.android.libraries.pushproviders.api.PushServer
+import io.element.android.libraries.pushproviders.api.PushServerSource
 import io.element.android.libraries.pushproviders.test.FakePersistentConnectionPushProvider
 import io.element.android.libraries.pushproviders.test.FakePushProvider
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
@@ -1175,13 +1177,14 @@ class NotificationSettingsPresenterTest {
             assertThat(state.builtInPush).isEqualTo(
                 BuiltInPushSettingsState(
                     serverUrl = "https://ntfy.sh",
+                    serverSource = PushServerSource.Default,
                     defaultServerUrl = "https://ntfy.sh",
                     isIgnoringBatteryOptimizations = false,
                     showChangeServerDialog = false,
                     changeServerAction = AsyncAction.Uninitialized,
                 )
             )
-            assertThat(state.builtInPush?.isDefaultServer).isTrue()
+            assertThat(state.builtInPush?.isChosenByUser).isFalse()
             // Only one distributor, but the built-in connection has settings of its own.
             assertThat(state.availablePushDistributors).hasSize(1)
             assertThat(state.showAdvancedSettings).isTrue()
@@ -1208,9 +1211,48 @@ class NotificationSettingsPresenterTest {
             val done = consumeItemsUntilPredicate { it.builtInPush?.serverUrl == "https://ntfy.example.org" }.last().builtInPush
             assertThat(done?.showChangeServerDialog).isFalse()
             assertThat(done?.changeServerAction).isEqualTo(AsyncAction.Uninitialized)
-            assertThat(done?.isDefaultServer).isFalse()
+            assertThat(done?.serverSource).isEqualTo(PushServerSource.User)
+            assertThat(done?.isChosenByUser).isTrue()
         }
         setServerUrlLambda.assertions().isCalledOnce().with(any(), value("https://ntfy.example.org"))
+    }
+
+    @Test
+    fun `present - Lattice - the push server the homeserver offers is shown as such`() = runTest {
+        val provider = FakePersistentConnectionPushProvider(
+            currentServer = PushServer("https://ntfy.example.org", PushServerSource.Homeserver),
+        )
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(availablePushProviders = listOf(provider)),
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { it.builtInPush != null }.last().builtInPush
+            assertThat(state?.serverUrl).isEqualTo("https://ntfy.example.org")
+            assertThat(state?.serverSource).isEqualTo(PushServerSource.Homeserver)
+            assertThat(state?.isChosenByUser).isFalse()
+            assertThat(state?.defaultServerUrl).isEqualTo("https://ntfy.sh")
+        }
+    }
+
+    @Test
+    fun `present - Lattice - go back from a chosen push server to the automatic choice`() = runTest {
+        val setServerUrlLambda = lambdaRecorder<MatrixClient, String?, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val provider = FakePersistentConnectionPushProvider(
+            currentServer = PushServer("https://push.example.net", PushServerSource.User),
+            setServerUrlResult = setServerUrlLambda,
+        )
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(availablePushProviders = listOf(provider)),
+        )
+        presenter.test {
+            val initialState = consumeItemsUntilPredicate { it.builtInPush != null }.last()
+            assertThat(initialState.builtInPush?.isChosenByUser).isTrue()
+            initialState.eventSink(NotificationSettingsEvent.SetBuiltInPushServer(null))
+            val done = consumeItemsUntilPredicate { it.builtInPush?.serverSource == PushServerSource.Default }.last().builtInPush
+            assertThat(done?.serverUrl).isEqualTo("https://ntfy.sh")
+            assertThat(done?.isChosenByUser).isFalse()
+        }
+        setServerUrlLambda.assertions().isCalledOnce().with(any(), value(null))
     }
 
     @Test

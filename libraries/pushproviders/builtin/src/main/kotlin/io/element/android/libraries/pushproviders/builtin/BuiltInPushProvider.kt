@@ -17,15 +17,16 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.pushproviders.api.Config
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PersistentConnectionPushProvider
+import io.element.android.libraries.pushproviders.api.PushServer
 import io.element.android.libraries.pushproviders.builtin.service.BuiltInPushService
 import io.element.android.libraries.pushproviders.builtin.service.connectionChannelSettingsIntent
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.services.toolbox.api.strings.StringProvider
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * Lattice: notifications through a connection the app keeps itself to an ntfy server, ntfy.sh unless the user chose another.
- * It needs no distributor app and no Google services, so it is chosen when no UnifiedPush distributor is installed.
+ * Lattice: notifications through a connection the app keeps itself to an ntfy server: the one the user chose, else the one
+ * the homeserver advertises, else ntfy.sh. It needs no distributor app and no Google services, so it is chosen when no
+ * UnifiedPush distributor is installed.
  */
 @ContributesIntoSet(AppScope::class)
 class BuiltInPushProvider(
@@ -85,16 +86,22 @@ class BuiltInPushProvider(
 
     override fun canRotateToken(): Boolean = false
 
-    override fun getServerUrl(): String = store.getServerUrl()
+    override suspend fun getServer(sessionId: SessionId): PushServer {
+        val clientSecret = pushClientSecret.getSecretForUser(sessionId)
+        return choosePushServer(store.getChosenServerUrl(), store.getAdvertisedServer(clientSecret))
+    }
 
     override suspend fun setServerUrl(matrixClient: MatrixClient, serverUrl: String?): Result<Unit> {
-        val newServerUrl = if (serverUrl.isNullOrBlank()) {
-            defaultServerUrl
+        if (serverUrl.isNullOrBlank()) {
+            store.setChosenServerUrl(null)
+            // The user asks for the automatic choice: the homeserver's server is checked again, even if it failed before.
+            val clientSecret = pushClientSecret.getSecretForUser(matrixClient.sessionId)
+            store.getAdvertisedServer(clientSecret)?.let { store.setAdvertisedServer(clientSecret, it.copy(lastFailureMillis = null)) }
         } else {
-            registrar.checkServer(serverUrl).getOrElse { return Result.failure(it) }
+            val newServerUrl = registrar.checkServer(serverUrl).getOrElse { return Result.failure(it) }
+            if (newServerUrl == store.getChosenServerUrl()) return Result.success(Unit)
+            store.setChosenServerUrl(newServerUrl)
         }
-        if (newServerUrl == store.getServerUrl()) return Result.success(Unit)
-        store.setServerUrl(newServerUrl)
         return registerWith(matrixClient, distributor())
     }
 
@@ -110,10 +117,9 @@ class BuiltInPushProvider(
         }
     }
 
+    // Without the server: it depends on the session, and the settings show it below the distributor.
     private fun distributor() = Distributor(
         value = BuiltInPushConfig.DISTRIBUTOR_VALUE,
-        name = stringProvider.getString(R.string.lattice_builtin_push_distributor_name, serverHost(store.getServerUrl())),
+        name = stringProvider.getString(R.string.lattice_builtin_push_distributor_name),
     )
-
-    private fun serverHost(serverUrl: String): String = serverUrl.toHttpUrlOrNull()?.host ?: serverUrl
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Lattice: the built-in push connection. These strings are not part of Element's Localazy project. -->
-    <string name="lattice_builtin_push_distributor_name">Integrierte Verbindung über %1$s</string>
+    <string name="lattice_builtin_push_distributor_name">Integrierte Verbindung</string>
     <string name="lattice_builtin_push_channel_name">Verbindung für Benachrichtigungen</string>
     <string name="lattice_builtin_push_channel_description">Wird angezeigt, solange Lattice eine eigene Verbindung für Benachrichtigungen hält. Du kannst sie ausschalten: Benachrichtigungen kommen trotzdem an.</string>
     <string name="lattice_builtin_push_notification_connected">Lattice ist für Benachrichtigungen verbunden</string>
