@@ -29,6 +29,7 @@ import io.element.android.features.preferences.api.PreferencesEntryPoint
 import io.element.android.features.preferences.impl.about.AboutNode
 import io.element.android.features.preferences.impl.analytics.AnalyticsSettingsNode
 import io.element.android.features.preferences.impl.blockedusers.BlockedUsersNode
+import io.element.android.features.preferences.impl.chat.ChatSettingsNode
 import io.element.android.features.preferences.impl.developer.DeveloperSettingsNode
 import io.element.android.features.preferences.impl.labs.LabsNode
 import io.element.android.features.preferences.impl.location.LocationSettingsNode
@@ -88,6 +89,9 @@ class PreferencesFlowNode(
 
         @Parcelize
         data object MediaSettings : NavTarget
+
+        @Parcelize
+        data object ChatSettings : NavTarget
 
         @Parcelize
         data object LocationSettings : NavTarget
@@ -177,6 +181,10 @@ class PreferencesFlowNode(
 
                     override fun navigateToMediaSettings() {
                         backstack.push(NavTarget.MediaSettings)
+                    }
+
+                    override fun navigateToChatSettings() {
+                        backstack.push(NavTarget.ChatSettings)
                     }
 
                     override fun navigateToLocationSettings() {
@@ -349,6 +357,9 @@ class PreferencesFlowNode(
                 }
                 val input = EditDefaultNotificationSettingNode.Inputs(navTarget.isOneToOne)
                 createNode<EditDefaultNotificationSettingNode>(buildContext, plugins = listOf(input, callback))
+            }
+            NavTarget.ChatSettings -> {
+                createNode<ChatSettingsNode>(buildContext)
             }
             NavTarget.MediaSettings -> {
                 createNode<MediaSettingsNode>(buildContext)

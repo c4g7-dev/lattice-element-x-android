@@ -70,6 +70,7 @@ fun PreferencesRootView(
     onOpenInterComUpdate: () -> Unit,
     onOpenDeveloperSettings: () -> Unit,
     onOpenMediaSettings: () -> Unit,
+    onOpenChatSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenLabs: () -> Unit,
     onEditProfileClick: (MatrixUser) -> Unit,
@@ -145,6 +146,7 @@ fun PreferencesRootView(
                 state = state,
                 onOpenLockScreenSettings = onOpenLockScreenSettings,
                 onOpenMediaSettings = onOpenMediaSettings,
+                onOpenChatSettings = onOpenChatSettings,
                 onOpenLocationSettings = onOpenLocationSettings,
             )
             // General section
@@ -226,6 +228,7 @@ private fun AppSettingsSection(
     onOpenLockScreenSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenMediaSettings: () -> Unit,
+    onOpenChatSettings: () -> Unit,
 ) {
     PreferenceCategory(
         title = stringResource(CommonStrings.common_app_settings),
@@ -239,6 +242,12 @@ private fun AppSettingsSection(
             onSelectOption = { themeOption ->
                 state.eventSink(PreferencesRootEvent.SetTheme(themeOption))
             }
+        )
+        // Lattice: the link previews, as on the desktop.
+        ListItem(
+            content = { Text(stringResource(id = R.string.screen_chat_settings_title)) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Chat())),
+            onClick = onOpenChatSettings,
         )
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_media_upload_quality)) },
@@ -360,6 +369,7 @@ private fun ContentToPreview(state: PreferencesRootState) {
         onOpenDeveloperSettings = {},
         onOpenLocationSettings = {},
         onOpenMediaSettings = {},
+        onOpenChatSettings = {},
         onOpenLabs = {},
         onOpenAbout = {},
         onOpenInterComUpdate = {},

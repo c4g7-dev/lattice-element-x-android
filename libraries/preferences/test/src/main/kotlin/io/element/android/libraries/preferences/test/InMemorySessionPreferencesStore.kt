@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.preferences.test
 
+import io.element.android.libraries.preferences.api.store.LinkPreviewSettings
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +23,9 @@ class InMemorySessionPreferencesStore(
     isSessionVerificationSkipped: Boolean = false,
     doesCompressMedia: Boolean = true,
     videoCompressionPreset: VideoCompressionPreset = VideoCompressionPreset.STANDARD,
+    linkPreviewSettings: LinkPreviewSettings = LinkPreviewSettings(),
 ) : SessionPreferencesStore {
+    private val linkPreviewSettings = MutableStateFlow(linkPreviewSettings)
     private val isSharePresenceEnabled = MutableStateFlow(isSharePresenceEnabled)
     private val isSendPublicReadReceiptsEnabled = MutableStateFlow(isSendPublicReadReceiptsEnabled)
     private val isRenderReadReceiptsEnabled = MutableStateFlow(isRenderReadReceiptsEnabled)
@@ -83,6 +86,12 @@ class InMemorySessionPreferencesStore(
     override fun getVideoCompressionPreset(): Flow<VideoCompressionPreset> {
         return videoCompressionPreset
     }
+
+    override suspend fun setLinkPreviewSettings(settings: LinkPreviewSettings) {
+        linkPreviewSettings.value = settings
+    }
+
+    override fun getLinkPreviewSettings(): Flow<LinkPreviewSettings> = linkPreviewSettings
 
     override suspend fun clear() {
         clearCallCount++
