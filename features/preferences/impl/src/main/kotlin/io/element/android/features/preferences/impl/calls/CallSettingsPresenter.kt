@@ -32,11 +32,17 @@ class CallSettingsPresenter(
             when (event) {
                 is CallSettingsEvent.SetMicrophoneMuted -> nativeCallSettings.change(NativeCallSettingsChange.MicrophoneMuted(event.muted))
                 is CallSettingsEvent.SetDeafened -> nativeCallSettings.change(NativeCallSettingsChange.Deafened(event.deafened))
+                is CallSettingsEvent.SetStageLayout -> nativeCallSettings.change(NativeCallSettingsChange.StageLayout(event.layout))
+                is CallSettingsEvent.SetAloneTimeout -> nativeCallSettings.change(NativeCallSettingsChange.AloneTimeout(event.timeout))
+                is CallSettingsEvent.SetCameraResolution -> nativeCallSettings.change(NativeCallSettingsChange.CameraResolution(event.resolution))
             }
         }
 
         return CallSettingsState(
             voice = settings?.voice?.let { CallVoiceState(isMicrophoneMuted = it.isMicrophoneMuted, isDeafened = it.isDeafened) },
+            preferences = settings?.preferences?.let {
+                CallPreferencesState(stageLayout = it.stageLayout, aloneTimeout = it.aloneTimeout, cameraResolution = it.cameraResolution)
+            },
             eventSink = ::handleEvent,
         )
     }

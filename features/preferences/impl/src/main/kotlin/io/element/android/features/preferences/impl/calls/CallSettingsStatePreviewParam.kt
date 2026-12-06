@@ -8,6 +8,9 @@
 package io.element.android.features.preferences.impl.calls
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import io.element.android.call.api.ElementCallAloneTimeout
+import io.element.android.call.api.ElementCallStageLayout
+import io.element.android.call.api.rtc.MatrixRtcCameraResolution
 
 open class CallSettingsStatePreviewParam : PreviewParameterProvider<CallSettingsState> {
     override val values: Sequence<CallSettingsState>
@@ -18,10 +21,38 @@ open class CallSettingsStatePreviewParam : PreviewParameterProvider<CallSettings
         )
 }
 
+/** Lattice: the Calls section: as installed; the equal grid at 1080p, never leaving; and without the alone timeout. */
+open class PreferencesCallSettingsStatePreviewParam : PreviewParameterProvider<CallSettingsState> {
+    override val values: Sequence<CallSettingsState>
+        get() = sequenceOf(
+            aCallSettingsState(),
+            aCallSettingsState(
+                preferences = aCallPreferencesState(
+                    stageLayout = ElementCallStageLayout.EQUAL_GRID,
+                    aloneTimeout = ElementCallAloneTimeout.NEVER,
+                    cameraResolution = MatrixRtcCameraResolution.FULL_HD_1080P,
+                ),
+            ),
+            aCallSettingsState(preferences = aCallPreferencesState(aloneTimeout = null)),
+        )
+}
+
+fun aCallPreferencesState(
+    stageLayout: ElementCallStageLayout = ElementCallStageLayout.AUTOMATIC,
+    aloneTimeout: ElementCallAloneTimeout? = ElementCallAloneTimeout.FIVE_MINUTES,
+    cameraResolution: MatrixRtcCameraResolution = MatrixRtcCameraResolution.HD_720P,
+) = CallPreferencesState(
+    stageLayout = stageLayout,
+    aloneTimeout = aloneTimeout,
+    cameraResolution = cameraResolution,
+)
+
 fun aCallSettingsState(
     voice: CallVoiceState? = CallVoiceState(isMicrophoneMuted = false, isDeafened = false),
+    preferences: CallPreferencesState? = aCallPreferencesState(),
     eventSink: (CallSettingsEvent) -> Unit = {},
 ) = CallSettingsState(
     voice = voice,
+    preferences = preferences,
     eventSink = eventSink,
 )

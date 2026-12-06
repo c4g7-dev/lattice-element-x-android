@@ -7,13 +7,16 @@
 
 package io.element.android.features.callnative.api
 
+import io.element.android.call.api.ElementCallAloneTimeout
 import io.element.android.call.api.ElementCallPreferences
+import io.element.android.call.api.ElementCallStageLayout
 import io.element.android.call.api.ElementCallVoiceSettings
+import io.element.android.call.api.rtc.MatrixRtcCameraResolution
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Lattice: the user's own call settings for this session, read and changed with or without a call, as the desktop has
- * them in its user panel: the microphone and deafen every call joins with.
+ * them in its user panel and its settings: the microphone and deafen every call joins with, and the call's preferences.
  *
  * The call component keeps them on the device: a running call takes a change at once, the next call joins with it.
  */
@@ -39,4 +42,13 @@ sealed interface NativeCallSettingsChange {
 
     /** Deafening mutes the microphone; undeafening puts it back as it was. */
     data class Deafened(val deafened: Boolean) : NativeCallSettingsChange
+
+    /** How long a call in a direct chat waits alone before it is left; a running wait restarts with it. */
+    data class AloneTimeout(val timeout: ElementCallAloneTimeout) : NativeCallSettingsChange
+
+    /** How the call's stage arranges its tiles; a running call changes at once. */
+    data class StageLayout(val layout: ElementCallStageLayout) : NativeCallSettingsChange
+
+    /** The size the camera is sent at, from the next call. */
+    data class CameraResolution(val resolution: MatrixRtcCameraResolution) : NativeCallSettingsChange
 }

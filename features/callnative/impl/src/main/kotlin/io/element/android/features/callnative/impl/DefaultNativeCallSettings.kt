@@ -58,6 +58,9 @@ class DefaultNativeCallSettings(
             when (change) {
                 is NativeCallSettingsChange.MicrophoneMuted -> controller.setMicrophoneMuted(change.muted)
                 is NativeCallSettingsChange.Deafened -> controller.setDeafened(change.deafened)
+                is NativeCallSettingsChange.AloneTimeout -> controller.setAloneTimeout(change.timeout)
+                is NativeCallSettingsChange.StageLayout -> controller.setStageLayout(change.layout)
+                is NativeCallSettingsChange.CameraResolution -> controller.setCameraResolution(change.resolution)
             }
         }
     }

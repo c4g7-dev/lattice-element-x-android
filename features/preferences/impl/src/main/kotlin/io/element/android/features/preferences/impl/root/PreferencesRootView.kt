@@ -27,6 +27,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
 import io.element.android.features.preferences.impl.account.PreferencesAccountView
+import io.element.android.features.preferences.impl.calls.CallPreferencesSection
 import io.element.android.features.preferences.impl.calls.CallVoiceSection
 import io.element.android.features.preferences.impl.user.UserPreferences
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
@@ -150,6 +151,8 @@ fun PreferencesRootView(
                 onOpenMediaSettings = onOpenMediaSettings,
                 onOpenLocationSettings = onOpenLocationSettings,
             )
+            // Lattice: the call's own preferences, outside calls.
+            CallPreferencesSection(state = state.callSettingsState)
             // General section
             GeneralSection(
                 state = state,

@@ -8,8 +8,11 @@
 package io.element.android.features.callnative.impl
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.call.api.ElementCallAloneTimeout
 import io.element.android.call.api.ElementCallPreferences
+import io.element.android.call.api.ElementCallStageLayout
 import io.element.android.call.api.ElementCallVoiceSettings
+import io.element.android.call.api.rtc.MatrixRtcCameraResolution
 import io.element.android.call.test.FakeElementCallController
 import io.element.android.features.callnative.api.NativeCallSettingsChange
 import io.element.android.features.callnative.api.NativeCallSettingsState
@@ -62,6 +65,21 @@ class DefaultNativeCallSettingsTest {
 
         assertThat(controller.microphoneMutedCalls).containsExactly(true)
         assertThat(controller.deafenedCalls).containsExactly(true)
+    }
+
+    @Test
+    fun `Lattice - the layout, the alone timeout and the camera's size are changed through the controller`() = runTest {
+        val controller = FakeElementCallController()
+        val settings = settings(FakeElementCallControllers(controller))
+
+        settings.change(NativeCallSettingsChange.StageLayout(ElementCallStageLayout.EQUAL_GRID))
+        settings.change(NativeCallSettingsChange.AloneTimeout(ElementCallAloneTimeout.NEVER))
+        settings.change(NativeCallSettingsChange.CameraResolution(MatrixRtcCameraResolution.FULL_HD_1080P))
+        runCurrent()
+
+        assertThat(controller.preferences.value.stageLayout).isEqualTo(ElementCallStageLayout.EQUAL_GRID)
+        assertThat(controller.preferences.value.aloneTimeout).isEqualTo(ElementCallAloneTimeout.NEVER)
+        assertThat(controller.preferences.value.cameraResolution).isEqualTo(MatrixRtcCameraResolution.FULL_HD_1080P)
     }
 
     private fun TestScope.settings(controllers: FakeElementCallControllers, isNativeCallEnabled: Boolean = true) = DefaultNativeCallSettings(

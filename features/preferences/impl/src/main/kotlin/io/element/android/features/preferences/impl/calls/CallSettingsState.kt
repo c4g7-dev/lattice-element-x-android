@@ -7,11 +7,25 @@
 
 package io.element.android.features.preferences.impl.calls
 
+import io.element.android.call.api.ElementCallAloneTimeout
+import io.element.android.call.api.ElementCallStageLayout
+import io.element.android.call.api.rtc.MatrixRtcCameraResolution
+
 /** Lattice: the user's own call settings in the app's settings. */
 data class CallSettingsState(
     /** The microphone and deafen every call joins with, the running call's included; null while native calls are off. */
     val voice: CallVoiceState?,
+    /** Lattice: the Calls section; null while native calls are off. */
+    val preferences: CallPreferencesState?,
     val eventSink: (CallSettingsEvent) -> Unit,
+)
+
+/** Lattice: the call's own preferences, outside calls, as the desktop's settings have them. */
+data class CallPreferencesState(
+    val stageLayout: ElementCallStageLayout,
+    /** Null where the app does not leave calls for the user at all. */
+    val aloneTimeout: ElementCallAloneTimeout?,
+    val cameraResolution: MatrixRtcCameraResolution,
 )
 
 data class CallVoiceState(
