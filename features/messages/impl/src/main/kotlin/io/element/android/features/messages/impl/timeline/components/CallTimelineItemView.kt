@@ -123,7 +123,7 @@ internal fun CallTimelineItemView(
             joined = active?.isJoined == true,
             canJoin = timelineRoomInfo.roomCallState.hasPermissionToJoin(),
             // In a room, one person declining does not decline the call for everybody; it only stops it ringing for them.
-            declined = (timelineRoomInfo.isDm && content.state is RtcNotificationState.Declined) || active?.isDeclinedByMe == true,
+            declined = timelineRoomInfo.isDm && content.state is RtcNotificationState.Declined || active?.isDeclinedByMe == true,
             startTs = startTs,
             history = content.history,
         )
