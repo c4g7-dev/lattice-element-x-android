@@ -164,6 +164,15 @@ What differs from upstream Element X Android:
   the `via` of the space's link; with the voice channels of Labs on, a voice channel's row joins its call. Which
   spaces were welcomed is kept in the account data `io.lattice.welcome_seen`, shared with the desktop; on the first
   start of this version every space the user is in counts as welcomed.
+- **Invite links to spaces** (`features/invitelinks`), as on the desktop, through Lattice Server's invite service,
+  which the homeserver's `.well-known/matrix/client` names (`io.lattice.invites`) and which signs the user in with an
+  OpenID token of the homeserver. "Invite people" in a space's menu, and the member list's invite button of a space,
+  open *Invite friends to …*: the user's link to copy or share, how long it lasts, Edit (expiry and uses, remembered
+  for the next link) and a new link; the search hands over to Element's invite by name. Who may invite turns the
+  links on once by inviting the service's helper account; without the service, a public space gives its address
+  (and who may, one is made). "Join with an invite link" in the menu of the Chats and Spaces tabs shows the link's
+  space, then joins it and opens it. Invite links tapped in messages and `lattice://invite?url=…` links open it too.
+  The list of a space's links, revoking them and turning links off are on the desktop only.
 - **Lattice's own ringtone** for incoming calls (Settings → Notifications → Call ringtone; "System default" and
   any other tone can be chosen instead). It is Lattice's own sound, worked out from sine waves by
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
