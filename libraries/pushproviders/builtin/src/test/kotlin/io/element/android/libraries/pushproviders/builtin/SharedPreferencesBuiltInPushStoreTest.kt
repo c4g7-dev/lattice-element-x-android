@@ -46,10 +46,11 @@ class SharedPreferencesBuiltInPushStoreTest : RobolectricTest() {
     fun `the chosen and the advertised servers are kept`() {
         val store = SharedPreferencesBuiltInPushStore(context)
         store.setChosenServerUrl("https://ntfy.sh")
-        store.setAdvertisedServer("aClientSecret", AdvertisedPushServer("https://ntfy.example.org", lastFailureMillis = 1_765_000_000_000))
+        val advertisedServer = AdvertisedPushServer("https://ntfy.example.org", lastFailureMillis = 1_765_000_000_000)
+        store.setAdvertisedServer("aClientSecret", advertisedServer)
         val reopened = SharedPreferencesBuiltInPushStore(context)
         assertThat(reopened.getChosenServerUrl()).isEqualTo("https://ntfy.sh")
-        assertThat(reopened.getAdvertisedServer("aClientSecret")).isEqualTo(AdvertisedPushServer("https://ntfy.example.org", lastFailureMillis = 1_765_000_000_000))
+        assertThat(reopened.getAdvertisedServer("aClientSecret")).isEqualTo(advertisedServer)
         assertThat(reopened.getAdvertisedServer("anotherClientSecret")).isNull()
         reopened.setAdvertisedServer("aClientSecret", null)
         assertThat(SharedPreferencesBuiltInPushStore(context).getAdvertisedServer("aClientSecret")).isNull()
