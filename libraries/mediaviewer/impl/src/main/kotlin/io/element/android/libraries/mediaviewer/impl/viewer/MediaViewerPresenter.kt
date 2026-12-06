@@ -25,6 +25,9 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.features.messages.api.timeline.HtmlConverterProvider
 import io.element.android.features.messages.api.timeline.TextPillificator
+import io.element.android.features.miniplayer.api.MiniPlayer
+import io.element.android.features.miniplayer.api.MiniPlayerSource
+import io.element.android.features.miniplayer.api.MiniPlayerVideo
 import io.element.android.libraries.androidutils.text.safeLinkify
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
@@ -73,6 +76,7 @@ class MediaViewerPresenter(
     private val textPillificator: TextPillificator,
     private val htmlMessageParser: HtmlMessageParser,
     private val featureFlagService: FeatureFlagService,
+    private val miniPlayer: MiniPlayer,
 ) : Presenter<MediaViewerState> {
     @AssistedFactory
     fun interface Factory {
@@ -173,6 +177,17 @@ class MediaViewerPresenter(
                 is MediaViewerEvent.ViewInTimeline -> {
                     mediaBottomSheetState = MediaBottomSheetState.Hidden
                     navigator.onViewInTimelineClick(event.eventId)
+                }
+                is MediaViewerEvent.Minimise -> {
+                    val mediaInfo = event.data.mediaInfo
+                    miniPlayer.play(
+                        MiniPlayerVideo(
+                            source = MiniPlayerSource.Media(event.data.mediaSource, mediaInfo.mimeType, mediaInfo.filename),
+                            title = mediaInfo.caption?.takeIf { it.isNotBlank() } ?: mediaInfo.filename,
+                            roomId = room.roomId,
+                            eventId = event.data.eventId,
+                        )
+                    )
                 }
                 is MediaViewerEvent.Forward -> {
                     mediaBottomSheetState = MediaBottomSheetState.Hidden

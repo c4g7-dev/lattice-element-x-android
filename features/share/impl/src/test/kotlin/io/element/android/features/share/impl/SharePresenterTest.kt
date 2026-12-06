@@ -8,25 +8,35 @@
 
 package io.element.android.features.share.impl
 
+import android.net.Uri
 import app.cash.molecule.RecompositionMode
 import app.cash.molecule.moleculeFlow
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.share.api.ShareIntentData
+import io.element.android.features.share.api.SharedMediaInbox
+import io.element.android.features.share.api.UriToShare
+import io.element.android.features.share.test.FakeSharedMediaInbox
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_MESSAGE
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.tests.testutils.WarmUpRule
+import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
+import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -158,17 +168,114 @@ class SharePresenterTest {
             sendResult.assertions().isCalledOnce()
         }
     }
+
+    @Test
+    fun `present - media shared into one room wait in its tray, and the room is opened`() = runTest {
+        val sendResult = lambdaRecorder<MatrixClient, ShareIntentData, List<RoomId>, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val getClient = lambdaRecorder<SessionId, Result<MatrixClient>> { Result.success(FakeMatrixClient(sessionId = it)) }
+        val inbox = FakeSharedMediaInbox()
+        val presenter = createSharePresenter(
+            shareIntentData = aMediaShare(),
+            matrixClientProvider = FakeMatrixClientProvider { getClient(it) },
+            shareDataSender = FakeShareDataSender(sendResult),
+            sharedMediaInbox = inbox,
+        )
+        moleculeFlow(RecompositionMode.Immediate) {
+            presenter.present()
+        }.test {
+            skipItems(1)
+            presenter.onRoomSelected(A_SESSION_ID_2, listOf(A_ROOM_ID))
+            assertThat(awaitItem().shareAction.isLoading()).isTrue()
+            // Success opens the room, with the media in its tray and the text in its composer.
+            assertThat(awaitItem().shareAction).isEqualTo(AsyncAction.Success(ShareResult(A_SESSION_ID_2, listOf(A_ROOM_ID))))
+            assertThat(inbox.delivered).containsExactly(Triple(A_SESSION_ID_2, A_ROOM_ID, aMediaShare()))
+            sendResult.assertions().isNeverCalled()
+            getClient.assertions().isNeverCalled()
+        }
+    }
+
+    @Test
+    fun `present - media shared into several rooms are sent at once`() = runTest {
+        val sendResult = lambdaRecorder<MatrixClient, ShareIntentData, List<RoomId>, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val inbox = FakeSharedMediaInbox()
+        val presenter = createSharePresenter(
+            shareIntentData = aMediaShare(),
+            shareDataSender = FakeShareDataSender(sendResult),
+            sharedMediaInbox = inbox,
+        )
+        moleculeFlow(RecompositionMode.Immediate) {
+            presenter.present()
+        }.test {
+            skipItems(1)
+            presenter.onRoomSelected(A_SESSION_ID, listOf(A_ROOM_ID, A_ROOM_ID_2))
+            assertThat(awaitItem().shareAction.isLoading()).isTrue()
+            assertThat(awaitItem().shareAction.isSuccess()).isTrue()
+            sendResult.assertions().isCalledOnce().with(any(), value(aMediaShare()), value(listOf(A_ROOM_ID, A_ROOM_ID_2)))
+            assertThat(inbox.delivered).isEmpty()
+        }
+    }
+
+    @Test
+    fun `present - without the attachment tray, media shared into one room are sent at once`() = runTest {
+        val sendResult = lambdaRecorder<MatrixClient, ShareIntentData, List<RoomId>, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val inbox = FakeSharedMediaInbox()
+        val presenter = createSharePresenter(
+            shareIntentData = aMediaShare(),
+            shareDataSender = FakeShareDataSender(sendResult),
+            sharedMediaInbox = inbox,
+            featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.AttachmentTray.key to false)),
+        )
+        moleculeFlow(RecompositionMode.Immediate) {
+            presenter.present()
+        }.test {
+            skipItems(1)
+            presenter.onRoomSelected(A_SESSION_ID, listOf(A_ROOM_ID))
+            assertThat(awaitItem().shareAction.isLoading()).isTrue()
+            assertThat(awaitItem().shareAction.isSuccess()).isTrue()
+            sendResult.assertions().isCalledOnce()
+            assertThat(inbox.delivered).isEmpty()
+        }
+    }
+
+    @Test
+    fun `present - text shared into one room is still sent at once`() = runTest {
+        val sendResult = lambdaRecorder<MatrixClient, ShareIntentData, List<RoomId>, Result<Unit>> { _, _, _ -> Result.success(Unit) }
+        val inbox = FakeSharedMediaInbox()
+        val presenter = createSharePresenter(shareDataSender = FakeShareDataSender(sendResult), sharedMediaInbox = inbox)
+        moleculeFlow(RecompositionMode.Immediate) {
+            presenter.present()
+        }.test {
+            skipItems(1)
+            presenter.onRoomSelected(A_SESSION_ID, listOf(A_ROOM_ID))
+            assertThat(awaitItem().shareAction.isLoading()).isTrue()
+            assertThat(awaitItem().shareAction.isSuccess()).isTrue()
+            sendResult.assertions().isCalledOnce()
+            assertThat(inbox.delivered).isEmpty()
+        }
+    }
+
+    // Uri is not available in JVM tests; one instance, so that the deliveries compare equal.
+    private val aPicture: Uri = mockk()
+
+    private fun aMediaShare() = ShareIntentData.Uris(
+        text = "Holiday pictures",
+        uris = listOf(UriToShare(aPicture, MimeTypes.Jpeg)),
+    )
 }
 
 internal fun TestScope.createSharePresenter(
     shareIntentData: ShareIntentData = ShareIntentData.PlainText(A_MESSAGE),
     matrixClientProvider: FakeMatrixClientProvider = FakeMatrixClientProvider(),
     shareDataSender: ShareDataSender = FakeShareDataSender(),
+    sharedMediaInbox: SharedMediaInbox = FakeSharedMediaInbox(),
+    featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
 ): SharePresenter {
     return SharePresenter(
         shareIntentData = shareIntentData,
         appCoroutineScope = this,
         matrixClientProvider = matrixClientProvider,
         shareDataSender = shareDataSender,
+        sharedMediaInbox = sharedMediaInbox,
+        featureFlagService = featureFlagService,
     )
 }

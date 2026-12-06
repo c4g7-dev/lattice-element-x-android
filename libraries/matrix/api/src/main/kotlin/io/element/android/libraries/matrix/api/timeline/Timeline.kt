@@ -130,6 +130,22 @@ interface Timeline : AutoCloseable {
     ): Result<Unit>
 
     /**
+     * Lattice: as [sendMessage], through the room's send queue as well, with more fields in the event's content, such as
+     * the link previews the sender's app made (MSC4095, `com.beeper.linkpreviews`).
+     *
+     * @param body the message's text, in markdown.
+     * @param htmlBody the message's formatted text, if any.
+     * @param intentionalMentions the users and rooms the message mentions.
+     * @param extraContentJson a JSON object, whose top-level fields are added to the event's content.
+     */
+    suspend fun sendMessageWithExtraContent(
+        body: String,
+        htmlBody: String?,
+        intentionalMentions: List<IntentionalMention>,
+        extraContentJson: String,
+    ): Result<Unit>
+
+    /**
      * Replaces the content of a message, whether it has already been sent or is still local in the send queue.
      *
      * @param eventOrTransactionId the event to edit, identified by its event id once sent or by its transaction id while still local.

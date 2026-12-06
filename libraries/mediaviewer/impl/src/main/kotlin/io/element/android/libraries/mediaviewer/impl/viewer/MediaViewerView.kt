@@ -164,6 +164,14 @@ fun MediaViewerView(
                             onInfoClick = {
                                 state.eventSink(MediaViewerEvent.OpenInfo(currentData))
                             },
+                            onMinimiseClick = if (currentData.mediaInfo.mimeType.isMimeTypeVideo()) {
+                                {
+                                    state.eventSink(MediaViewerEvent.Minimise(currentData))
+                                    onBackClick()
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                     else -> {
@@ -562,6 +570,7 @@ private fun MediaViewerTopBar(
     onShareClick: () -> Unit,
     onSaveClick: () -> Unit,
     onInfoClick: () -> Unit,
+    onMinimiseClick: (() -> Unit)? = null,
 ) {
     val downloadedMedia by data.downloadedMedia
     val actionsEnabled = downloadedMedia.isSuccess()
@@ -605,6 +614,15 @@ private fun MediaViewerTopBar(
         ),
         navigationIcon = { BackButton(onClick = onBackClick) },
         actions = {
+            // Lattice: the video plays on in the mini player, over the app.
+            if (onMinimiseClick != null) {
+                IconButton(onClick = onMinimiseClick) {
+                    Icon(
+                        imageVector = CompoundIcons.Collapse(),
+                        contentDescription = stringResource(id = R.string.screen_media_viewer_minimise),
+                    )
+                }
+            }
             IconButton(
                 onClick = onShareClick,
                 enabled = actionsEnabled,

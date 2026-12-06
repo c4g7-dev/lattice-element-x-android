@@ -89,6 +89,24 @@ class FakeTimeline(
         sendMessageLambda(body, htmlBody, intentionalMentions, msgType, asPlainText)
     }
 
+    var sendMessageWithExtraContentLambda: (
+        body: String,
+        htmlBody: String?,
+        intentionalMentions: List<IntentionalMention>,
+        extraContentJson: String,
+    ) -> Result<Unit> = { _, _, _, _ ->
+        lambdaError()
+    }
+
+    override suspend fun sendMessageWithExtraContent(
+        body: String,
+        htmlBody: String?,
+        intentionalMentions: List<IntentionalMention>,
+        extraContentJson: String,
+    ): Result<Unit> = simulateLongTask {
+        sendMessageWithExtraContentLambda(body, htmlBody, intentionalMentions, extraContentJson)
+    }
+
     var redactEventLambda: (eventOrTransactionId: EventOrTransactionId, reason: String?) -> Result<Unit> = { _, _ ->
         lambdaError()
     }

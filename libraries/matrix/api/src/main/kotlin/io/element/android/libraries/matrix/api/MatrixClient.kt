@@ -348,6 +348,15 @@ interface MatrixClient : ClientUrlContentFetcher {
     suspend fun uploadMedia(mimeType: String, data: ByteArray, progressCallback: ProgressCallback? = null): Result<String>
 
     /**
+     * Lattice: the homeserver's preview of a web page, `GET /_matrix/client/v1/media/preview_url`: the page's OpenGraph
+     * data, its picture copied to the homeserver's media repository (`og:image` is an `mxc://` URI).
+     *
+     * @param url the page.
+     * @return the preview, a JSON object, or null if the homeserver has none.
+     */
+    suspend fun getUrlPreview(url: String): Result<String?>
+
+    /**
      * Returns the latest [RoomInfo] of a room, if known to the client, or `null` if the room is unknown.
      */
     suspend fun getRoomInfo(roomId: RoomId): Result<RoomInfo?>

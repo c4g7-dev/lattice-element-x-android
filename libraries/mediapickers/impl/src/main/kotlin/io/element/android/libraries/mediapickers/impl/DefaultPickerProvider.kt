@@ -25,6 +25,7 @@ import io.element.android.libraries.mediapickers.api.PickerLauncher
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.mediapickers.api.PickerType
 import java.io.File
+import java.util.UUID
 
 @ContributesBinding(AppScope::class)
 class DefaultPickerProvider(
@@ -148,7 +149,7 @@ class DefaultPickerProvider(
             val tmpFile = remember { getTemporaryFile("photo.jpg") }
             val tmpFileUri = remember(tmpFile) { getTemporaryUri(tmpFile) }
             rememberPickerLauncher(type = PickerType.Camera.Photo(tmpFileUri)) { success ->
-                onResult(if (success) tmpFileUri else null)
+                onResult(if (success) keepCapture(tmpFile) else null)
             }
         }
     }
@@ -166,7 +167,7 @@ class DefaultPickerProvider(
             val tmpFileUri = remember(tmpFile) { getTemporaryUri(tmpFile) }
             rememberPickerLauncher(type = PickerType.Camera.Video(tmpFileUri)) { success ->
                 // Execute callback
-                onResult(if (success) tmpFileUri else null)
+                onResult(if (success) keepCapture(tmpFile) else null)
             }
         }
     }
@@ -175,6 +176,15 @@ class DefaultPickerProvider(
         filename: String,
     ): File {
         return File(context.cacheDir, filename)
+    }
+
+    /**
+     * Lattice: the camera always writes into the same file, so each capture is moved to a file of its own: several can
+     * then wait in the attachment tray together, and removing one does not delete another.
+     */
+    private fun keepCapture(file: File): Uri {
+        val kept = File(file.parentFile, "${file.nameWithoutExtension}-${UUID.randomUUID()}.${file.extension}")
+        return getTemporaryUri(if (file.renameTo(kept)) kept else file)
     }
 
     private fun getTemporaryUri(

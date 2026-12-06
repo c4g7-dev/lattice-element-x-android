@@ -10,6 +10,7 @@ package io.element.android.libraries.mediaupload.impl
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.ThumbnailInfo
+import io.element.android.libraries.mediaupload.api.EncryptedAttachment
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean

@@ -15,10 +15,13 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.features.share.api.ShareIntentData
+import io.element.android.features.share.api.SharedMediaInbox
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.runCatchingUpdatingState
 import io.element.android.libraries.di.annotations.AppCoroutineScope
+import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -32,6 +35,8 @@ class SharePresenter(
     private val appCoroutineScope: CoroutineScope,
     private val matrixClientProvider: MatrixClientProvider,
     private val shareDataSender: ShareDataSender,
+    private val sharedMediaInbox: SharedMediaInbox,
+    private val featureFlagService: FeatureFlagService,
 ) : Presenter<ShareState> {
     @AssistedFactory
     fun interface Factory {
@@ -47,11 +52,23 @@ class SharePresenter(
         if (shareActionState.value.isLoading()) return
         appCoroutineScope.launch {
             suspend {
-                val client = matrixClientProvider.getOrRestore(sessionId).getOrThrow()
-                shareDataSender.send(client, shareIntentData, roomIds).getOrThrow()
+                val roomId = roomIds.singleOrNull()
+                val media = shareIntentData as? ShareIntentData.Uris
+                if (roomId != null && media != null && waitsInTray(media)) {
+                    // Lattice: into a single room, the media wait in its attachment tray and the text in its composer,
+                    // to be sent with the user's own text. The room is opened once this succeeds.
+                    sharedMediaInbox.deliver(sessionId, roomId, media)
+                } else {
+                    val client = matrixClientProvider.getOrRestore(sessionId).getOrThrow()
+                    shareDataSender.send(client, shareIntentData, roomIds).getOrThrow()
+                }
                 ShareResult(sessionId = sessionId, roomIds = roomIds)
             }.runCatchingUpdatingState(shareActionState)
         }
+    }
+
+    private suspend fun waitsInTray(media: ShareIntentData.Uris): Boolean {
+        return media.uris.isNotEmpty() && featureFlagService.isFeatureEnabled(FeatureFlags.AttachmentTray)
     }
 
     @Composable

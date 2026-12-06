@@ -20,10 +20,12 @@ import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.preferences.api.store.LinkPreviewSettings
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.File
 
@@ -47,6 +49,9 @@ class DefaultSessionPreferencesStore(
     private val skipSessionVerification = booleanPreferencesKey("skipSessionVerification")
     private val compressImages = booleanPreferencesKey("compressMedia")
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
+    private val showLinkPreviews = booleanPreferencesKey("latticeShowLinkPreviews")
+    private val onlySenderLinkPreviewsInEncryptedRooms = booleanPreferencesKey("latticeOnlySenderLinkPreviewsInEncryptedRooms")
+    private val sendLinkPreviews = booleanPreferencesKey("latticeSendLinkPreviews")
 
     private val dataStoreFile = storeFile(context, sessionId)
     private val store = PreferenceDataStoreFactory.create(
@@ -93,6 +98,23 @@ class DefaultSessionPreferencesStore(
     override suspend fun setVideoCompressionPreset(preset: VideoCompressionPreset) = update(compressMediaPreset, preset.name)
     override fun getVideoCompressionPreset(): Flow<VideoCompressionPreset> = get(compressMediaPreset) { VideoCompressionPreset.STANDARD.name }
         .map { tryOrNull { VideoCompressionPreset.valueOf(it) } ?: VideoCompressionPreset.STANDARD }
+
+    override suspend fun setLinkPreviewSettings(settings: LinkPreviewSettings) {
+        store.edit { prefs ->
+            prefs[showLinkPreviews] = settings.showPreviews
+            prefs[onlySenderLinkPreviewsInEncryptedRooms] = settings.onlySenderPreviewsInEncryptedRooms
+            prefs[sendLinkPreviews] = settings.sendPreviews
+        }
+    }
+
+    override fun getLinkPreviewSettings(): Flow<LinkPreviewSettings> = store.data.map { prefs ->
+        val defaults = LinkPreviewSettings()
+        LinkPreviewSettings(
+            showPreviews = prefs[showLinkPreviews] ?: defaults.showPreviews,
+            onlySenderPreviewsInEncryptedRooms = prefs[onlySenderLinkPreviewsInEncryptedRooms] ?: defaults.onlySenderPreviewsInEncryptedRooms,
+            sendPreviews = prefs[sendLinkPreviews] ?: defaults.sendPreviews,
+        )
+    }.distinctUntilChanged()
 
     override suspend fun clear() {
         dataStoreFile.safeDelete()

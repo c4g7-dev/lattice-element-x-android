@@ -15,5 +15,7 @@ android {
 
 dependencies {
     implementation(projects.features.share.api)
+    implementation(projects.libraries.matrix.api)
+    implementation(libs.coroutines.core)
     implementation(projects.tests.testutils)
 }

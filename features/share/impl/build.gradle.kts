@@ -32,6 +32,7 @@ dependencies {
     implementation(projects.libraries.architecture)
     implementation(projects.libraries.matrix.api)
     implementation(projects.libraries.designsystem)
+    implementation(projects.libraries.featureflag.api)
     implementation(projects.libraries.mediaupload.api)
     implementation(projects.libraries.roomselect.api)
     implementation(projects.services.appnavstate.api)
@@ -39,6 +40,8 @@ dependencies {
     api(projects.features.share.api)
 
     testCommonDependencies(libs, true)
+    testImplementation(projects.features.share.test)
+    testImplementation(projects.libraries.featureflag.test)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.mediaupload.test)
     testImplementation(projects.libraries.roomselect.test)
