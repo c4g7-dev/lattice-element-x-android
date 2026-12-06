@@ -21,6 +21,10 @@ class BundledPictureTest {
         assertThat(BundledPicture.read("""{"version":"26.11.1-intercom.20","file":"a.PNG","alt":"\"Got it\" \\ done\n"}""")?.alt)
             .isEqualTo("\"Got it\" \\ done")
         assertThat(BundledPicture.read("""{"version":"26.11.1-intercom.20","file":"a.webp"}""")?.alt).isEmpty()
+        // The label of the versions from 26.11.1-lattice.21 on.
+        assertThat(BundledPicture.read("""{"version":"26.11.1-lattice.21","file":"a.png","alt":"A"}"""))
+            .isEqualTo(BundledPicture("26.11.1-lattice.21", "a.png", "A"))
+        assertThat(BundledPicture("26.11.1-lattice.21", "a.png", "A").forRelease("26.11.1-intercom.21")).isNull()
     }
 
     @Test
@@ -32,6 +36,7 @@ class BundledPictureTest {
             """{"version":"26.11.1-intercom.20"}""",
             """{"version":"26.11.1","file":"a.png","alt":""}""",
             """{"version":"latest","file":"a.png","alt":""}""",
+            """{"version":"26.11.1-element.21","file":"a.png","alt":""}""",
             """{"version":"26.11.1-intercom.20","file":"../secrets.png","alt":""}""",
             """{"version":"26.11.1-intercom.20","file":"brand/lattice.png","alt":""}""",
             """{"version":"26.11.1-intercom.20","file":"logo.svg","alt":""}""",

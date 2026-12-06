@@ -23,7 +23,9 @@ import io.element.android.features.intercomupdate.impl.logic.ApkInfoReader
 import io.element.android.features.intercomupdate.impl.logic.ApkVerifier
 import io.element.android.features.intercomupdate.impl.logic.FeedAnswer
 import io.element.android.features.intercomupdate.impl.logic.GitHubRelease
+import io.element.android.features.intercomupdate.impl.logic.InterComVersion
 import io.element.android.features.intercomupdate.impl.logic.OnFound
+import io.element.android.features.intercomupdate.impl.logic.ReleaseNote
 import io.element.android.features.intercomupdate.impl.logic.ReleaseSelector
 import io.element.android.features.intercomupdate.impl.logic.Sha256
 import io.element.android.features.intercomupdate.impl.logic.UpdateCandidate
@@ -185,13 +187,28 @@ class DefaultInterComUpdater(
         // Versions before this one did not record what ran: a release they stored and that now runs is the update.
         val isUpdate = last in 1 until current || last == 0L && known != null && known.versionCode <= current
         if (isUpdate) {
-            val notes = known?.history().orEmpty().filter { it.versionCode in last + 1..current }
+            val history = known?.history().orEmpty()
+            // Updated through a bridge: the notes kept are the bridge's, written for the versions it was made for, so
+            // this release's own are taken from the list of releases.
+            val notes = if (isBridge(history, current)) emptyList() else history.filter { it.versionCode in last + 1..current }
             when {
                 notes.isNotEmpty() -> store.setWhatsNew(WhatsNew(buildMeta.versionName, current, notes))
                 last > 0 -> store.setWhatsNewSince(last)
             }
         }
         store.setLastRunVersionCode(current)
+    }
+
+    /**
+     * Whether [notes] have the running release's version code under the other label: those of a bridge, which an
+     * install up to 26.11.1-intercom.20 found (`26.11.1-intercom.21`) and which installed this release
+     * (`26.11.1-lattice.21`).
+     */
+    private fun isBridge(notes: List<ReleaseNote>, current: Long): Boolean {
+        val running = InterComVersion.parse(buildMeta.versionName)?.label ?: return false
+        return notes.any { note ->
+            note.versionCode == current && InterComVersion.parse(note.versionName)?.label.let { it != null && it != running }
+        }
     }
 
     /** After an update that this app did not make itself, its notes come from the list of releases. */

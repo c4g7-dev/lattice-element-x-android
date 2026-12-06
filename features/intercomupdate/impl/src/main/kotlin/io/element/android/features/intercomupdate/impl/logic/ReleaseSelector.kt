@@ -53,11 +53,12 @@ object ReleaseSelector {
     }
 
     /**
-     * The newest release of InterCom for Android that is newer than [currentVersionCode], or null.
+     * The newest release of Lattice for Android that is newer than [currentVersionCode], or null.
      *
-     * Only tags `android-v<version>` count, which leaves out the desktop's releases (`v<version>`) of the same
-     * repository. Drafts never count, pre-releases only with [includePrereleases]. A release must carry the
-     * arm64-v8a APK and something to check it against.
+     * Only tags `android-v<version>` count, of either label, which leaves out the desktop's releases (`v<version>`) of
+     * the same repository; of a release and its bridge (the same revision labelled `intercom`), the release. Drafts
+     * never count, pre-releases only with [includePrereleases]. A release must carry the arm64-v8a APK and something
+     * to check it against.
      */
     fun select(
         releases: List<GitHubRelease>,
@@ -85,6 +86,7 @@ object ReleaseSelector {
     /**
      * The notes of the Android releases above [afterVersionCode] and up to [upToVersionCode], newest first: what an
      * update from the one to the other brings. Releases without notes are left out, and at most [MAX_NOTES] are kept.
+     * Of a release and its bridge, which have the same version code, the release's are kept.
      */
     fun notes(
         releases: List<GitHubRelease>,
@@ -98,7 +100,7 @@ object ReleaseSelector {
             .mapNotNull { release -> InterComVersion.parseTag(release.tagName)?.let { it to release } }
             .filter { (version, _) -> version.versionCode() in afterVersionCode + 1..upToVersionCode }
             .sortedByDescending { it.first }
-            .distinctBy { it.first }
+            .distinctBy { it.first.versionCode() }
             .map { (version, release) ->
                 ReleaseNote(
                     versionName = version.name,
@@ -117,9 +119,10 @@ object ReleaseSelector {
     const val MAX_NOTE_LENGTH = 6000
 
     /**
-     * The names a release's APK may have, the preferred first. A release from 26.11.1-intercom.15 on carries the same
-     * file under both: `Lattice-Android-…`, and `InterCom-Android-…`, the only name 26.11.1-intercom.14 and older
-     * look for, which is also the one its `android-update.json` states. Older releases have the second alone.
+     * The names a release's APK may have, the preferred first. The releases from 26.11.1-intercom.15 to .20 carry the
+     * same file under both: `Lattice-Android-…`, and `InterCom-Android-…`, the only name 26.11.1-intercom.14 and older
+     * look for, which is also the one their `android-update.json` states. Older releases have the second alone. The
+     * releases labelled `lattice` have the first alone; their bridges the second, as the versions they are for know.
      */
     fun apkNames(version: InterComVersion) = listOf(
         "Lattice-Android-${version.name}-$ABI.apk",
