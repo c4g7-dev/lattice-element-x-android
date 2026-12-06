@@ -335,6 +335,7 @@ class MessageComposerPresenterSlashCommandTest {
         insertedContentCopier = { uri -> InsertedContent { InsertedContentCopy(uri, null) } },
         sharedMediaInbox = FakeSharedMediaInbox(),
         attachmentTrays = ComposerAttachmentTrays(),
+        linkPreviewBundler = { _, _, _ -> null },
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = EmptyGetRecentEmojis,
         addRecentEmoji = { Result.success(Unit) },

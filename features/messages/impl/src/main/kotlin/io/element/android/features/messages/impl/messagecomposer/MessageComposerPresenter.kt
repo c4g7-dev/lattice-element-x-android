@@ -39,6 +39,7 @@ import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
 import io.element.android.features.messages.impl.draft.ComposerDraftService
+import io.element.android.features.messages.impl.linkpreview.LinkPreviewBundler
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
@@ -122,10 +123,16 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
+
+/** Lattice: how long a message may wait for its links' previews before it is sent without them. */
+internal val LINK_PREVIEWS_SEND_BUDGET = 3.seconds
 
 @Suppress("LargeClass")
 @AssistedInject
@@ -164,6 +171,7 @@ class MessageComposerPresenter(
     private val insertedContentCopier: InsertedContentCopier,
     private val sharedMediaInbox: SharedMediaInbox,
     attachmentTrays: ComposerAttachmentTrays,
+    private val linkPreviewBundler: LinkPreviewBundler,
     emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
     getRecentEmojis: GetRecentEmojis,
     private val addRecentEmoji: AddRecentEmoji,
@@ -178,6 +186,9 @@ class MessageComposerPresenter(
     }
 
     private val isInThread = threadRoot != null
+
+    // Lattice: the messages go out in the order they were sent, while the previews of one of them are made.
+    private val sendOrder = Mutex()
     private val mediaSender = mediaSenderFactory.create(timelineMode = timelineController.mainTimelineMode())
 
     private val cameraPermissionPresenter = permissionsPresenterFactory.create(Manifest.permission.CAMERA)
@@ -570,6 +581,17 @@ class MessageComposerPresenter(
         }
     }
 
+    /**
+     * Lattice: the previews of the message's links, to be sent with it (MSC4095), if they are made in time. Not in a
+     * thread, nor for a reply or an edit: the SDK's sender of extra content does not keep a message's relation.
+     */
+    private suspend fun linkPreviewsFor(body: String, htmlBody: String?): String? {
+        if (isInThread) return null
+        return withTimeoutOrNull(LINK_PREVIEWS_SEND_BUDGET) {
+            linkPreviewBundler.bundleFor(body, htmlBody, isEncrypted = room.info().isEncrypted != false)
+        }
+    }
+
     private fun CoroutineScope.sendMessage(
         markdownTextEditorState: MarkdownTextEditorState,
         richTextEditorState: RichTextEditorState,
@@ -638,46 +660,60 @@ class MessageComposerPresenter(
 
         // Reset composer right away
         resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = capturedMode is MessageComposerMode.Edit)
-        when (capturedMode) {
-            is MessageComposerMode.Attachment,
-            is MessageComposerMode.Normal -> timelineController.invokeOnCurrentTimeline {
-                sendMessage(
-                    body = message.markdown,
-                    htmlBody = message.html,
-                    intentionalMentions = message.intentionalMentions
-                )
-            }
-            is MessageComposerMode.Edit -> {
-                timelineController.invokeOnCurrentTimeline {
-                    // First try to edit the message in the current timeline
-                    editMessage(capturedMode.eventOrTransactionId, message.markdown, message.html, message.intentionalMentions)
-                        .onFailure { cause ->
-                            val eventId = capturedMode.eventOrTransactionId.eventId
-                            if (cause is TimelineException.EventNotFound && eventId != null) {
-                                // if the event is not found in the timeline, try to edit the message directly
-                                room.editMessage(eventId, message.markdown, message.html, message.intentionalMentions)
-                            }
+        sendOrder.withLock {
+            when (capturedMode) {
+                is MessageComposerMode.Attachment,
+                is MessageComposerMode.Normal -> {
+                    val linkPreviews = linkPreviewsFor(message.markdown, message.html)
+                    timelineController.invokeOnCurrentTimeline {
+                        if (linkPreviews != null) {
+                            sendMessageWithExtraContent(
+                                body = message.markdown,
+                                htmlBody = message.html,
+                                intentionalMentions = message.intentionalMentions,
+                                extraContentJson = linkPreviews,
+                            )
+                        } else {
+                            sendMessage(
+                                body = message.markdown,
+                                htmlBody = message.html,
+                                intentionalMentions = message.intentionalMentions
+                            )
                         }
+                    }
                 }
-            }
-            is MessageComposerMode.EditCaption -> {
-                timelineController.invokeOnCurrentTimeline {
-                    editCaption(
-                        capturedMode.eventOrTransactionId,
-                        caption = message.markdown,
-                        formattedCaption = message.html
-                    )
+                is MessageComposerMode.Edit -> {
+                    timelineController.invokeOnCurrentTimeline {
+                        // First try to edit the message in the current timeline
+                        editMessage(capturedMode.eventOrTransactionId, message.markdown, message.html, message.intentionalMentions)
+                            .onFailure { cause ->
+                                val eventId = capturedMode.eventOrTransactionId.eventId
+                                if (cause is TimelineException.EventNotFound && eventId != null) {
+                                    // if the event is not found in the timeline, try to edit the message directly
+                                    room.editMessage(eventId, message.markdown, message.html, message.intentionalMentions)
+                                }
+                            }
+                    }
                 }
-            }
-            is MessageComposerMode.Reply -> {
-                timelineController.invokeOnCurrentTimeline {
-                    with(capturedMode) {
-                        replyMessage(
-                            body = message.markdown,
-                            htmlBody = message.html,
-                            intentionalMentions = message.intentionalMentions,
-                            repliedToEventId = eventId,
+                is MessageComposerMode.EditCaption -> {
+                    timelineController.invokeOnCurrentTimeline {
+                        editCaption(
+                            capturedMode.eventOrTransactionId,
+                            caption = message.markdown,
+                            formattedCaption = message.html
                         )
+                    }
+                }
+                is MessageComposerMode.Reply -> {
+                    timelineController.invokeOnCurrentTimeline {
+                        with(capturedMode) {
+                            replyMessage(
+                                body = message.markdown,
+                                htmlBody = message.html,
+                                intentionalMentions = message.intentionalMentions,
+                                repliedToEventId = eventId,
+                            )
+                        }
                     }
                 }
             }

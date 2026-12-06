@@ -46,4 +46,7 @@
         <item quantity="one">%1$d person in the call</item>
         <item quantity="other">%1$d people in the call</item>
     </plurals>
+    <!-- Lattice: link preview cards. -->
+    <string name="screen_room_link_preview_hide">Hide the preview</string>
+    <string name="screen_room_link_preview_play">Play the video</string>
 </resources>
