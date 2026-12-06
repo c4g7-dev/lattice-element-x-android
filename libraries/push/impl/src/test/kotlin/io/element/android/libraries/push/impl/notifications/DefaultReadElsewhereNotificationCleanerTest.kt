@@ -60,7 +60,7 @@ internal val A_LOCAL_SENDER = A_USER_ID_2
 /** A sender on another server. */
 internal val A_REMOTE_SENDER = UserId("@carol:remote.org")
 
-class ReadElsewhereNotificationCleanerTest : RobolectricTest() {
+class DefaultReadElsewhereNotificationCleanerTest : RobolectricTest() {
     @Test
     fun `the room is not up to date when its latest event is older than the notified one`() {
         assertThat(aRemoteLatestEvent(timestamp = A_NOTIFIED_TIMESTAMP - 1).isAtLeastAsNewAs(aNotifiedEvent())).isFalse()
@@ -266,15 +266,15 @@ class ReadElsewhereNotificationCleanerTest : RobolectricTest() {
         notifications: List<StatusBarNotification> = emptyList(),
         notificationsProvider: (SessionId) -> List<StatusBarNotification> = { notifications },
         notificationCleaner: FakeNotificationCleaner = FakeNotificationCleaner(),
-    ) = createReadElsewhereNotificationCleaner(notificationsProvider, notificationCleaner)
+    ) = createDefaultReadElsewhereNotificationCleaner(notificationsProvider, notificationCleaner)
 }
 
 private fun aNotifiedEvent(senderId: UserId? = A_LOCAL_SENDER) = NotifiedEvent(timestamp = A_NOTIFIED_TIMESTAMP, senderId = senderId)
 
-internal fun createReadElsewhereNotificationCleaner(
+internal fun createDefaultReadElsewhereNotificationCleaner(
     notificationsProvider: (SessionId) -> List<StatusBarNotification> = { emptyList() },
     notificationCleaner: FakeNotificationCleaner = FakeNotificationCleaner(),
-) = ReadElsewhereNotificationCleaner(
+) = DefaultReadElsewhereNotificationCleaner(
     notificationCleaner = lazyOf(notificationCleaner),
     activeNotificationsProvider = FakeActiveNotificationsProvider(getNotificationsForSessionResult = notificationsProvider),
 )
