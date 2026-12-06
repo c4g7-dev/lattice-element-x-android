@@ -213,6 +213,16 @@ class DefaultBuiltInPushRegistrar(
         "it ended the subscription at once: ${e.javaClass.simpleName}"
     }
 
+    private suspend fun unregisterPusher(matrixClient: MatrixClient, registration: BuiltInPushRegistration): Result<Unit> {
+        val endpoint = registration.endpoint
+        val gateway = registration.gateway
+        if (endpoint == null || gateway == null) {
+            // The homeserver never accepted this subscription.
+            return Result.success(Unit)
+        }
+        return pusherSubscriber.unregisterPusher(matrixClient, endpoint, gateway)
+    }
+
     /**
      * As the UnifiedPush receiver does, except that an ntfy server is known to be its own gateway when it can't be asked.
      */
