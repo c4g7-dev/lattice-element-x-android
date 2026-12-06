@@ -21,6 +21,9 @@ sealed interface MediaViewerEvent {
     data class ViewInTimeline(val eventId: EventId) : MediaViewerEvent
     data class Forward(val eventId: EventId) : MediaViewerEvent
     data class OpenInfo(val data: MediaViewerPageData.MediaViewerData) : MediaViewerEvent
+
+    /** Lattice: plays the video on in the mini player, over the app, once the viewer is closed. */
+    data class Minimise(val data: MediaViewerPageData.MediaViewerData) : MediaViewerEvent
     data class ConfirmDelete(
         val eventId: EventId,
         val data: MediaViewerPageData.MediaViewerData,

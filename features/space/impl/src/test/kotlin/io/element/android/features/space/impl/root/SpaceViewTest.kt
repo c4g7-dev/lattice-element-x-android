@@ -21,7 +21,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import io.element.android.features.createroom.api.CreateRoomEntryPoint
+import io.element.android.features.space.impl.R
+import io.element.android.features.space.impl.welcome.SpaceWelcomeEvent
+import io.element.android.features.space.impl.welcome.aSpaceWelcomeChannel
+import io.element.android.features.space.impl.welcome.aSpaceWelcomeState
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
@@ -36,10 +41,12 @@ import io.element.android.libraries.previewutils.room.aSpaceRoom
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
 import io.element.android.tests.testutils.EnsureNeverCalledWithParam
+import io.element.android.tests.testutils.EnsureNeverCalledWithTwoParams
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.ensureCalledOnceWithParam
+import io.element.android.tests.testutils.ensureCalledOnceWithTwoParams
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.pressBack
 import io.element.android.tests.testutils.pressBackKey
@@ -330,6 +337,45 @@ class SpaceViewTest : RobolectricTest() {
         clickOn(CommonStrings.action_add_existing_rooms)
         onAddRoomClick.assertions().isCalledOnce()
     }
+
+    @Config(qualifiers = "h1024dp")
+    @Test
+    fun `Lattice - the welcome screen lists its channels, a tap on one opens it, Got it closes it`() = runAndroidComposeUiTest {
+        val welcomeEvents = EventsRecorder<SpaceWelcomeEvent>()
+        setSpaceView(
+            aSpaceState(
+                hasMoreToLoad = false,
+                welcomeState = aSpaceWelcomeState(eventSink = welcomeEvents),
+            ),
+        )
+        onNodeWithText("Welcome to A Space!").assertExists()
+        onNodeWithText("Say hello").performClick()
+        clickOn(R.string.lattice_space_welcome_got_it)
+        // The sheet slides away first.
+        waitForIdle()
+        welcomeEvents.assertList(
+            listOf(
+                SpaceWelcomeEvent.OpenChannel(RoomId("!hello:example.org")),
+                SpaceWelcomeEvent.Dismiss,
+            )
+        )
+    }
+
+    @Test
+    fun `Lattice - a channel joined from the welcome screen is opened, and the welcome screen told so`() = runAndroidComposeUiTest {
+        val welcomeEvents = EventsRecorder<SpaceWelcomeEvent>()
+        val channel = aSpaceWelcomeChannel()
+        ensureCalledOnceWithTwoParams<RoomId, List<String>>(channel.roomId, listOf("example.org")) {
+            setSpaceView(
+                aSpaceState(
+                    hasMoreToLoad = false,
+                    welcomeState = aSpaceWelcomeState(isShown = false, channelToOpen = channel, eventSink = welcomeEvents),
+                ),
+                onWelcomeChannelClick = it,
+            )
+        }
+        welcomeEvents.assertSingle(SpaceWelcomeEvent.ChannelOpened)
+    }
 }
 
 private fun AndroidComposeUiTest<ComponentActivity>.setSpaceView(
@@ -343,6 +389,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setSpaceView(
     onCreateRoomClick: () -> Unit = EnsureNeverCalled(),
     onAddRoomClick: () -> Unit = EnsureNeverCalled(),
     onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit = EnsureNeverCalledWithParam(),
+    onWelcomeChannelClick: (RoomId, List<String>) -> Unit = EnsureNeverCalledWithTwoParams(),
     acceptDeclineInviteView: @Composable () -> Unit = {},
 ) {
     setContent {
@@ -358,6 +405,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setSpaceView(
             acceptDeclineInviteView = acceptDeclineInviteView,
             onCreateRoomClick = onCreateRoomClick,
             onCreateChannelClick = onCreateChannelClick,
+            onWelcomeChannelClick = onWelcomeChannelClick,
         )
     }
 }

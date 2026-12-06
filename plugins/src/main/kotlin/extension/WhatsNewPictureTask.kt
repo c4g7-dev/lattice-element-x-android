@@ -33,7 +33,7 @@ import org.gradle.work.DisableCachingByDefault
  */
 @DisableCachingByDefault(because = "Copies one picture")
 abstract class WhatsNewPictureTask : DefaultTask() {
-    /** e.g. `26.11.1-intercom.20`. */
+    /** e.g. `26.11.1-lattice.21`. */
     @get:Input
     abstract val versionName: Property<String>
 

@@ -38,7 +38,13 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.matrix.richtexteditor)
     implementation(projects.libraries.previewutils)
+    // Lattice: a space's welcome screen, seen once per account.
+    implementation(projects.libraries.preferences.api)
+    implementation(projects.services.toolbox.api)
+    implementation(libs.androidx.datastore.preferences)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)
+    testImplementation(projects.services.toolbox.test)
+    testImplementation(libs.serialization.json)
 }

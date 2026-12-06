@@ -12,6 +12,8 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.tooling.preview.datasource.LoremIpsum
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
 import io.element.android.features.invite.api.acceptdecline.anAcceptDeclineInviteState
+import io.element.android.features.space.impl.welcome.SpaceWelcomeState
+import io.element.android.features.space.impl.welcome.aSpaceWelcomeState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
@@ -99,6 +101,7 @@ fun aSpaceState(
     removeRoomsAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
     showChannels: Boolean = false,
     voiceChannels: VoiceChannelsState = VoiceChannelsState.Disabled,
+    welcomeState: SpaceWelcomeState = aSpaceWelcomeState(welcome = null),
     eventSink: (SpaceEvent) -> Unit = { },
 ) = SpaceState(
     spaceInfo = spaceInfo,
@@ -116,6 +119,7 @@ fun aSpaceState(
     removeRoomsAction = removeRoomsAction,
     showChannels = showChannels,
     voiceChannels = voiceChannels,
+    welcomeState = welcomeState,
     eventSink = eventSink,
 )
 

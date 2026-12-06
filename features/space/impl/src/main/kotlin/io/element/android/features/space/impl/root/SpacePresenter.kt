@@ -27,6 +27,7 @@ import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
 import io.element.android.features.invite.api.toInviteData
+import io.element.android.features.space.impl.welcome.SpaceWelcomeState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.mapState
@@ -84,6 +85,7 @@ class SpacePresenter(
     private val featureFlagService: FeatureFlagService,
     private val elementCallEntryPoint: ElementCallEntryPoint,
     private val voiceChannelsSource: VoiceChannelsSource,
+    private val welcomePresenter: Presenter<SpaceWelcomeState>,
 ) : Presenter<SpaceState> {
     private var children by mutableStateOf<ImmutableList<SpaceRoom>>(persistentListOf())
 
@@ -169,6 +171,7 @@ class SpacePresenter(
         }
 
         val acceptDeclineInviteState = acceptDeclineInvitePresenter.present()
+        val welcomeState = welcomePresenter.present()
 
         suspend fun exitManageMode(shouldReset: Boolean) {
             isManageMode = false
@@ -278,6 +281,7 @@ class SpacePresenter(
             removeRoomsAction = removeRoomsAction,
             showChannels = showChannels,
             voiceChannels = voiceChannels,
+            welcomeState = welcomeState,
             eventSink = ::handleEvent,
         )
     }

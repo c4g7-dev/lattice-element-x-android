@@ -33,6 +33,8 @@ import io.element.android.features.knockrequests.api.banner.KnockRequestsBannerR
 import io.element.android.features.messages.impl.actionlist.ActionListPresenter
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemActionPostProcessor
 import io.element.android.features.messages.impl.attachments.Attachment
+import io.element.android.features.messages.impl.linkpreview.LocalTimelineLinkPreviews
+import io.element.android.features.messages.impl.linkpreview.TimelineLinkPreviews
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerPresenter
 import io.element.android.features.messages.impl.messagecomposer.composerEmojiPickerContent
@@ -103,6 +105,7 @@ class MessagesNode(
     private val knockRequestsBannerRenderer: KnockRequestsBannerRenderer,
     private val roomMemberModerationRenderer: RoomMemberModerationRenderer,
     private val eventContentValidationCache: EventContentValidationCache,
+    private val timelineLinkPreviews: TimelineLinkPreviews,
     private val emojiPickerRenderer: EmojiPickerRenderer,
     private val timelineController: TimelineController,
 ) : Node(buildContext, plugins = plugins), MessagesNavigator, TimelineSelectionOwner {
@@ -274,6 +277,7 @@ class MessagesNode(
         CompositionLocalProvider(
             LocalTimelineItemPresenterFactories provides timelineItemPresenterFactories,
             LocalEventContentValidationState provides eventContentValidationCache,
+            LocalTimelineLinkPreviews provides timelineLinkPreviews,
         ) {
             val state = presenter.present()
 

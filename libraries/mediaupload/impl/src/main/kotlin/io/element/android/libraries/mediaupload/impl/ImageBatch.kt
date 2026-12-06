@@ -8,6 +8,7 @@
 package io.element.android.libraries.mediaupload.impl
 
 import io.element.android.libraries.matrix.api.media.ImageInfo
+import io.element.android.libraries.mediaupload.api.EncryptedAttachment
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
@@ -15,12 +16,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * InterCom: the pictures chosen together are sent as one batch, each an ordinary `m.image` message that carries
@@ -101,41 +96,6 @@ object ImageBatch {
                 put("iv", encryption.iv)
                 putJsonObject("hashes") { put("sha256", encryption.sha256) }
             }
-        }
-    }
-}
-
-/**
- * A file encrypted as an attachment (Matrix specification, "Sending encrypted attachments"): AES-256 in CTR mode
- * with a key of its own, and the SHA-256 of what was encrypted. [key] is base64url, [iv] and [sha256] base64, all
- * without padding, as the `file` object of a message has them.
- */
-class EncryptedAttachment(
-    val data: ByteArray,
-    val key: String,
-    val iv: String,
-    val sha256: String,
-) {
-    companion object {
-        private const val KEY_SIZE = 32
-        private const val IV_SIZE = 16
-        private const val NONCE_SIZE = 8
-
-        fun encrypt(plain: ByteArray, random: SecureRandom = SecureRandom()): EncryptedAttachment {
-            val key = ByteArray(KEY_SIZE).also(random::nextBytes)
-            // The upper half is random, the lower half the counter, which starts at zero.
-            val iv = ByteArray(IV_SIZE)
-            ByteArray(NONCE_SIZE).also(random::nextBytes).copyInto(iv)
-            val cipher = Cipher.getInstance("AES/CTR/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
-            val data = cipher.doFinal(plain)
-            val hash = MessageDigest.getInstance("SHA-256").digest(data)
-            return EncryptedAttachment(
-                data = data,
-                key = Base64.getUrlEncoder().withoutPadding().encodeToString(key),
-                iv = Base64.getEncoder().withoutPadding().encodeToString(iv),
-                sha256 = Base64.getEncoder().withoutPadding().encodeToString(hash),
-            )
         }
     }
 }

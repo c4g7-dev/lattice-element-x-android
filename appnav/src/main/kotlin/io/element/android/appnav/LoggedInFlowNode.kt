@@ -59,6 +59,7 @@ import io.element.android.features.linknewdevice.api.LinkNewDeviceEntryPoint
 import io.element.android.features.location.api.LocalMapTilerConfig
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.location.api.live.ActiveLiveLocationShareManager
+import io.element.android.features.miniplayer.api.MiniPlayerHost
 import io.element.android.features.networkmonitor.api.NetworkMonitor
 import io.element.android.features.networkmonitor.api.NetworkStatus
 import io.element.android.features.networkmonitor.api.ui.ConnectivityIndicatorContainer
@@ -93,6 +94,7 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.api.verification.VerificationRequest
+import io.element.android.libraries.matrix.ui.welcome.LatticeWelcomeSeen
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.push.api.notifications.conversations.NotificationConversationService
 import io.element.android.libraries.ui.common.nodes.EmptyState
@@ -158,6 +160,8 @@ class LoggedInFlowNode(
     private val activeLiveLocationShareManager: ActiveLiveLocationShareManager,
     private val locationService: LocationService,
     private val loggedInEventProcessorFactory: LoggedInEventProcessor.Factory,
+    private val miniPlayerHost: MiniPlayerHost,
+    private val latticeWelcomeSeen: LatticeWelcomeSeen,
 ) : BaseFlowNode<LoggedInFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = NavTarget.Placeholder,
@@ -212,6 +216,11 @@ class LoggedInFlowNode(
                     // Wait for the network to be connected before pre-fetching the max file upload size
                     networkMonitor.connectivity.first { networkStatus -> networkStatus == NetworkStatus.Connected }
                     matrixClient.getMaxFileUploadSize()
+                }
+                sessionCoroutineScope.launch {
+                    // Lattice: the spaces the user is already in when this version first starts do not show their
+                    // welcome screen; only those joined from now on do.
+                    latticeWelcomeSeen.markJoinedSpacesOnFirstStart()
                 }
 
                 analyticsService.startLongRunningTransaction(AnalyticsLongRunningTransaction.FirstRoomsDisplayed)
@@ -693,6 +702,15 @@ class LoggedInFlowNode(
                             if (ftueState is FtueState.Complete) {
                                 PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
                             }
+                            // Lattice: the video mini player, over the session's screens, until it is closed.
+                            miniPlayerHost.Render(
+                                onOpenMessage = { roomId, eventId ->
+                                    lifecycleScope.launch {
+                                        attachRoom(roomIdOrAlias = roomId.toRoomIdOrAlias(), initialElement = RoomNavigationTarget.Root(eventId))
+                                    }
+                                },
+                                modifier = Modifier,
+                            )
                         }
                     }
                 }

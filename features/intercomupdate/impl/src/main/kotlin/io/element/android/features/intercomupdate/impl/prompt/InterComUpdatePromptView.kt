@@ -30,6 +30,7 @@ import io.element.android.features.intercomupdate.impl.logic.plainText
 import io.element.android.features.intercomupdate.impl.messageRes
 import io.element.android.features.intercomupdate.impl.prompt.InterComUpdatePromptState.Mode
 import io.element.android.features.intercomupdate.impl.prompt.InterComUpdatePromptState.Phase
+import io.element.android.libraries.designsystem.components.lattice.OpenDialogs
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -55,6 +56,10 @@ fun InterComUpdatePromptView(
 ) {
     OnLifecycleEvent { _, event ->
         if (event == Lifecycle.Event.ON_RESUME) state.eventSink(InterComUpdatePromptEvent.Resumed)
+    }
+    if (state.mode != Mode.Hidden) {
+        // Lattice: a space's welcome screen does not open over the update's card or What's new.
+        OpenDialogs.Track()
     }
     when (val mode = state.mode) {
         Mode.Hidden -> Unit

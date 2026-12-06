@@ -68,10 +68,13 @@ class DefaultInterComUpdaterTest {
     private val clock = FakeSystemClock(epochMillisResult = 10_000_000)
     private lateinit var files: FakeUpdateFiles
 
-    private fun TestScope.createUpdater(buildType: BuildType = BuildType.RELEASE): DefaultInterComUpdater {
+    private fun TestScope.createUpdater(
+        buildType: BuildType = BuildType.RELEASE,
+        versionName: String = "26.11.1-intercom.3",
+    ): DefaultInterComUpdater {
         files = FakeUpdateFiles(temporaryFolder.root)
         return DefaultInterComUpdater(
-            buildMeta = aBuildMeta(buildType = buildType, applicationId = PACKAGE, versionName = "26.11.1-intercom.3", versionCode = 2_026_110_123),
+            buildMeta = aBuildMeta(buildType = buildType, applicationId = PACKAGE, versionName = versionName, versionCode = 2_026_110_123),
             store = store,
             releaseSource = source,
             apkInfoReader = reader,
@@ -601,6 +604,33 @@ class DefaultInterComUpdaterTest {
         val updater = createUpdater()
         updater.start()
         assertThat(store.whatsNew.value!!.notes).containsExactly(ReleaseNote(NEW, 2_026_110_124, "Plain notes"))
+    }
+
+    @Test
+    fun `after an update through a bridge the notes shown are the release's own, from the next check`() = runTest {
+        // 26.11.1-intercom.3 took the bridge 26.11.1-intercom.4, the APK of 26.11.1-lattice.4, which now runs.
+        reader.installed = ApkInfo(PACKAGE, 2_026_110_124, setOf("release-key"))
+        store.lastRunVersionCode = 2_026_110_123
+        store.candidate = anUpdateCandidate(
+            versionName = "26.11.1-intercom.4",
+            versionCode = 2_026_110_124,
+            notesHistory = listOf(ReleaseNote("26.11.1-intercom.4", 2_026_110_124, "This is Lattice 26.11.1-lattice.4 under a tag …")),
+        )
+        source.releases = listOf(
+            anAndroidRelease("26.11.1-intercom.4").copy(body = "This is Lattice 26.11.1-lattice.4 under a tag …"),
+            anAndroidRelease("26.11.1-lattice.4").copy(body = "four"),
+            anAndroidRelease("26.11.1-intercom.3").copy(body = "three"),
+        )
+        val updater = createUpdater(versionName = "26.11.1-lattice.4")
+        updater.start()
+        assertThat(store.whatsNew.value).isNull()
+        assertThat(store.whatsNewSince).isEqualTo(2_026_110_123L)
+        updater.check(CheckTrigger.Manual)
+        val whatsNew = store.whatsNew.value!!
+        assertThat(whatsNew.versionName).isEqualTo("26.11.1-lattice.4")
+        assertThat(whatsNew.notes.map { it.versionName to it.notes }).containsExactly("26.11.1-lattice.4" to "four")
+        // Neither the release nor its bridge is an update for it.
+        assertThat(updater.state.value.candidate).isNull()
     }
 
     @Test

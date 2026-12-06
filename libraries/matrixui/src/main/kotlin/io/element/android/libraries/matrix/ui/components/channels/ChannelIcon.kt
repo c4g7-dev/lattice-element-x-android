@@ -49,16 +49,20 @@ fun ChannelIcon(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = when (kind) {
-                ChannelKind.Text -> HashIcon
-                ChannelKind.Voice -> CompoundIcons.VolumeOnSolid()
-            },
+            imageVector = kind.imageVector(),
             // The channel's name, next to it, says what it is.
             contentDescription = null,
             tint = if (isConnected) ElementTheme.colors.iconSuccessPrimary else ElementTheme.colors.iconSecondary,
             modifier = Modifier.size(size / 2),
         )
     }
+}
+
+/** Lattice: the glyph of a channel of this kind, as on the desktop: a `#` for a text channel, a speaker for a voice channel. */
+@Composable
+fun ChannelKind.imageVector(): ImageVector = when (this) {
+    ChannelKind.Text -> HashIcon
+    ChannelKind.Voice -> CompoundIcons.VolumeOnSolid()
 }
 
 /** The `#` of a text channel, drawn as the desktop draws it. */

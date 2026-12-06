@@ -87,7 +87,9 @@ What differs from upstream Element X Android:
     `https://github.com/c4g7-dev/InterCom/releases/download/`. GitHub's API names a renamed repository's files by
     its new name: from 26.11.1-intercom.15 on the app also accepts `c4g7-dev/Lattice`, and either name of the APK,
     which made renaming the main repository possible after 26.11.1-intercom.20. From .21 on the app asks
-    `c4g7-dev/Lattice` itself and still accepts the old name.
+    `c4g7-dev/Lattice` itself and still accepts the old name. The releases labelled `lattice` carry the
+    `Lattice-Android-…` APK alone, which their `android-update.json` names; their bridges keep the layout the
+    versions up to .20 were given.
 - **Lattice's look**: the near-black neutral surfaces, hairlines and single accent (`#6875f5`) of the desktop app,
   and a light variant, as Compound semantic colours (`libraries/compound/…/theme/InterComPalette.kt`) that every
   component reads; corners of 6, 8, 12 and 16 dp. Green stays for "success", red for "critical".
@@ -153,12 +155,24 @@ What differs from upstream Element X Android:
   event, then the state of the room that has them, once for all its rooms) when a room, its member list or a member
   is opened, every two minutes while open and when the sync brings a change, and kept in memory per space. Without
   roles nothing changes.
+- **A space's welcome screen**, as on the desktop, shown only: it is set up on the desktop
+  (`libraries/matrix/api/…/welcome/`, `libraries/matrixui/…/welcome/`, `features/space/impl/…/welcome/`). The space's
+  `io.lattice.welcome` (read from the homeserver like the roles) gives a description and up to five channels, each
+  of them only while the space still links to it in `m.space.child`. It opens as a sheet from the bottom the first
+  time the user opens the space's screen after joining it, not while a call rings or a dialog is open (then the next
+  time), and "Welcome screen" in the space's menu opens it again. A row opens its channel, joining it first through
+  the `via` of the space's link; with the voice channels of Labs on, a voice channel's row joins its call. Which
+  spaces were welcomed is kept in the account data `io.lattice.welcome_seen`, shared with the desktop; on the first
+  start of this version every space the user is in counts as welcomed.
 - **Lattice's own ringtone** for incoming calls (Settings → Notifications → Call ringtone; "System default" and
   any other tone can be chosen instead). It is Lattice's own sound, worked out from sine waves by
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
-- The version is `<Element X version>-intercom.<n>` with the same `<n>` as the desktop release of the round
+- The version is `<Element X version>-lattice.<n>` with the same `<n>` as the desktop release of the round
   (`INTERCOM_REVISION` in `plugins/src/main/kotlin/Versions.kt`, 1 to 79), and the version code adds `<n>` after
-  the ABI digit: 2026110140 for 26.11.1-intercom.20.
+  the ABI digit: 2026110141 for 26.11.1-lattice.21. Up to 26.11.1-intercom.20 the word was `intercom`
+  (`VERSION_LABEL`); the label is not in the version code. Those versions read `-intercom.` alone and find each
+  release through its bridge, the same APK under the tag `android-v<Element X version>-intercom.<n>` of the same
+  revision. The updater reads both labels and puts a release above its bridge (`InterComVersion`).
 
 Known limitations:
 

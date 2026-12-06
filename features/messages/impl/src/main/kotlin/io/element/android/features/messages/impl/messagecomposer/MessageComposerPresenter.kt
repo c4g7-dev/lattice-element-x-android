@@ -39,9 +39,12 @@ import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
 import io.element.android.features.messages.impl.draft.ComposerDraftService
+import io.element.android.features.messages.impl.linkpreview.LinkPreviewBundler
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
+import io.element.android.features.share.api.ShareIntentData
+import io.element.android.features.share.api.SharedMediaInbox
 import io.element.android.libraries.androidutils.file.TemporaryUriDeleter
 import io.element.android.libraries.androidutils.file.safeDelete
 import io.element.android.libraries.architecture.AsyncAction
@@ -120,10 +123,16 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
+
+/** Lattice: how long a message may wait for its links' previews before it is sent without them. */
+internal val LINK_PREVIEWS_SEND_BUDGET = 3.seconds
 
 @Suppress("LargeClass")
 @AssistedInject
@@ -159,6 +168,10 @@ class MessageComposerPresenter(
     private val contentScannerService: ContentScannerService,
     private val contentValidationCache: EventContentValidationCache,
     private val dispatchers: CoroutineDispatchers,
+    private val insertedContentCopier: InsertedContentCopier,
+    private val sharedMediaInbox: SharedMediaInbox,
+    attachmentTrays: ComposerAttachmentTrays,
+    private val linkPreviewBundler: LinkPreviewBundler,
     emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
     getRecentEmojis: GetRecentEmojis,
     private val addRecentEmoji: AddRecentEmoji,
@@ -173,6 +186,9 @@ class MessageComposerPresenter(
     }
 
     private val isInThread = threadRoot != null
+
+    // Lattice: the messages go out in the order they were sent, while the previews of one of them are made.
+    private val sendOrder = Mutex()
     private val mediaSender = mediaSenderFactory.create(timelineMode = timelineController.mainTimelineMode())
 
     private val cameraPermissionPresenter = permissionsPresenterFactory.create(Manifest.permission.CAMERA)
@@ -180,8 +196,9 @@ class MessageComposerPresenter(
     private var pendingEvent: MessageComposerEvent? = null
     private val suggestionSearchTrigger = MutableStateFlow<Suggestion?>(null)
 
-    // Lattice: kept by the presenter, so that it outlives the composer's composition while its items are sent.
-    private val attachmentTray = ComposerAttachmentTray()
+    // Lattice: kept for the session, per room and thread, so that its items wait while the user is elsewhere, and are
+    // still sent once the room's screen is closed.
+    private val attachmentTray = attachmentTrays.trayFor(room.roomId, threadRoot)
 
     // Used to disable some UI related elements in tests
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
@@ -291,6 +308,12 @@ class MessageComposerPresenter(
             if (draft != null) {
                 applyDraft(draft, markdownTextEditorState, richTextEditorState)
             }
+            if (threadRoot == null) {
+                // Lattice: media shared into this room from another app wait in its tray, their text in the composer.
+                sharedMediaInbox.receive(room.sessionId, room.roomId).collect { shared ->
+                    addSharedMedia(shared, markdownTextEditorState, richTextEditorState)
+                }
+            }
         }
 
         fun handleEvent(event: MessageComposerEvent) {
@@ -335,7 +358,12 @@ class MessageComposerPresenter(
                         }
                     }
                 }
-                is MessageComposerEvent.SendUri -> {
+                is MessageComposerEvent.SendUri -> if (isAttachmentTrayEnabled && !messageComposerContext.composerMode.isEditing) {
+                    // Lattice: a picture from the keyboard, pasted or dropped waits in the tray like a picked one.
+                    // Opened here, at once: a dropped one's grant ends when this returns.
+                    val content = insertedContentCopier.open(event.uri)
+                    localCoroutineScope.addInsertedContent(content)
+                } else {
                     val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
                     sessionCoroutineScope.launch {
                         val localMedia = createLocalMedia(
@@ -553,6 +581,17 @@ class MessageComposerPresenter(
         }
     }
 
+    /**
+     * Lattice: the previews of the message's links, to be sent with it (MSC4095), if they are made in time. Not in a
+     * thread, nor for a reply or an edit: the SDK's sender of extra content does not keep a message's relation.
+     */
+    private suspend fun linkPreviewsFor(body: String, htmlBody: String?): String? {
+        if (isInThread) return null
+        return withTimeoutOrNull(LINK_PREVIEWS_SEND_BUDGET) {
+            linkPreviewBundler.bundleFor(body, htmlBody, isEncrypted = room.info().isEncrypted != false)
+        }
+    }
+
     private fun CoroutineScope.sendMessage(
         markdownTextEditorState: MarkdownTextEditorState,
         richTextEditorState: RichTextEditorState,
@@ -621,46 +660,60 @@ class MessageComposerPresenter(
 
         // Reset composer right away
         resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = capturedMode is MessageComposerMode.Edit)
-        when (capturedMode) {
-            is MessageComposerMode.Attachment,
-            is MessageComposerMode.Normal -> timelineController.invokeOnCurrentTimeline {
-                sendMessage(
-                    body = message.markdown,
-                    htmlBody = message.html,
-                    intentionalMentions = message.intentionalMentions
-                )
-            }
-            is MessageComposerMode.Edit -> {
-                timelineController.invokeOnCurrentTimeline {
-                    // First try to edit the message in the current timeline
-                    editMessage(capturedMode.eventOrTransactionId, message.markdown, message.html, message.intentionalMentions)
-                        .onFailure { cause ->
-                            val eventId = capturedMode.eventOrTransactionId.eventId
-                            if (cause is TimelineException.EventNotFound && eventId != null) {
-                                // if the event is not found in the timeline, try to edit the message directly
-                                room.editMessage(eventId, message.markdown, message.html, message.intentionalMentions)
-                            }
+        sendOrder.withLock {
+            when (capturedMode) {
+                is MessageComposerMode.Attachment,
+                is MessageComposerMode.Normal -> {
+                    val linkPreviews = linkPreviewsFor(message.markdown, message.html)
+                    timelineController.invokeOnCurrentTimeline {
+                        if (linkPreviews != null) {
+                            sendMessageWithExtraContent(
+                                body = message.markdown,
+                                htmlBody = message.html,
+                                intentionalMentions = message.intentionalMentions,
+                                extraContentJson = linkPreviews,
+                            )
+                        } else {
+                            sendMessage(
+                                body = message.markdown,
+                                htmlBody = message.html,
+                                intentionalMentions = message.intentionalMentions
+                            )
                         }
+                    }
                 }
-            }
-            is MessageComposerMode.EditCaption -> {
-                timelineController.invokeOnCurrentTimeline {
-                    editCaption(
-                        capturedMode.eventOrTransactionId,
-                        caption = message.markdown,
-                        formattedCaption = message.html
-                    )
+                is MessageComposerMode.Edit -> {
+                    timelineController.invokeOnCurrentTimeline {
+                        // First try to edit the message in the current timeline
+                        editMessage(capturedMode.eventOrTransactionId, message.markdown, message.html, message.intentionalMentions)
+                            .onFailure { cause ->
+                                val eventId = capturedMode.eventOrTransactionId.eventId
+                                if (cause is TimelineException.EventNotFound && eventId != null) {
+                                    // if the event is not found in the timeline, try to edit the message directly
+                                    room.editMessage(eventId, message.markdown, message.html, message.intentionalMentions)
+                                }
+                            }
+                    }
                 }
-            }
-            is MessageComposerMode.Reply -> {
-                timelineController.invokeOnCurrentTimeline {
-                    with(capturedMode) {
-                        replyMessage(
-                            body = message.markdown,
-                            htmlBody = message.html,
-                            intentionalMentions = message.intentionalMentions,
-                            repliedToEventId = eventId,
+                is MessageComposerMode.EditCaption -> {
+                    timelineController.invokeOnCurrentTimeline {
+                        editCaption(
+                            capturedMode.eventOrTransactionId,
+                            caption = message.markdown,
+                            formattedCaption = message.html
                         )
+                    }
+                }
+                is MessageComposerMode.Reply -> {
+                    timelineController.invokeOnCurrentTimeline {
+                        with(capturedMode) {
+                            replyMessage(
+                                body = message.markdown,
+                                htmlBody = message.html,
+                                intentionalMentions = message.intentionalMentions,
+                                repliedToEventId = eventId,
+                            )
+                        }
                     }
                 }
             }
@@ -765,6 +818,34 @@ class MessageComposerPresenter(
 
             resetComposerModeAfterAttaching()
         }
+    }
+
+    /** Lattice: media shared from another app join the tray; their text is added to the composer's, to be edited. */
+    private suspend fun addSharedMedia(
+        shared: ShareIntentData.Uris,
+        markdownTextEditorState: MarkdownTextEditorState,
+        richTextEditorState: RichTextEditorState,
+    ) {
+        val localMedias = shared.uris.map { createLocalMedia(uri = it.uri, mimeType = it.mimeType) }
+        addToAttachmentTray(localMedias, sendAsFile = false)
+        val text = shared.text?.takeIf { it.isNotBlank() } ?: return
+        val current = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false).markdown
+        val merged = if (current.isBlank()) text else "$current\n$text"
+        if (showTextFormatting) {
+            richTextEditorState.setMarkdown(merged)
+        } else {
+            setText(merged, markdownTextEditorState, richTextEditorState)
+        }
+    }
+
+    /** Lattice: copied into the app's cache, an inserted picture waits in the tray until it is sent or removed. */
+    private fun CoroutineScope.addInsertedContent(content: InsertedContent?) = launch {
+        val copy = content?.copyToCache()
+        if (copy == null) {
+            snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_attachment_tray_insert_failed))
+            return@launch
+        }
+        addToAttachmentTray(listOf(createLocalMedia(uri = copy.uri, mimeType = copy.mimeType)), sendAsFile = false)
     }
 
     /**

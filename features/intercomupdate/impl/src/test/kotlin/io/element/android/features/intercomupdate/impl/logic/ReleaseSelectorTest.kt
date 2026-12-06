@@ -203,6 +203,98 @@ class ReleaseSelectorTest {
     }
 
     @Test
+    fun `a release labelled lattice is taken, with the APK its manifest names, and not its bridge`() {
+        val releases = listOf(aBridgeRelease("26.11.1-intercom.21"), aLatticeLabelledRelease("26.11.1-lattice.21"), aLatticeRelease("26.11.1-intercom.20"))
+        listOf(releases, releases.reversed()).forEach { list ->
+            val selected = ReleaseSelector.select(list, 2_026_110_140, includePrereleases = false)!!
+            assertThat(selected.version.name).isEqualTo("26.11.1-lattice.21")
+            assertThat(selected.apk.name).isEqualTo("Lattice-Android-26.11.1-lattice.21-arm64-v8a.apk")
+            val manifest = aManifest("26.11.1-lattice.21").copy(apk = "Lattice-Android-26.11.1-lattice.21-arm64-v8a.apk")
+            val candidate = ReleaseSelector.toCandidate(selected, manifest, null, PACKAGE, 2_026_110_140)
+            assertThat(candidate.versionName).isEqualTo("26.11.1-lattice.21")
+            assertThat(candidate.versionCode).isEqualTo(2_026_110_141L)
+            assertThat(candidate.apkUrl).endsWith("/android-v26.11.1-lattice.21/Lattice-Android-26.11.1-lattice.21-arm64-v8a.apk")
+        }
+        // A manifest of the other label is not the release's.
+        val selected = ReleaseSelector.select(releases, 2_026_110_140, includePrereleases = false)!!
+        assertThrows(IllegalArgumentException::class.java) {
+            ReleaseSelector.toCandidate(selected, aManifest("26.11.1-intercom.21").copy(apk = selected.apk.name), null, PACKAGE, 2_026_110_140)
+        }
+    }
+
+    @Test
+    fun `neither a release nor its bridge is offered to the release itself, and the newest of a mixed list is taken`() {
+        val releases = listOf(
+            aBridgeRelease("26.11.1-intercom.22"),
+            aLatticeLabelledRelease("26.11.1-lattice.21"),
+            aLatticeLabelledRelease("26.11.1-lattice.22"),
+            aBridgeRelease("26.11.1-intercom.21"),
+            aLatticeRelease("26.11.1-intercom.20"),
+        )
+        assertThat(ReleaseSelector.select(releases, 2_026_110_142, includePrereleases = true)).isNull()
+        assertThat(ReleaseSelector.select(releases.take(4).drop(1), 2_026_110_141, includePrereleases = true)?.version?.name).isEqualTo("26.11.1-lattice.22")
+        listOf(2_026_110_139L, 2_026_110_140L, 2_026_110_141L).forEach { current ->
+            assertThat(ReleaseSelector.select(releases, current, includePrereleases = false)?.version?.name).isEqualTo("26.11.1-lattice.22")
+        }
+        // A bridge alone, its release not seen yet, holds the same APK.
+        assertThat(ReleaseSelector.select(listOf(aBridgeRelease("26.11.1-intercom.21")), 2_026_110_140, false)?.apk?.name)
+            .isEqualTo("InterCom-Android-26.11.1-intercom.21-arm64-v8a.apk")
+    }
+
+    @Test
+    fun `the notes count a release and its bridge once, as the release`() {
+        val releases = listOf(
+            aBridgeRelease("26.11.1-intercom.22").copy(body = "bridge 22"),
+            aLatticeLabelledRelease("26.11.1-lattice.22").copy(body = "twenty-two"),
+            aBridgeRelease("26.11.1-intercom.21").copy(body = "bridge 21"),
+            aLatticeLabelledRelease("26.11.1-lattice.21").copy(body = "twenty-one"),
+            aLatticeRelease("26.11.1-intercom.20").copy(body = "twenty"),
+        )
+        listOf(releases, releases.reversed()).forEach { list ->
+            val notes = ReleaseSelector.notes(list, afterVersionCode = 2_026_110_139, upToVersionCode = 2_026_110_142, includePrereleases = false)
+            assertThat(notes.map { it.versionName to it.notes }).containsExactly(
+                "26.11.1-lattice.22" to "twenty-two",
+                "26.11.1-lattice.21" to "twenty-one",
+                "26.11.1-intercom.20" to "twenty",
+            ).inOrder()
+        }
+    }
+
+    /**
+     * The rules of 26.11.1-intercom.15 to .20, which are installed and cannot be changed: tags
+     * `android-v<yy.mm.n>-intercom.<revision>` alone, the APK under either name of the tag's version, the one the
+     * manifest names, a manifest of the tag's version, and a version code above the installed one; Android then
+     * checks the APK's version code against the manifest's. A release labelled `lattice` is nothing to them; its
+     * bridge, as tools/android-release.sh publishes it, is the release they take, and the APK in it installs
+     * 26.11.1-lattice.21.
+     */
+    @Test
+    fun `a bridge is a release that 26_11_1-intercom_15 to _20 take, the release it leads to is none`() {
+        val oldTag = Regex("""android-v(\d{2})\.(\d{1,2})\.(\d{1,2})-intercom\.(\d{1,2})""")
+        val release = aLatticeLabelledRelease("26.11.1-lattice.21")
+        val bridge = aBridgeRelease("26.11.1-intercom.21")
+        assertThat(oldTag.matches(release.tagName)).isFalse()
+        assertThat(oldTag.matches(bridge.tagName)).isTrue()
+        val tagVersion = bridge.tagName.removePrefix("android-v")
+        // As the script writes it: the bridge's name and file, the real APK's version code.
+        val manifest = aManifest(tagVersion).copy(versionCode = InterComVersion.parse("26.11.1-lattice.21")!!.versionCode())
+        val oldNames = listOf("Lattice-Android-$tagVersion-arm64-v8a.apk", "InterCom-Android-$tagVersion-arm64-v8a.apk")
+        val apk = bridge.assets.firstOrNull { it.name == manifest.apk }
+        assertThat(apk).isNotNull()
+        assertThat(manifest.apk).isIn(oldNames)
+        val prefixes = listOf("https://github.com/c4g7-dev/InterCom/releases/download/", "https://github.com/c4g7-dev/Lattice/releases/download/")
+        assertThat(prefixes.any { apk!!.downloadUrl.startsWith(it) }).isTrue()
+        assertThat(bridge.assets.any { it.name == ReleaseSelector.MANIFEST_NAME }).isTrue()
+        assertThat(manifest.versionName).isEqualTo(tagVersion)
+        listOf(2_026_110_135L, 2_026_110_139L, 2_026_110_140L).forEach { installed ->
+            assertThat(manifest.versionCode).isGreaterThan(installed)
+        }
+        // And this version takes the bridge for what it is, should it be the only one it sees.
+        val selected = ReleaseSelector.select(listOf(bridge), 2_026_110_140, includePrereleases = false)!!
+        assertThat(ReleaseSelector.toCandidate(selected, manifest, null, PACKAGE, 2_026_110_140).versionCode).isEqualTo(2_026_110_141L)
+    }
+
+    @Test
     fun `the notes of an update are those of every release it skips, newest first`() {
         val releases = listOf(
             anAndroidRelease("26.11.1-intercom.5").copy(body = "five"),
@@ -285,6 +377,32 @@ fun aLatticeRelease(versionName: String, withManifest: Boolean = true): GitHubRe
             anAsset(tag, "Lattice-Android-$versionName-arm64-v8a.apk"),
             anAsset(tag, "SHA256SUMS"),
             anAsset(tag, "android-update.json").takeIf { withManifest },
+        ),
+    )
+}
+
+/** A release labelled `lattice`, as tools/android-release.sh publishes it: the APK under the app's name alone. */
+fun aLatticeLabelledRelease(versionName: String): GitHubRelease {
+    val tag = "android-v$versionName"
+    return aRelease(
+        tag = tag,
+        assets = listOf(
+            anAsset(tag, "Lattice-Android-$versionName-arm64-v8a.apk"),
+            anAsset(tag, "SHA256SUMS"),
+            anAsset(tag, "android-update.json"),
+        ),
+    )
+}
+
+/** The bridge of a release labelled `lattice`: its APK under the tag of the same revision labelled `intercom`. */
+fun aBridgeRelease(bridgeName: String): GitHubRelease {
+    val tag = "android-v$bridgeName"
+    return aRelease(
+        tag = tag,
+        assets = listOf(
+            anAsset(tag, "InterCom-Android-$bridgeName-arm64-v8a.apk"),
+            anAsset(tag, "SHA256SUMS"),
+            anAsset(tag, "android-update.json"),
         ),
     )
 }

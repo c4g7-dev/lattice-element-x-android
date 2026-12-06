@@ -58,14 +58,22 @@ object Versions {
 
     /**
      * InterCom: the revision of the fork on top of the upstream version, in [1,79]. It ends the version name
-     * (`26.11.1-intercom.14`) and is added to the version code after the ABI digit: `<base><abi>0 + revision`, so
-     * 2026110127 for revision 7 of arm64-v8a (ABI digit 2) and 2026110134 for revision 14. A revision of two digits
+     * (`26.11.1-lattice.21`) and is added to the version code after the ABI digit: `<base><abi>0 + revision`, so
+     * 2026110127 for revision 7 of arm64-v8a (ABI digit 2) and 2026110141 for revision 21. A revision of two digits
      * runs into the ABI's digit, which is the same for every release (there is one APK, arm64-v8a), so every
      * revision installs over the one before it; above 79 the code would reach the next upstream version's. The
      * revision is the same as the desktop release's of the same round. Back to 1 with each new upstream version.
      */
-    const val INTERCOM_REVISION = 20
-    val VERSION_NAME = "$versionYear.${versionMonth.toString().padStart(2, '0')}.$versionReleaseNumber-intercom.$INTERCOM_REVISION"
+    const val INTERCOM_REVISION = 21
+
+    /**
+     * Lattice: the word before the revision in the version name, `lattice` from 26.11.1-lattice.21 on; it was `intercom`
+     * up to 26.11.1-intercom.20. It is not in the version code. The installs up to .20 read `-intercom.` alone and
+     * find a release through its bridge, the same APK under the tag of the same revision labelled `intercom`
+     * (tools/android-release.sh of the main repository).
+     */
+    const val VERSION_LABEL = "lattice"
+    val VERSION_NAME = "$versionYear.${versionMonth.toString().padStart(2, '0')}.$versionReleaseNumber-$VERSION_LABEL.$INTERCOM_REVISION"
 
     /**
      * Compile SDK version. Must be updated when a new Android version is released.

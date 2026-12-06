@@ -43,6 +43,7 @@ class PreferencesRootNode(
         fun navigateToDeveloperSettings()
         fun navigateToLockScreenSettings()
         fun navigateToMediaSettings()
+        fun navigateToChatSettings()
         fun navigateToLocationSettings()
         fun navigateToLabs()
     }
@@ -81,6 +82,7 @@ class PreferencesRootNode(
             onOpenInterComUpdate = callback::navigateToInterComUpdate,
             onOpenDeveloperSettings = callback::navigateToDeveloperSettings,
             onOpenMediaSettings = callback::navigateToMediaSettings,
+            onOpenChatSettings = callback::navigateToChatSettings,
             onOpenLocationSettings = callback::navigateToLocationSettings,
             onOpenLabs = callback::navigateToLabs,
             onOpenLockScreenSettings = callback::navigateToLockScreenSettings,

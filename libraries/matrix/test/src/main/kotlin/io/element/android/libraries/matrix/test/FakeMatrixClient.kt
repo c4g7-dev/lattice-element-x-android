@@ -276,6 +276,10 @@ class FakeMatrixClient(
         return uploadMediaResult
     }
 
+    var getUrlPreviewLambda: (String) -> Result<String?> = { lambdaError() }
+
+    override suspend fun getUrlPreview(url: String): Result<String?> = getUrlPreviewLambda(url)
+
     override suspend fun setDisplayName(displayName: String): Result<Unit> = simulateLongTask {
         setDisplayNameCalled = true
         return setDisplayNameResult
