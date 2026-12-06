@@ -153,6 +153,15 @@ What differs from upstream Element X Android:
   event, then the state of the room that has them, once for all its rooms) when a room, its member list or a member
   is opened, every two minutes while open and when the sync brings a change, and kept in memory per space. Without
   roles nothing changes.
+- **A space's welcome screen**, as on the desktop, shown only: it is set up on the desktop
+  (`libraries/matrix/api/…/welcome/`, `libraries/matrixui/…/welcome/`, `features/space/impl/…/welcome/`). The space's
+  `io.lattice.welcome` (read from the homeserver like the roles) gives a description and up to five channels, each
+  of them only while the space still links to it in `m.space.child`. It opens as a sheet from the bottom the first
+  time the user opens the space's screen after joining it, not while a call rings or a dialog is open (then the next
+  time), and "Welcome screen" in the space's menu opens it again. A row opens its channel, joining it first through
+  the `via` of the space's link; with the voice channels of Labs on, a voice channel's row joins its call. Which
+  spaces were welcomed is kept in the account data `io.lattice.welcome_seen`, shared with the desktop; on the first
+  start of this version every space the user is in counts as welcomed.
 - **Lattice's own ringtone** for incoming calls (Settings → Notifications → Call ringtone; "System default" and
   any other tone can be chosen instead). It is Lattice's own sound, worked out from sine waves by
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
