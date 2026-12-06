@@ -918,6 +918,14 @@ class RustMatrixClient(
         }.mapFailure { it.mapClientException() }
     }
 
+    override suspend fun currentAccessToken(renew: Boolean): Result<String> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            // Any authenticated request renews an expired token; the OpenID token it gives is dropped, never sent.
+            if (renew) runCatchingExceptions { innerClient.requestOpenidToken() }
+            innerClient.session().accessToken
+        }.mapFailure { it.mapClientException() }
+    }
+
     override suspend fun getRoomInfo(roomId: RoomId): Result<RoomInfo?> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerRoomListService.roomOrNull(roomId)?.use { room ->

@@ -364,6 +364,16 @@ interface MatrixClient : ClientUrlContentFetcher {
     suspend fun requestOpenIdToken(): Result<OpenIdToken>
 
     /**
+     * Lattice: the session's Matrix access token as the SDK holds it now, for a service of the homeserver's own
+     * origin, such as Lattice Server's invite service. The SDK renews it (OAuth refresh tokens), so it is asked for
+     * at each request and never kept.
+     *
+     * @param renew whether to have the SDK make an authenticated request of its own first, which renews an expired
+     * token where the server issues refresh tokens: after a service refused the token.
+     */
+    suspend fun currentAccessToken(renew: Boolean): Result<String>
+
+    /**
      * Returns the latest [RoomInfo] of a room, if known to the client, or `null` if the room is unknown.
      */
     suspend fun getRoomInfo(roomId: RoomId): Result<RoomInfo?>

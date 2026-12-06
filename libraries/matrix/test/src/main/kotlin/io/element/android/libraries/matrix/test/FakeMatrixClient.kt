@@ -285,6 +285,10 @@ class FakeMatrixClient(
 
     override suspend fun requestOpenIdToken(): Result<OpenIdToken> = requestOpenIdTokenLambda()
 
+    var currentAccessTokenLambda: (renew: Boolean) -> Result<String> = { lambdaError() }
+
+    override suspend fun currentAccessToken(renew: Boolean): Result<String> = currentAccessTokenLambda(renew)
+
     override suspend fun setDisplayName(displayName: String): Result<Unit> = simulateLongTask {
         setDisplayNameCalled = true
         return setDisplayNameResult
