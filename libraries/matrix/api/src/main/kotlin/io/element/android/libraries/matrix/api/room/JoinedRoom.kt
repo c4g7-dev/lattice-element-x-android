@@ -181,6 +181,12 @@ interface JoinedRoom : BaseRoom {
     suspend fun updateUsersRoles(changes: List<UserRoleChange>): Result<Unit>
 
     /**
+     * Lattice: sets one member's power level to [powerLevel], which need not be the level of a role, such as the space's
+     * `invite` level for Lattice Server's helper account.
+     */
+    suspend fun updateUserPowerLevel(userId: UserId, powerLevel: Long): Result<Unit>
+
+    /**
      * Changes the power level required for each action in the room, such as inviting, kicking or changing the room name.
      *
      * @param roomPowerLevelsValues the new threshold for every action.

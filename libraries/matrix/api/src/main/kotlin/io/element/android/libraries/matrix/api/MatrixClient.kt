@@ -28,6 +28,7 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewService
 import io.element.android.libraries.matrix.api.notification.NotificationService
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
+import io.element.android.libraries.matrix.api.openid.OpenIdToken
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.pusher.PushersService
 import io.element.android.libraries.matrix.api.room.BaseRoom
@@ -355,6 +356,12 @@ interface MatrixClient : ClientUrlContentFetcher {
      * @return the preview, a JSON object, or null if the homeserver has none.
      */
     suspend fun getUrlPreview(url: String): Result<String?>
+
+    /**
+     * Lattice: asks the homeserver for an OpenID token, `POST /_matrix/client/v3/user/{userId}/openid/request_token`,
+     * which proves the user's identity to another service, such as Lattice Server's invite service.
+     */
+    suspend fun requestOpenIdToken(): Result<OpenIdToken>
 
     /**
      * Returns the latest [RoomInfo] of a room, if known to the client, or `null` if the room is unknown.

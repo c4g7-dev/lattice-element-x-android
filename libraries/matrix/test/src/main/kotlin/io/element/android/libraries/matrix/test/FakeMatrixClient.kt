@@ -28,6 +28,7 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewService
 import io.element.android.libraries.matrix.api.notification.NotificationService
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
+import io.element.android.libraries.matrix.api.openid.OpenIdToken
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.pusher.PushersService
 import io.element.android.libraries.matrix.api.room.BaseRoom
@@ -279,6 +280,10 @@ class FakeMatrixClient(
     var getUrlPreviewLambda: (String) -> Result<String?> = { lambdaError() }
 
     override suspend fun getUrlPreview(url: String): Result<String?> = getUrlPreviewLambda(url)
+
+    var requestOpenIdTokenLambda: () -> Result<OpenIdToken> = { lambdaError() }
+
+    override suspend fun requestOpenIdToken(): Result<OpenIdToken> = requestOpenIdTokenLambda()
 
     override suspend fun setDisplayName(displayName: String): Result<Unit> = simulateLongTask {
         setDisplayNameCalled = true

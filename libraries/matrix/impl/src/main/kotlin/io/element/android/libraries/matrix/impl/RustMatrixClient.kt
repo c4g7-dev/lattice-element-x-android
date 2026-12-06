@@ -39,6 +39,7 @@ import io.element.android.libraries.matrix.api.linknewdevice.LinkMobileHandler
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
+import io.element.android.libraries.matrix.api.openid.OpenIdToken
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
@@ -903,6 +904,18 @@ class RustMatrixClient(
     override suspend fun getUrlPreview(url: String): Result<String?> = withContext(sessionDispatcher) {
         // The timestamp is deprecated since Matrix 1.11.
         runCatchingExceptions { innerClient.getUrlPreview(url, null) }
+    }
+
+    override suspend fun requestOpenIdToken(): Result<OpenIdToken> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            val token = innerClient.requestOpenidToken()
+            OpenIdToken(
+                accessToken = token.accessToken,
+                tokenType = token.tokenType,
+                matrixServerName = token.matrixServerName,
+                expiresInSeconds = token.expiresInSeconds.toLong(),
+            )
+        }.mapFailure { it.mapClientException() }
     }
 
     override suspend fun getRoomInfo(roomId: RoomId): Result<RoomInfo?> = withContext(sessionDispatcher) {
