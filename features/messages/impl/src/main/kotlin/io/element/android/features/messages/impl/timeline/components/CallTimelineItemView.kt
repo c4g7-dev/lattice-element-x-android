@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -300,12 +301,7 @@ internal fun CallTile(
             )
         }
         if (outcome.canDecline) {
-            CallTileTextButton(
-                label = stringResource(CommonStrings.action_decline),
-                kind = CallTileButtonKind.Critical,
-                enabled = true,
-                onClick = onDeclineClick,
-            )
+            CallTileDeclineButton(onClick = onDeclineClick)
         }
         outcome.button?.let { button ->
             CallTileButtonView(
@@ -469,11 +465,34 @@ private fun CallTileButtonView(
     )
 }
 
-/** How a button of the tile looks: Join filled with the accent, Decline in red on the subtle fill, the others plain. */
+/** How a button of the tile looks: Join filled with the accent, the others plain. */
 private enum class CallTileButtonKind {
     Primary,
     Secondary,
-    Critical,
+}
+
+/**
+ * Lattice: Decline as a round red hang-up on the subtle fill, as tall as Join: a word beside Join left the caller's name
+ * only a few letters on a phone. Screen readers read it as Decline.
+ */
+@Composable
+private fun CallTileDeclineButton(onClick: () -> Unit) {
+    val label = stringResource(CommonStrings.action_decline)
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(ElementTheme.colors.bgSubtlePrimary, CircleShape)
+            .clickable(onClick = onClick, onClickLabel = label, role = Role.Button),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = CompoundIcons.EndCall(),
+            contentDescription = label,
+            tint = ElementTheme.colors.iconCriticalPrimary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 @Composable
@@ -491,7 +510,6 @@ private fun CallTileTextButton(
     val textColor = when {
         !enabled -> ElementTheme.colors.textDisabled
         kind == CallTileButtonKind.Primary -> ElementTheme.colors.textOnSolidPrimary
-        kind == CallTileButtonKind.Critical -> ElementTheme.colors.textCriticalPrimary
         else -> ElementTheme.colors.textPrimary
     }
     val shape = RoundedCornerShape(8.dp)
