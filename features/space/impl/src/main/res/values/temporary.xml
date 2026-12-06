@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: a space's welcome screen, as on the desktop. English only; these strings are not part of Element's Localazy project. -->
+    <string name="lattice_space_welcome_menu">Welcome screen</string>
+    <!-- The title: the space's name. -->
+    <string name="lattice_space_welcome_title">Welcome to %1$s!</string>
+    <string name="lattice_space_welcome_get_started">Get started</string>
+    <string name="lattice_space_welcome_got_it">Got it</string>
+    <!-- Under a channel's title: a text channel's name. -->
+    <string name="lattice_space_welcome_text_channel">#%1$s</string>
+    <!-- Under a channel's title: a voice channel's name. -->
+    <string name="lattice_space_welcome_voice_channel">%1$s · Voice channel</string>
+    <string name="lattice_space_welcome_voice_channel_unnamed">Voice channel</string>
+    <string name="lattice_space_welcome_joining">Joining</string>
+    <string name="lattice_space_welcome_join_failed">Couldn’t join this channel. Tap it to try again.</string>
+    <string name="lattice_space_welcome_join_failed_forbidden">You can’t join this channel. Ask the space’s moderators to invite you.</string>
+</resources>
