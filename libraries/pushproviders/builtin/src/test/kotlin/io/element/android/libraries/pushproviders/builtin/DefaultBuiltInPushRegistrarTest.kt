@@ -199,7 +199,7 @@ class DefaultBuiltInPushRegistrarTest {
     fun `register prefers the server the user picked, without asking the homeserver`() = runTest {
         val store = InMemoryBuiltInPushStore(chosenServerUrl = "https://push.example.net")
         val discovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) }
-        val registrar = createRegistrar(store = store, serverDiscovery = discovery)
+        val registrar = createRegistrar(store = store, serverDiscovery = discovery, pusherSubscriber = aPusherSubscriber())
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
         assertThat(store.getRegistration(aClientSecret)?.serverUrl).isEqualTo("https://push.example.net")
         assertThat(discovery.findCount).isEqualTo(0)
@@ -212,6 +212,7 @@ class DefaultBuiltInPushRegistrarTest {
             store = store,
             serverDiscovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) },
             subscriber = FakeNtfySubscriber(listOf({ failingFlow(NtfyHttpException(403, null)) })),
+            pusherSubscriber = aPusherSubscriber(),
         )
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
         assertThat(store.getRegistration(aClientSecret)?.serverUrl).isEqualTo("https://ntfy.sh")
@@ -225,6 +226,7 @@ class DefaultBuiltInPushRegistrarTest {
             store = unreachable,
             serverDiscovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) },
             subscriber = FakeNtfySubscriber(listOf({ failingFlow(IOException("unreachable")) })),
+            pusherSubscriber = aPusherSubscriber(),
         ).register(FakeMatrixClient(), aClientSecret)
         assertThat(unreachable.getRegistration(aClientSecret)?.serverUrl).isEqualTo("https://ntfy.sh")
         val noGateway = InMemoryBuiltInPushStore()
@@ -239,6 +241,7 @@ class DefaultBuiltInPushRegistrarTest {
             store = noGateway,
             serverDiscovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) },
             gatewayResolver = gatewayResolver,
+            pusherSubscriber = aPusherSubscriber(),
         ).register(FakeMatrixClient(), aClientSecret)
         assertThat(noGateway.getRegistration(aClientSecret)?.serverUrl).isEqualTo("https://ntfy.sh")
         assertThat(noGateway.getAdvertisedServer(aClientSecret)?.isUnusable).isTrue()
@@ -257,7 +260,7 @@ class DefaultBuiltInPushRegistrarTest {
             store = store,
             serverDiscovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) },
             subscriber = subscriber,
-            pusherSubscriber = FakePusherSubscriber(unregisterPusherResult = unregisterPusher),
+            pusherSubscriber = aPusherSubscriber(unregisterPusher = unregisterPusher),
             systemClock = FakeSystemClock(A_FAILURE_TIME + 23.hours.inWholeMilliseconds),
         )
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
@@ -307,7 +310,7 @@ class DefaultBuiltInPushRegistrarTest {
             store = store,
             serverDiscovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) },
             subscriber = FakeNtfySubscriber(listOf({ failingFlow(NtfyHttpException(403, null)) })),
-            pusherSubscriber = FakePusherSubscriber(unregisterPusherResult = unregisterPusher),
+            pusherSubscriber = aPusherSubscriber(unregisterPusher = unregisterPusher),
             systemClock = FakeSystemClock(now),
         )
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
@@ -326,6 +329,7 @@ class DefaultBuiltInPushRegistrarTest {
             store = store,
             serverDiscovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) },
             systemClock = FakeSystemClock(A_FAILURE_TIME - 1.hours.inWholeMilliseconds),
+            pusherSubscriber = aPusherSubscriber(),
         )
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
         assertThat(store.getRegistration(aClientSecret)?.serverUrl).isEqualTo(AN_ADVERTISED_SERVER)
@@ -345,6 +349,7 @@ class DefaultBuiltInPushRegistrarTest {
                 connection = FakeBuiltInPushConnection(initialState = aStateOfTheAdvertisedServer(end)),
                 serverDiscovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) },
                 subscriber = subscriber,
+                pusherSubscriber = aPusherSubscriber(),
             )
             assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
             assertThat(store.getRegistration(aClientSecret)?.topic).isEqualTo(existing.topic)
@@ -366,7 +371,7 @@ class DefaultBuiltInPushRegistrarTest {
             store = store,
             connection = FakeBuiltInPushConnection(initialState = aStateOfTheAdvertisedServer(ConnectionEnd.HttpError(401, null))),
             serverDiscovery = FakePushServerDiscovery { Result.success(AN_ADVERTISED_SERVER) },
-            pusherSubscriber = FakePusherSubscriber(unregisterPusherResult = unregisterPusher),
+            pusherSubscriber = aPusherSubscriber(unregisterPusher = unregisterPusher),
         )
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
         assertThat(store.getRegistration(aClientSecret)?.serverUrl).isEqualTo("https://ntfy.sh")
@@ -406,6 +411,7 @@ class DefaultBuiltInPushRegistrarTest {
         val registrar = createRegistrar(
             store = store,
             serverDiscovery = FakePushServerDiscovery { Result.success("https://push.example.org") },
+            pusherSubscriber = aPusherSubscriber(),
         )
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
         assertThat(store.getRegistration(aClientSecret)?.serverUrl).isEqualTo("https://push.example.org")
@@ -423,7 +429,7 @@ class DefaultBuiltInPushRegistrarTest {
         val registrar = createRegistrar(
             store = store,
             serverDiscovery = FakePushServerDiscovery { Result.success(null) },
-            pusherSubscriber = FakePusherSubscriber(unregisterPusherResult = unregisterPusher),
+            pusherSubscriber = aPusherSubscriber(unregisterPusher = unregisterPusher),
         )
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
         assertThat(store.getRegistration(aClientSecret)?.serverUrl).isEqualTo("https://ntfy.sh")
@@ -441,6 +447,7 @@ class DefaultBuiltInPushRegistrarTest {
         val registrar = createRegistrar(
             store = store,
             serverDiscovery = FakePushServerDiscovery { Result.failure(IOException("offline")) },
+            pusherSubscriber = aPusherSubscriber(),
         )
         assertThat(registrar.register(FakeMatrixClient(), aClientSecret).isSuccess).isTrue()
         assertThat(store.getRegistration(aClientSecret)?.topic).isEqualTo(existing.topic)
@@ -508,6 +515,10 @@ class DefaultBuiltInPushRegistrarTest {
     private fun aStateOfTheAdvertisedServer(end: ConnectionEnd) = BuiltInPushConnectionState.Running(
         servers = mapOf(AN_ADVERTISED_SERVER to ServerConnectionState.WaitingToReconnect(end, retryIn = 10.minutes)),
     )
+
+    private fun aPusherSubscriber(
+        unregisterPusher: (MatrixClient, String, String) -> Result<Unit> = { _, _, _ -> Result.success(Unit) },
+    ) = FakePusherSubscriber(registerPusherResult = { _, _, _ -> Result.success(Unit) }, unregisterPusherResult = unregisterPusher)
 
     private fun anOpeningSubscriber() = FakeNtfySubscriber(listOf({ flowOf(NtfyEvent.Open(topics = emptyList())) }))
 
