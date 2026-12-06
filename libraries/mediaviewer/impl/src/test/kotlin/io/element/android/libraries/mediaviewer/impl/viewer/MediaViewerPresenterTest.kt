@@ -17,6 +17,8 @@ import io.element.android.features.messages.api.timeline.HtmlConverterProvider
 import io.element.android.features.messages.api.timeline.TextPillificator
 import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvider
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
+import io.element.android.features.miniplayer.api.MiniPlayerSource
+import io.element.android.features.miniplayer.test.FakeMiniPlayer
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
@@ -30,6 +32,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransa
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
 import io.element.android.libraries.matrix.test.A_USER_ID
@@ -43,6 +46,7 @@ import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopEventContentValidationCache
 import io.element.android.libraries.mediaviewer.api.AvatarInfo
 import io.element.android.libraries.mediaviewer.api.MediaViewerEntryPoint
+import io.element.android.libraries.mediaviewer.api.aVideoMediaInfo
 import io.element.android.libraries.mediaviewer.api.anApkMediaInfo
 import io.element.android.libraries.mediaviewer.api.local.LocalMediaFactory
 import io.element.android.libraries.mediaviewer.impl.R
@@ -948,6 +952,23 @@ class MediaViewerPresenterTest {
     }
 
     @Test
+    fun `present - minimise plays the video on in the mini player`() = runTest {
+        val miniPlayer = FakeMiniPlayer()
+        val presenter = createMediaViewerPresenter(localMediaFactory = localMediaFactory, miniPlayer = miniPlayer)
+        presenter.test {
+            val initialState = awaitItem()
+            val video = aMediaViewerPageData(mediaInfo = aVideoMediaInfo(), mediaSource = MediaSource("mxc://example.org/video"))
+            initialState.eventSink(MediaViewerEvent.Minimise(video))
+            val played = miniPlayer.played.single()
+            assertThat(played.source).isEqualTo(
+                MiniPlayerSource.Media(MediaSource("mxc://example.org/video"), video.mediaInfo.mimeType, video.mediaInfo.filename)
+            )
+            assertThat(played.roomId).isEqualTo(A_ROOM_ID)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - forward hides the bottom sheet and invokes the navigator`() = runTest {
         val onForwardClickLambda = lambdaRecorder<EventId, Unit> { }
         val navigator = FakeMediaViewerNavigator(
@@ -1000,6 +1021,7 @@ internal fun TestScope.createMediaViewerPresenter(
     htmlConverterProvider: HtmlConverterProvider = FakeHtmlConverterProvider(),
     textPillificator: TextPillificator = FakeTextPillificator(),
     featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+    miniPlayer: FakeMiniPlayer = FakeMiniPlayer(),
 ): MediaViewerPresenter {
     val actualInputs = inputs ?: createMediaViewerEntryPointParams(eventId = eventId, mode = mode)
     val actualMode = when (actualInputs) {
@@ -1029,6 +1051,7 @@ internal fun TestScope.createMediaViewerPresenter(
         textPillificator = textPillificator,
         htmlMessageParser = FakeHtmlMessageParser(parseResult = { DocumentNode(persistentListOf()) }),
         featureFlagService = featureFlagService,
+        miniPlayer = miniPlayer,
     )
 }
 
