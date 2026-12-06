@@ -15,8 +15,10 @@ import io.element.android.features.invitelinks.impl.service.InviteErrorKind
 /**
  * @property spaceName the space's name, or null if it has none.
  * @property canInviteByName whether the user may invite people by name, in Element's invite screen.
+ * @property mode what the screen shows.
  * @property isLinkCopied whether the main Copy button shows "Copied", for 2 seconds after a copy.
  * @property isAddressCopied whether "Copy the space's address instead" shows that it copied, for 2 seconds.
+ * @property eventSink the screen's events.
  */
 data class SpaceInviteState(
     val spaceName: String?,
@@ -35,6 +37,7 @@ sealed interface SpaceInviteMode {
     /**
      * The invite link of Lattice Server's invite service.
      *
+     * @property url the link.
      * @property remainingTime how long the link has left, or null if it never expires.
      * @property settings what the link was made with.
      * @property addressLink the space's address, when it is public and has one, to copy instead.
@@ -70,6 +73,8 @@ sealed interface SpaceInviteMode {
      * @property canCreate whether the user may give the space an address.
      * @property localpart the address's local part, as typed.
      * @property serverName the user's server, the address's domain.
+     * @property isWorking whether the address is being made.
+     * @property error why making it failed, if it did.
      */
     data class CreateAddress(
         val canCreate: Boolean,

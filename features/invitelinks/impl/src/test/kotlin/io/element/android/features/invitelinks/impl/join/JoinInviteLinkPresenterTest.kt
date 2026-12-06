@@ -103,12 +103,12 @@ class JoinInviteLinkPresenterTest {
         }
         val presenter = createJoinInviteLinkPresenter(initialLink = A_LINK, http = http)
         presenter.test {
-            val invalid = awaitUntil { it.status == JoinInviteLinkStatus.Failed }
+            val invalid = awaitUntil { it.status == JoinInviteLinkStatus.Failed && it.error != null }
             assertThat(invalid.error).isEqualTo(InviteErrorKind.Invalid)
             assertThat(invalid.canJoin).isFalse()
             invalid.eventSink(JoinInviteLinkEvent.UpdateText("$A_LINK/"))
-            val unreachable = awaitUntil { it.error == InviteErrorKind.Unreachable }
-            assertThat(unreachable.status).isEqualTo(JoinInviteLinkStatus.Failed)
+            val unreachable = awaitUntil { it.error == InviteErrorKind.Unreachable && it.status == JoinInviteLinkStatus.Failed }
+            assertThat(unreachable.text).isEqualTo("$A_LINK/")
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -155,7 +155,7 @@ class JoinInviteLinkPresenterTest {
         )
         presenter.test {
             awaitUntil { it.status == JoinInviteLinkStatus.Ready }.eventSink(JoinInviteLinkEvent.Join)
-            val failed = awaitUntil { it.status == JoinInviteLinkStatus.Failed }
+            val failed = awaitUntil { it.status == JoinInviteLinkStatus.Failed && it.error != null }
             assertThat(failed.error).isEqualTo(InviteErrorKind.Banned)
             assertThat(failed.preview).isNotNull()
             assertThat(failed.canJoin).isTrue()
@@ -171,7 +171,7 @@ class JoinInviteLinkPresenterTest {
         val presenter = createJoinInviteLinkPresenter(initialLink = A_LINK, http = http, client = client)
         presenter.test {
             awaitUntil { it.status == JoinInviteLinkStatus.Ready }.eventSink(JoinInviteLinkEvent.Join)
-            val ownServer = awaitUntil { it.status == JoinInviteLinkStatus.Failed }
+            val ownServer = awaitUntil { it.status == JoinInviteLinkStatus.Failed && it.error != null }
             assertThat(ownServer.error).isEqualTo(InviteErrorKind.OwnServerOnly)
             client.getRoomInfoLambda = { Result.success(aRoomInfo(id = RoomId(A_SPACE_ID), currentUserMembership = CurrentUserMembership.BANNED)) }
             ownServer.eventSink(JoinInviteLinkEvent.Join)

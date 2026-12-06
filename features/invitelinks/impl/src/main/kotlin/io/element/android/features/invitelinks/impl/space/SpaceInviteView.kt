@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -262,7 +261,7 @@ private fun LinkEditor(
 }
 
 @Composable
-private fun AddressContent(
+private fun ColumnScope.AddressContent(
     addressLink: String,
     isCopied: Boolean,
     eventSink: (SpaceInviteEvent) -> Unit,
@@ -279,7 +278,7 @@ private fun AddressContent(
 }
 
 @Composable
-private fun CreateAddressContent(
+private fun ColumnScope.CreateAddressContent(
     mode: SpaceInviteMode.CreateAddress,
     eventSink: (SpaceInviteEvent) -> Unit,
 ) {
@@ -307,13 +306,13 @@ private fun CreateAddressContent(
     mode.error?.takeIf { it != InviteErrorKind.AddressTaken }?.let { ErrorText(it) }
 }
 
+/** The whole link, wrapped, so the code at its end shows. */
 @Composable
 private fun LinkField(label: String, value: String) {
     TextField(
         value = value,
         onValueChange = {},
         readOnly = true,
-        singleLine = true,
         label = label,
         modifier = Modifier.fillMaxWidth(),
     )

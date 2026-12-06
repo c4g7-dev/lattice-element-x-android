@@ -66,6 +66,8 @@ private val GONE_ERRCODES = setOf(ERRCODE_BOT_NOT_IN_SPACE, ERRCODE_NOT_FOUND)
  * Lattice: the kind of an error of the invite service, or of the homeserver while joining, as the desktop's
  * `inviteErrorKind`.
  *
+ * @param error what went wrong.
+ * @param action what the user was doing.
  * @param isBanned whether the user is banned from the space, as the client knows it: a 403 on redeem is then a ban,
  * whatever the service says.
  */

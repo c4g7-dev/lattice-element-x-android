@@ -46,11 +46,13 @@ class InvitesApiTest {
         val request = http.requests.single()
         assertThat(request.method).isEqualTo("POST")
         assertThat(request.url).isEqualTo("$A_BASE_URL/v1/spaces/%21harbour%3Aexample.org/links")
-        assertThat(request.headers).containsExactly(
-            "Accept", "application/json",
-            "Content-Type", "application/json",
-            "Authorization", "Bearer an_openid_token",
-            "X-Matrix-Server-Name", "example.org",
+        assertThat(request.headers).isEqualTo(
+            mapOf(
+                "Accept" to "application/json",
+                "Content-Type" to "application/json",
+                "Authorization" to "Bearer an_openid_token",
+                "X-Matrix-Server-Name" to "example.org",
+            )
         )
         assertThat(Json.parseToJsonElement(request.body!!)).isEqualTo(Json.parseToJsonElement("""{"expires_in_s": 604800, "max_uses": 10}"""))
     }
@@ -103,7 +105,11 @@ class InvitesApiTest {
     @Test
     fun `the preview has no count when the service couldn't count, and the address as the name of a space without one`() = runTest {
         val http = fakeInviteHttpAnswering(
-            answer(200, """{"code": "Ab3dE9xY", "space_id": "!harbour:example.org", "name": "#harbour:example.org", "topic": "", "member_count": null, "expires_at": null}""")
+            answer(
+                code = 200,
+                body = """{"code": "Ab3dE9xY", "space_id": "!harbour:example.org", "name": "#harbour:example.org", "topic": "",
+                    |"member_count": null, "expires_at": null}""".trimMargin(),
+            )
         )
         val preview = InvitesApi(A_BASE_URL, http).preview(A_CODE)
         assertThat(preview).isEqualTo(

@@ -101,8 +101,8 @@ class JoinInviteLinkPresenter(
                         }
                         .onFailure {
                             Timber.w("Lattice invites: no preview of the invite link (${it.javaClass.simpleName})")
-                            error = inviteErrorKind(it, InviteAction.Preview)
                             status = JoinInviteLinkStatus.Failed
+                            error = inviteErrorKind(it, InviteAction.Preview)
                         }
                 }
                 else -> {
@@ -133,8 +133,8 @@ class JoinInviteLinkPresenter(
                                     .onFailure {
                                         Timber.w("Lattice invites: could not join with the invite link (${it.javaClass.simpleName})")
                                         val isBanned = isBanned(spacePreview.spaceId)
-                                        error = inviteErrorKind(it, InviteAction.Redeem) { isBanned }
                                         status = JoinInviteLinkStatus.Failed
+                                        error = inviteErrorKind(it, InviteAction.Redeem) { isBanned }
                                     }
                             }
                         }

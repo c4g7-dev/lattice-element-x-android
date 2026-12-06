@@ -26,7 +26,10 @@ class HelperTimeoutException : Exception("The helper account did not join in tim
  * Lattice: Lattice Server's helper account in a space, as the desktop's `HelperAccount`. The account invites the people
  * who open the space's invite links, so it must be in the space and may invite.
  *
+ * @param room the space.
  * @param helper the helper account, `bot_user_id` of the service's info.
+ * @param joinTimeout how long [turnOn] waits for the helper to join.
+ * @param pollInterval how often [turnOn] looks whether the helper joined.
  */
 class HelperAccount(
     private val room: JoinedRoom,

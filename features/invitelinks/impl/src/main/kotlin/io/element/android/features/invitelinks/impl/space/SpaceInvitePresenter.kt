@@ -108,7 +108,7 @@ class SpaceInvitePresenter(
                         is SpaceInviteMode.Address -> current.addressLink
                         else -> null
                     } ?: return
-                    clipboardHelper.copyPlainText(text)
+                    clipboardHelper.copyPlainText(text) {}
                     isLinkCopied = true
                     linkCopiedJob?.cancel()
                     linkCopiedJob = coroutineScope.launch {
@@ -118,7 +118,7 @@ class SpaceInvitePresenter(
                 }
                 SpaceInviteEvent.CopyAddress -> {
                     val addressLink = (mode as? SpaceInviteMode.Link)?.addressLink ?: return
-                    clipboardHelper.copyPlainText(addressLink)
+                    clipboardHelper.copyPlainText(addressLink) {}
                     isAddressCopied = true
                     addressCopiedJob?.cancel()
                     addressCopiedJob = coroutineScope.launch {

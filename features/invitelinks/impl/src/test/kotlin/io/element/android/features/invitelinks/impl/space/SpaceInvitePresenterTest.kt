@@ -206,7 +206,9 @@ class SpaceInvitePresenterTest {
     @Test
     fun `without a good link, one is made with the last settings`() = runTest {
         val http = aServiceHttp(
-            onCreate = { answer(201, aLinkJson(code = "NewLinkA", createdBy = A_SESSION_ID.value, createdAt = NOW, expiresAt = "${NOW + HOUR}", maxUses = "5")) },
+            onCreate = {
+                answer(201, aLinkJson(code = "NewLinkA", createdBy = A_SESSION_ID.value, createdAt = NOW, expiresAt = "${NOW + HOUR}", maxUses = "5"))
+            },
         )
         val presenter = createSpaceInvitePresenter(
             http = http,

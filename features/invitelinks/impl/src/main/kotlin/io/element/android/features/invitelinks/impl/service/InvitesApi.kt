@@ -68,6 +68,9 @@ data class OpenIdAuth(
  * @property status the HTTP status; 0 when the service couldn't be reached.
  * @property errcode the Matrix-style error code, or [NOT_A_SERVICE] when the answer wasn't an invite service's.
  * @property reason why a link is invalid, for `LATTICE_INVITE_INVALID`: `expired`, `used_up`, `revoked` or `unknown`.
+ * @property retryAfterMs how long to wait before trying again, for `M_LIMIT_EXCEEDED`.
+ * @param message the service's own `error` text, or a summary.
+ * @param cause the error of the connection, if it failed.
  */
 class InviteServiceException(
     val status: Int,
@@ -88,6 +91,7 @@ class InviteServiceException(
  * like the service's are refused, as if the service weren't there.
  *
  * @param baseUrl the service, e.g. `https://matrix.example.org/_lattice/invites`.
+ * @param http how requests go out.
  */
 class InvitesApi(
     val baseUrl: String,

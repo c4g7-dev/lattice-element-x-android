@@ -27,6 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The invite service of the user's homeserver.
  *
+ * @property api the service's client.
  * @property info the service's info, or null if it didn't answer: then no link can be made.
  */
 data class InviteServiceHandle(

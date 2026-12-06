@@ -12,9 +12,11 @@ import io.element.android.features.invitelinks.impl.service.InvitePreview
 
 /**
  * @property text what the field holds.
+ * @property status how far the field's link or address got.
  * @property preview the space of the invite link, once the service told.
  * @property isAddress whether the field holds a space's `matrix.to` address rather than an invite link.
  * @property error why the preview or the join failed, if it did.
+ * @property eventSink the screen's events.
  */
 data class JoinInviteLinkState(
     val text: String,
