@@ -19,7 +19,7 @@ class FakePersistentConnectionPushProvider(
     override val name: String = "Lattice",
     override val defaultServerUrl: String = "https://ntfy.sh",
     private val distributor: Distributor = Distributor("io.lattice.builtin", "Built-in connection via ntfy.sh"),
-    var serverUrl: String = defaultServerUrl,
+    var currentServerUrl: String = defaultServerUrl,
     var isIgnoringBatteryOptimizationsResult: Boolean = false,
     private val setServerUrlResult: (MatrixClient, String?) -> Result<Unit> = { _, _ -> lambdaError() },
     private val requestIgnoringBatteryOptimizationsResult: () -> Boolean = { lambdaError() },
@@ -43,11 +43,11 @@ class FakePersistentConnectionPushProvider(
 
     override fun canRotateToken(): Boolean = false
 
-    override fun getServerUrl(): String = serverUrl
+    override fun getServerUrl(): String = currentServerUrl
 
     override suspend fun setServerUrl(matrixClient: MatrixClient, serverUrl: String?): Result<Unit> {
         return setServerUrlResult(matrixClient, serverUrl)
-            .onSuccess { this.serverUrl = serverUrl ?: defaultServerUrl }
+            .onSuccess { currentServerUrl = serverUrl ?: defaultServerUrl }
     }
 
     override fun isIgnoringBatteryOptimizations(): Boolean = isIgnoringBatteryOptimizationsResult

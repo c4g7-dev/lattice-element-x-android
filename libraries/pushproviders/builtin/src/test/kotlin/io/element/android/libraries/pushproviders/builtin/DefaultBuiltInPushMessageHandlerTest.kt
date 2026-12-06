@@ -73,7 +73,7 @@ class DefaultBuiltInPushMessageHandlerTest : RobolectricTest() {
 
     private fun aMessage(body: String, topic: String = registration.topic) = NtfyEvent.Message(
         id = "hwQ2YpKdmg",
-        time = 1765000100,
+        time = 1_765_000_100,
         topic = topic,
         body = body.encodeToByteArray(),
     )

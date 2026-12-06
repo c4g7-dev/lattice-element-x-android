@@ -39,7 +39,7 @@ class NtfyStreamParserTest {
         assertThat(event).isInstanceOf(NtfyEvent.Message::class.java)
         event as NtfyEvent.Message
         assertThat(event.id).isEqualTo("hwQ2YpKdmg")
-        assertThat(event.time).isEqualTo(1635528741)
+        assertThat(event.time).isEqualTo(1_635_528_741)
         assertThat(event.topic).isEqualTo("mytopic")
         assertThat(event.body.decodeToString()).isEqualTo("Disk full")
     }

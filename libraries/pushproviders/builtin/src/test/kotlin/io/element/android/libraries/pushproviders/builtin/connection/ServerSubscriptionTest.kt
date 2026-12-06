@@ -133,5 +133,5 @@ class ServerSubscriptionTest {
         ).run()
     }
 
-    private fun aMessage(id: String) = NtfyEvent.Message(id = id, time = 1765000000, topic = topics.first(), body = "{}".encodeToByteArray())
+    private fun aMessage(id: String) = NtfyEvent.Message(id = id, time = 1_765_000_000, topic = topics.first(), body = "{}".encodeToByteArray())
 }

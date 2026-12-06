@@ -38,8 +38,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 fun BuiltInPushSettingsView(
     state: BuiltInPushSettingsState,
     eventSink: (NotificationSettingsEvent) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column {
+    Column(modifier = modifier) {
         ListItem(
             content = {
                 Text(text = stringResource(R.string.lattice_screen_notification_settings_builtin_push_server_title))

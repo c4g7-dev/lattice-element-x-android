@@ -32,6 +32,10 @@ sealed interface ServerConnectionState {
 /**
  * Keeps the subscription to [topics] of the push server at [serverUrl] open, until cancelled.
  *
+ * @param serverUrl the push server.
+ * @param topics the topics to subscribe to, all on [serverUrl].
+ * @param subscriber opens the subscriptions.
+ * @param reconnectPolicy how long to wait before subscribing again.
  * @param since where the first subscription starts: the newest message received before, or a time.
  * @param onState told of every change of the state of the subscription.
  * @param onMessage given each push once, in order.

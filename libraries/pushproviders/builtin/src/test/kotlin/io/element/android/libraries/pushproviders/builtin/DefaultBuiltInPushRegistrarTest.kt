@@ -171,10 +171,12 @@ class DefaultBuiltInPushRegistrarTest {
         val invalid = createRegistrar().checkServer("not an address").exceptionOrNull()
         assertThat((invalid as InvalidPushServerException).isInvalidUrl).isTrue()
         val noGateway = createRegistrar(gatewayResolver = FakeUnifiedPushGatewayResolver { UnifiedPushGatewayResolverResult.NoMatrixGateway })
-            .checkServer("https://example.org").exceptionOrNull()
+            .checkServer("https://example.org")
+            .exceptionOrNull()
         assertThat((noGateway as InvalidPushServerException).isInvalidUrl).isFalse()
         val unreachable = createRegistrar(gatewayResolver = FakeUnifiedPushGatewayResolver { UnifiedPushGatewayResolverResult.Error(it) })
-            .checkServer("https://example.org").exceptionOrNull()
+            .checkServer("https://example.org")
+            .exceptionOrNull()
         assertThat((unreachable as InvalidPushServerException).isInvalidUrl).isFalse()
     }
 
@@ -184,7 +186,7 @@ class DefaultBuiltInPushRegistrarTest {
         topic = "upAbCdEf123456",
         endpoint = "https://ntfy.sh/upAbCdEf123456?up=1",
         gateway = "https://ntfy.sh/_matrix/push/v1/notify",
-        createdAtSeconds = 1765000000,
+        createdAtSeconds = 1_765_000_000,
     )
 
     private fun createRegistrar(

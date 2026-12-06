@@ -1204,10 +1204,9 @@ class NotificationSettingsPresenterTest {
             initialState.eventSink(NotificationSettingsEvent.ChangeBuiltInPushServer)
             assertThat(awaitItem().builtInPush?.showChangeServerDialog).isTrue()
             initialState.eventSink(NotificationSettingsEvent.SetBuiltInPushServer("https://ntfy.example.org"))
-            val loading = awaitItem().builtInPush
-            assertThat(loading?.showChangeServerDialog).isFalse()
-            assertThat(loading?.changeServerAction).isEqualTo(AsyncAction.Loading)
+            // The change may be done before the Loading state is emitted on its own, so wait for the result.
             val done = consumeItemsUntilPredicate { it.builtInPush?.serverUrl == "https://ntfy.example.org" }.last().builtInPush
+            assertThat(done?.showChangeServerDialog).isFalse()
             assertThat(done?.changeServerAction).isEqualTo(AsyncAction.Uninitialized)
             assertThat(done?.isDefaultServer).isFalse()
         }
@@ -1228,7 +1227,9 @@ class NotificationSettingsPresenterTest {
             assertThat(failed?.changeServerAction).isEqualTo(AsyncAction.Failure(error))
             assertThat(failed?.serverUrl).isEqualTo("https://ntfy.sh")
             initialState.eventSink(NotificationSettingsEvent.ClearBuiltInPushServerError)
-            assertThat(awaitItem().builtInPush?.changeServerAction).isEqualTo(AsyncAction.Uninitialized)
+            // The provider is read again after the attempt, which can emit the failure once more before it is cleared.
+            val cleared = consumeItemsUntilPredicate { it.builtInPush?.changeServerAction == AsyncAction.Uninitialized }.last().builtInPush
+            assertThat(cleared?.serverUrl).isEqualTo("https://ntfy.sh")
         }
     }
 

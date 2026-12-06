@@ -25,7 +25,7 @@ class DefaultBuiltInPushConnectionTest {
         clientSecret = "aClientSecret",
         serverUrl = "https://ntfy.sh",
         topic = "upAbCdEf123456",
-        createdAtSeconds = 1765000000,
+        createdAtSeconds = 1_765_000_000,
     )
 
     @Test
@@ -46,7 +46,7 @@ class DefaultBuiltInPushConnectionTest {
             listOf({
                 flow<NtfyEvent> {
                     emit(NtfyEvent.Open(listOf(registration.topic)))
-                    emit(NtfyEvent.Message("hwQ2YpKdmg", 1765000100, registration.topic, "{}".encodeToByteArray()))
+                    emit(NtfyEvent.Message("hwQ2YpKdmg", 1_765_000_100, registration.topic, "{}".encodeToByteArray()))
                     awaitCancellation()
                 }
             })
