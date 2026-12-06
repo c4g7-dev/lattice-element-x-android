@@ -12,7 +12,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.matrix.api.MatrixClientProvider
-import io.element.android.libraries.push.impl.notifications.ReadElsewhereNotificationCleaner
+import io.element.android.libraries.push.impl.notifications.DefaultReadElsewhereNotificationCleaner
 import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
@@ -53,7 +53,7 @@ class DefaultOnBadgePushReceived(
     private val matrixClientProvider: MatrixClientProvider,
     private val syncOnNotifiableEvent: SyncOnNotifiableEvent,
     private val appForegroundStateService: AppForegroundStateService,
-    private val readElsewhereNotificationCleaner: ReadElsewhereNotificationCleaner,
+    private val readElsewhereNotificationCleaner: DefaultReadElsewhereNotificationCleaner,
     private val systemClock: SystemClock,
 ) : OnBadgePushReceived {
     // One sync at a time, since they share the flag which keeps the sync service running.

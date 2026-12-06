@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: the built-in push connection. These strings are not part of Element's Localazy project. -->
+    <string name="lattice_builtin_push_distributor_name">Integrierte Verbindung über %1$s</string>
+    <string name="lattice_builtin_push_channel_name">Verbindung für Benachrichtigungen</string>
+    <string name="lattice_builtin_push_channel_description">Wird angezeigt, solange Lattice eine eigene Verbindung für Benachrichtigungen hält. Du kannst sie ausschalten: Benachrichtigungen kommen trotzdem an.</string>
+    <string name="lattice_builtin_push_notification_connected">Lattice ist für Benachrichtigungen verbunden</string>
+    <string name="lattice_builtin_push_notification_connecting">Lattice verbindet sich für Benachrichtigungen…</string>
+    <string name="lattice_builtin_push_notification_waiting_for_network">Lattice wartet auf ein Netzwerk für Benachrichtigungen</string>
+    <string name="lattice_builtin_push_notification_hint">Tippen, um diese Benachrichtigung auszublenden</string>
+
+    <string name="lattice_troubleshoot_builtin_push_connection_title">Integrierte Verbindung</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_description">Stelle sicher, dass die eigene Verbindung von Lattice für Benachrichtigungen offen ist.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_success">Mit %1$s verbunden.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_not_subscribed">Dieses Konto ist noch nicht für Benachrichtigungen verbunden.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_no_network">Das Telefon hat keine Netzwerkverbindung.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_failure">Keine Verbindung zu %1$s. Lattice versucht es weiter.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_refused">%1$s hat die Verbindung abgelehnt (Fehler %2$d). Lattice versucht es weiter, seltener.</string>
+    <string name="lattice_troubleshoot_builtin_push_connection_quick_fix">Neu verbinden</string>
+
+    <string name="lattice_troubleshoot_builtin_push_battery_title">Im Hintergrund laufen</string>
+    <string name="lattice_troubleshoot_builtin_push_battery_description">Prüfe, ob Android Lattice im Hintergrund beenden darf.</string>
+    <string name="lattice_troubleshoot_builtin_push_battery_success">Lattice darf ohne Einschränkungen im Hintergrund laufen.</string>
+    <string name="lattice_troubleshoot_builtin_push_battery_failure">Android darf Lattice im Hintergrund beenden, und damit die Benachrichtigungen. Manche Telefone, etwa von Xiaomi, tun das oft.</string>
+    <string name="lattice_troubleshoot_builtin_push_battery_quick_fix">Erlauben</string>
+</resources>

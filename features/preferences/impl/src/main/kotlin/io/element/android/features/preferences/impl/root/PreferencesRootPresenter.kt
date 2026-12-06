@@ -22,6 +22,7 @@ import io.element.android.compound.theme.mapToTheme
 import io.element.android.features.intercomupdate.api.InterComUpdateIndicator
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.preferences.impl.account.PreferencesAccountState
+import io.element.android.features.preferences.impl.calls.CallSettingsState
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
 import io.element.android.features.preferences.impl.utils.ShowDeveloperSettingsProvider
 import io.element.android.libraries.architecture.Presenter
@@ -66,6 +67,7 @@ class PreferencesRootPresenter(
     private val matrixClientProvider: MatrixClientProvider,
     private val appPreferencesStore: AppPreferencesStore,
     private val userStatusPresenter: Presenter<UserStatusState>,
+    private val callSettingsPresenter: Presenter<CallSettingsState>,
     private val preferencesAccountPresenter: Presenter<PreferencesAccountState>,
     private val interComUpdateIndicator: InterComUpdateIndicator,
     @SessionCoroutineScope
@@ -90,6 +92,7 @@ class PreferencesRootPresenter(
             value = matrixClient.isUserStatusSupported().getOrDefault(false)
         }
         val userStatusState = if (isUserStatusSupported) userStatusPresenter.present() else null
+        val callSettingsState = callSettingsPresenter.present()
         val isBlackThemeAllowed by remember {
             featureFlagService.isFeatureEnabledFlow(FeatureFlags.AllowBlackTheme)
         }.collectAsState(initial = false)
@@ -164,6 +167,7 @@ class PreferencesRootPresenter(
         return PreferencesRootState(
             myUser = matrixUser.value,
             userStatusState = userStatusState,
+            callSettingsState = callSettingsState,
             preferencesAccountState = preferencesAccountState,
             theme = themeOption,
             availableThemeOptions = availableThemeOptions,

@@ -117,9 +117,18 @@ class DefaultPushService(
             if (currentPushDistributor == null) {
                 Timber.d("Register with the first available distributor")
                 val distributor = currentPushProvider.getDistributors().firstOrNull()
-                    ?: return Result.failure<Unit>(PusherRegistrationFailure.NoDistributorsAvailable())
-                        .also { Timber.w("No distributors available") }
-                registerWith(matrixClient, currentPushProvider, distributor)
+                if (distributor != null) {
+                    registerWith(matrixClient, currentPushProvider, distributor)
+                } else {
+                    // Lattice: the provider has no distributor, for instance UnifiedPush once the distributor app is gone or if
+                    // there never was one: use the first other provider which has one, such as the built-in connection.
+                    val otherPushProvider = getAvailablePushProviders()
+                        .firstOrNull { it.name != currentPushProvider.name && it.getDistributors().isNotEmpty() }
+                        ?: return Result.failure<Unit>(PusherRegistrationFailure.NoDistributorsAvailable())
+                            .also { Timber.w("No distributors available") }
+                    Timber.d("No distributors available, register with ${otherPushProvider.name} instead")
+                    registerWith(matrixClient, otherPushProvider, otherPushProvider.getDistributors().first())
+                }
             } else {
                 Timber.d("Re-register with the current distributor")
                 registerWith(matrixClient, currentPushProvider, currentPushDistributor)

@@ -1649,6 +1649,48 @@ class TimelinePresenterTest {
     }
 
     @Test
+    fun `present - Decline on a ringing call's tile declines the call`() = runTest {
+        val declineCallResult = lambdaRecorder<EventId, Result<Unit>> { Result.success(Unit) }
+        val timeline = FakeTimeline()
+        val presenter = createTimelinePresenter(
+            timeline = timeline,
+            room = FakeJoinedRoom(
+                liveTimeline = timeline,
+                baseRoom = FakeBaseRoom(roomPermissions = roomPermissions(), declineCallResult = declineCallResult),
+                roomCoroutineScope = backgroundScope,
+            ),
+        )
+        presenter.test {
+            awaitFirstItem().eventSink(TimelineEvent.DeclineCall(AN_EVENT_ID))
+            runCurrent()
+            declineCallResult.assertions().isCalledOnce().with(value(AN_EVENT_ID))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a call that cannot be declined leaves the timeline as it was`() = runTest {
+        val declineCallResult = lambdaRecorder<EventId, Result<Unit>> { Result.failure(IllegalStateException("No network")) }
+        val timeline = FakeTimeline()
+        val presenter = createTimelinePresenter(
+            timeline = timeline,
+            room = FakeJoinedRoom(
+                liveTimeline = timeline,
+                baseRoom = FakeBaseRoom(roomPermissions = roomPermissions(), declineCallResult = declineCallResult),
+                roomCoroutineScope = backgroundScope,
+            ),
+        )
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(TimelineEvent.DeclineCall(AN_EVENT_ID))
+            runCurrent()
+            declineCallResult.assertions().isCalledOnce()
+            assertThat(initialState.sendFailureDialogState).isEqualTo(SendFailureDialogState.Hidden)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - show and hide send failure dialog`() = runTest {
         val presenter = createTimelinePresenter()
         val event = aMessageEvent(sendState = LocalEventSendState.Failed.Unknown("An error"))

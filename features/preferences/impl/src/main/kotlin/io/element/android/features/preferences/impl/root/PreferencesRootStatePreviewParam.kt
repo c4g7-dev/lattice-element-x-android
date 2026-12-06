@@ -11,6 +11,9 @@ package io.element.android.features.preferences.impl.root
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.features.preferences.impl.account.PreferencesAccountState
 import io.element.android.features.preferences.impl.account.aPreferencesAccountState
+import io.element.android.features.preferences.impl.calls.CallSettingsState
+import io.element.android.features.preferences.impl.calls.CallVoiceState
+import io.element.android.features.preferences.impl.calls.aCallSettingsState
 import io.element.android.features.preferences.impl.userstatus.UserStatusPickerState
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
 import io.element.android.features.preferences.impl.userstatus.aUserStatusState
@@ -69,6 +72,8 @@ open class PreferencesRootStatePreviewParam : PreviewParameterProvider<Preferenc
                     anOtherAccount(user = user, unreadCount = unreadCount)
                 },
             ),
+            // Lattice: the microphone muted outside calls, under the user's status
+            aPreferencesRootState(callSettingsState = aCallSettingsState(voice = CallVoiceState(isMicrophoneMuted = true, isDeafened = false))),
             // Other accounts with a status
             aPreferencesRootState(
                 isMultiAccountEnabled = true,
@@ -102,6 +107,7 @@ fun aPreferencesRootState(
     isInterComUpdateAvailable: Boolean = false,
     interComUpdateVersion: String? = null,
     userStatusState: UserStatusState? = aUserStatusState(),
+    callSettingsState: CallSettingsState = aCallSettingsState(voice = null),
     snackbarMessage: SnackbarMessage? = null,
     eventSink: (PreferencesRootEvent) -> Unit = {},
 ) = PreferencesRootState(
@@ -120,6 +126,7 @@ fun aPreferencesRootState(
     showLabsItem = showLabsItem,
     showLocationSettings = showLocationSettings,
     userStatusState = userStatusState,
+    callSettingsState = callSettingsState,
     snackbarMessage = snackbarMessage,
     eventSink = eventSink,
 )

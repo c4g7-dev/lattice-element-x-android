@@ -10,6 +10,9 @@ package io.element.android.libraries.pushproviders.unifiedpush.troubleshoot
 
 import dev.zacsweers.metro.ContributesIntoSet
 import io.element.android.libraries.di.SessionScope
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.push.api.PushService
+import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.unifiedpush.R
 import io.element.android.libraries.pushproviders.unifiedpush.UnifiedPushConfig
 import io.element.android.libraries.pushproviders.unifiedpush.UnifiedPushDistributorProvider
@@ -27,6 +30,9 @@ class UnifiedPushTest(
     private val unifiedPushDistributorProvider: UnifiedPushDistributorProvider,
     private val openDistributorWebPageAction: OpenDistributorWebPageAction,
     private val stringProvider: StringProvider,
+    // Lattice: to offer another push provider, such as the built-in connection, when there is no distributor
+    private val pushService: PushService,
+    private val matrixClient: MatrixClient,
 ) : NotificationTroubleshootTest {
     override val order = 400
     private val delegate = NotificationTroubleshootTestDelegate(
@@ -54,10 +60,20 @@ class UnifiedPushTest(
                 ),
                 status = NotificationTroubleshootTestState.Status.Success
             )
+        } else if (pushService.getCurrentPushProvider(matrixClient.sessionId)?.name.let { it != null && it != UnifiedPushConfig.NAME }) {
+            // Lattice: the quick fix moved the session to another push provider.
+            delegate.updateState(
+                description = stringProvider.getString(R.string.lattice_troubleshoot_notifications_test_unified_push_switched),
+                status = NotificationTroubleshootTestState.Status.Success
+            )
         } else {
+            // Lattice: rather than another app to install, offer the provider which needs none, if there is one.
+            val switchButton = otherPushProviderWithDistributor()?.let {
+                stringProvider.getString(R.string.lattice_troubleshoot_notifications_test_unified_push_switch)
+            }
             delegate.updateState(
                 description = stringProvider.getString(R.string.troubleshoot_notifications_test_unified_push_failure),
-                status = NotificationTroubleshootTestState.Status.Failure(hasQuickFix = true)
+                status = NotificationTroubleshootTestState.Status.Failure(hasQuickFix = true, quickFixButtonString = switchButton)
             )
         }
     }
@@ -68,6 +84,17 @@ class UnifiedPushTest(
         coroutineScope: CoroutineScope,
         navigator: NotificationTroubleshootNavigator,
     ) {
-        openDistributorWebPageAction.execute()
+        val otherPushProvider = otherPushProviderWithDistributor()
+        if (otherPushProvider == null) {
+            openDistributorWebPageAction.execute()
+            return
+        }
+        pushService.registerWith(matrixClient, otherPushProvider, otherPushProvider.getDistributors().first())
+        run(coroutineScope)
+    }
+
+    private fun otherPushProviderWithDistributor(): PushProvider? {
+        return pushService.getAvailablePushProviders()
+            .firstOrNull { it.name != UnifiedPushConfig.NAME && it.getDistributors().isNotEmpty() }
     }
 }

@@ -67,6 +67,7 @@ class FakeBaseRoom(
     private val predecessorRoomResult: () -> PredecessorRoom? = { null },
     private val threadRootIdForEventResult: (EventId) -> Result<ThreadId?> = { lambdaError() },
     private val roomTypeResult: () -> RoomType = { RoomType.Room },
+    private val declineCallResult: (EventId) -> Result<Unit> = { Result.success(Unit) },
 ) : BaseRoom {
     private val _roomInfoFlow: MutableStateFlow<RoomInfo> = MutableStateFlow(initialRoomInfo)
     override val roomInfoFlow: StateFlow<RoomInfo> = _roomInfoFlow
@@ -193,7 +194,7 @@ class FakeBaseRoom(
     override suspend fun reportRoom(reason: String?) = reportRoomResult(reason)
 
     override suspend fun declineCall(notificationEventId: EventId): Result<Unit> {
-        return Result.success(Unit)
+        return declineCallResult(notificationEventId)
     }
 
     override suspend fun subscribeToCallDecline(notificationEventId: EventId): Flow<UserId> {

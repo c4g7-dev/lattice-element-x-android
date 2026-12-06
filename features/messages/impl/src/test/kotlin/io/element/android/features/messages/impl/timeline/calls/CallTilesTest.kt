@@ -81,6 +81,36 @@ class CallTilesTest {
     }
 
     @Test
+    fun `a call ringing for the user can be declined or joined`() {
+        val outcome = callTileOutcome(facts(ongoing = true, ring = true, ringUntil = 20_000, inCall = listOf(ada)))
+        assertThat(outcome).isEqualTo(
+            CallTileOutcome(CallTileState.Ringing, button = CallTileButton.Join, canDecline = true)
+        )
+    }
+
+    @Test
+    fun `only a call that rings for the user, who is not in it, offers Decline`() {
+        // The user's own call ringing the other side
+        assertThat(callTileOutcome(facts(ongoing = true, outgoing = true, ring = true, ringUntil = 20_000, inCall = listOf(ada), joined = true)).canDecline)
+            .isFalse()
+        assertThat(callTileOutcome(facts(ongoing = true, outgoing = true, ring = true, ringUntil = 20_000, inCall = listOf(ada))).canDecline)
+            .isFalse()
+        // Answered on another device of the user's
+        assertThat(callTileOutcome(facts(ongoing = true, ring = true, ringUntil = 20_000, inCall = listOf(ada), joined = true)).canDecline)
+            .isFalse()
+        // Picked up by somebody else, rung out, or only notifying
+        assertThat(callTileOutcome(facts(ongoing = true, ring = true, ringUntil = 20_000, inCall = listOf(ada, ben))).canDecline).isFalse()
+        assertThat(callTileOutcome(facts(ongoing = true, ring = true, ringUntil = 5_000, inCall = listOf(ada))).canDecline).isFalse()
+        assertThat(callTileOutcome(facts(ongoing = true, ring = false, inCall = listOf(ada))).canDecline).isFalse()
+    }
+
+    @Test
+    fun `a call the user declined while it still runs stops ringing and can still be joined`() {
+        val outcome = callTileOutcome(facts(ongoing = true, ring = true, ringUntil = 20_000, inCall = listOf(ada), declined = true))
+        assertThat(outcome).isEqualTo(CallTileOutcome(CallTileState.Ongoing, button = CallTileButton.Join))
+    }
+
+    @Test
     fun `a call that is over and was declined says so, without a button`() {
         assertThat(callTileOutcome(facts(declined = true))).isEqualTo(CallTileOutcome(CallTileState.Declined))
     }

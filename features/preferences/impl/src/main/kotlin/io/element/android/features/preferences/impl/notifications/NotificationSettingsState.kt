@@ -46,6 +46,10 @@ data class NotificationSettingsState(
      * Whether to show all activity indicators in the room list, using unread messages instead of notifications.
      */
     val showAllActivityInRoomList: Boolean,
+    /**
+     * Lattice: the settings of the built-in push connection, null while another push provider is in use.
+     */
+    val builtInPush: BuiltInPushSettingsState?,
     val eventSink: (NotificationSettingsEvent) -> Unit,
 ) {
     sealed interface MatrixSettings {
@@ -81,6 +85,7 @@ data class NotificationSettingsState(
     /**
      * Whether the advanced settings should be shown.
      * This is true if the current push distributor is in a failure state or if there are multiple push distributors available.
+     * Lattice: or if the built-in push connection is in use, which has settings of its own.
      */
-    val showAdvancedSettings: Boolean = currentPushDistributor.isFailure() || availablePushDistributors.size > 1
+    val showAdvancedSettings: Boolean = currentPushDistributor.isFailure() || availablePushDistributors.size > 1 || builtInPush != null
 }

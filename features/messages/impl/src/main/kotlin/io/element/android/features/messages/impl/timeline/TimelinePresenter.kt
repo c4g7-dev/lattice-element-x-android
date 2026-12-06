@@ -359,6 +359,10 @@ class TimelinePresenter(
                         handleEvent(TimelineEvent.ShowSendFailureDialog(event.event))
                     }
                 }
+                is TimelineEvent.DeclineCall -> sessionCoroutineScope.launch {
+                    room.declineCall(event.notificationEventId)
+                        .onFailure { Timber.tag(tag).w(it, "Could not decline the call ${event.notificationEventId} in ${room.roomId}") }
+                }
                 is TimelineEvent.HideSendFailureDialog -> {
                     sendFailureDialogState = SendFailureDialogState.Hidden
                 }

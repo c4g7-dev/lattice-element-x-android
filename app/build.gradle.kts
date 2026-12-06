@@ -322,6 +322,8 @@ dependencies {
     }
     if (ModulesConfig.pushProvidersConfig.includeUnifiedPush) {
         implementation(projects.libraries.pushproviders.unifiedpush)
+        // Lattice: notifications without a distributor app, through a connection the app keeps itself
+        implementation(projects.libraries.pushproviders.builtin)
     }
 
     // Google Play Services fused location backend. Discovered at runtime via ServiceLoader by the

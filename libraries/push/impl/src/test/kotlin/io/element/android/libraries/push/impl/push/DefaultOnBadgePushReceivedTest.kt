@@ -27,7 +27,7 @@ import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.notifications.aClient
 import io.element.android.libraries.push.impl.notifications.aMessageStatusBarNotification
 import io.element.android.libraries.push.impl.notifications.anUpToDateSummary
-import io.element.android.libraries.push.impl.notifications.createReadElsewhereNotificationCleaner
+import io.element.android.libraries.push.impl.notifications.createDefaultReadElsewhereNotificationCleaner
 import io.element.android.libraries.push.test.notifications.FakeNotificationCleaner
 import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
@@ -204,7 +204,7 @@ class DefaultOnBadgePushReceivedTest : RobolectricTest() {
             override suspend fun syncAfterBadgePush(sessionId: SessionId) = onSyncAfterBadgePush(sessionId)
         },
         appForegroundStateService = FakeAppForegroundStateService(initialForegroundValue = isInForeground),
-        readElsewhereNotificationCleaner = createReadElsewhereNotificationCleaner(notificationsProvider, notificationCleaner),
+        readElsewhereNotificationCleaner = createDefaultReadElsewhereNotificationCleaner(notificationsProvider, notificationCleaner),
         systemClock = FakeSystemClock(RECEIVED_AT),
     )
 }

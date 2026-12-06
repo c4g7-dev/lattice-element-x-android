@@ -48,6 +48,12 @@ sealed interface TimelineEvent {
      */
     data class RetryMediaUpload(val event: TimelineItem.Event) : TimelineItemEvent
 
+    /**
+     * Lattice: Decline on the tile of a call ringing for the user, as on the desktop: the call's ring is declined
+     * (`m.rtc.decline`), which ends the ringing on the user's other devices and, in a direct chat, for the caller.
+     */
+    data class DeclineCall(val notificationEventId: EventId) : TimelineItemEvent
+
     data class ComputeVerifiedUserSendFailure(val event: TimelineItem.Event) : TimelineItemEvent
     data class ShowShieldDialog(val messageShieldData: MessageShieldData) : TimelineItemEvent
     data class LoadMore(val direction: Timeline.PaginationDirection) : TimelineItemEvent

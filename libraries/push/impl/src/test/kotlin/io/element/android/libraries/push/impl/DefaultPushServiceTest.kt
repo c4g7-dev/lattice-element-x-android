@@ -618,6 +618,113 @@ class DefaultPushServiceTest {
             )
     }
 
+    @Test
+    fun `ensurePusher - Lattice - no distributor app at login - the built-in connection is chosen`() = runTest {
+        val unifiedPushRegisterLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val builtInRegisterLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val builtInDistributor = Distributor("io.lattice.builtin", "Built-in connection via ntfy.sh")
+        val unifiedPush = FakePushProvider(index = 1, name = "UnifiedPush", distributors = emptyList(), registerWithResult = unifiedPushRegisterLambda)
+        val builtIn = FakePushProvider(index = 2, name = "Lattice", distributors = listOf(builtInDistributor), registerWithResult = builtInRegisterLambda)
+        val userPushStore = FakeUserPushStore()
+        val pushService = createDefaultPushService(
+            userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
+            pushProviders = setOf(builtIn, unifiedPush),
+        )
+        val result = pushService.ensurePusherIsRegistered(
+            FakeMatrixClient(sessionVerificationService = FakeSessionVerificationService(initialSessionVerifiedStatus = SessionVerifiedStatus.Verified))
+        )
+        assertThat(result.isSuccess).isTrue()
+        assertThat(userPushStore.getPushProviderName()).isEqualTo("Lattice")
+        unifiedPushRegisterLambda.assertions().isNeverCalled()
+        builtInRegisterLambda.assertions().isCalledOnce().with(any(), value(builtInDistributor))
+    }
+
+    @Test
+    fun `ensurePusher - Lattice - UnifiedPush without a distributor - the built-in connection takes over`() = runTest {
+        val unifiedPushRegisterLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val unifiedPushUnregisterLambda = lambdaRecorder<MatrixClient, Result<Unit>> { _ -> Result.success(Unit) }
+        val builtInRegisterLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val builtInDistributor = Distributor("io.lattice.builtin", "Built-in connection via ntfy.sh")
+        val unifiedPush = FakePushProvider(
+            index = 1,
+            name = "UnifiedPush",
+            distributors = emptyList(),
+            currentDistributor = { null },
+            registerWithResult = unifiedPushRegisterLambda,
+            unregisterWithResult = unifiedPushUnregisterLambda,
+        )
+        val builtIn = FakePushProvider(index = 2, name = "Lattice", distributors = listOf(builtInDistributor), registerWithResult = builtInRegisterLambda)
+        // As stored for the friend's phone: UnifiedPush chosen, but no distributor app.
+        val userPushStore = FakeUserPushStore(pushProviderName = "UnifiedPush")
+        val pushService = createDefaultPushService(
+            userPushStoreFactory = FakeUserPushStoreFactory { userPushStore },
+            pushProviders = setOf(unifiedPush, builtIn),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = unifiedPush.name),
+        )
+        val result = pushService.ensurePusherIsRegistered(
+            FakeMatrixClient(sessionVerificationService = FakeSessionVerificationService(initialSessionVerifiedStatus = SessionVerifiedStatus.Verified))
+        )
+        assertThat(result.isSuccess).isTrue()
+        assertThat(userPushStore.getPushProviderName()).isEqualTo("Lattice")
+        unifiedPushRegisterLambda.assertions().isNeverCalled()
+        // The leftovers of UnifiedPush are cleaned up, as when the user changes the provider.
+        unifiedPushUnregisterLambda.assertions().isCalledOnce()
+        builtInRegisterLambda.assertions().isCalledOnce().with(any(), value(builtInDistributor))
+    }
+
+    @Test
+    fun `ensurePusher - Lattice - UnifiedPush with a distributor app - the user's choice is kept`() = runTest {
+        val unifiedPushRegisterLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val builtInRegisterLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val ntfy = Distributor("io.heckel.ntfy", "ntfy")
+        val unifiedPush = FakePushProvider(
+            index = 1,
+            name = "UnifiedPush",
+            distributors = listOf(ntfy),
+            currentDistributor = { ntfy },
+            registerWithResult = unifiedPushRegisterLambda,
+        )
+        val builtIn = FakePushProvider(
+            index = 2,
+            name = "Lattice",
+            distributors = listOf(Distributor("io.lattice.builtin", "Built-in connection via ntfy.sh")),
+            registerWithResult = builtInRegisterLambda,
+        )
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(unifiedPush, builtIn),
+            getCurrentPushProvider = FakeGetCurrentPushProvider(currentPushProvider = unifiedPush.name),
+        )
+        val result = pushService.ensurePusherIsRegistered(
+            FakeMatrixClient(sessionVerificationService = FakeSessionVerificationService(initialSessionVerifiedStatus = SessionVerifiedStatus.Verified))
+        )
+        assertThat(result.isSuccess).isTrue()
+        unifiedPushRegisterLambda.assertions().isCalledOnce().with(any(), value(ntfy))
+        builtInRegisterLambda.assertions().isNeverCalled()
+    }
+
+    @Test
+    fun `ensurePusher - Lattice - a distributor app at login - UnifiedPush is chosen, as upstream`() = runTest {
+        val unifiedPushRegisterLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val builtInRegisterLambda = lambdaRecorder<MatrixClient, Distributor, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val ntfy = Distributor("io.heckel.ntfy", "ntfy")
+        val unifiedPush = FakePushProvider(index = 1, name = "UnifiedPush", distributors = listOf(ntfy), registerWithResult = unifiedPushRegisterLambda)
+        val builtIn = FakePushProvider(
+            index = 2,
+            name = "Lattice",
+            distributors = listOf(Distributor("io.lattice.builtin", "Built-in connection via ntfy.sh")),
+            registerWithResult = builtInRegisterLambda,
+        )
+        val pushService = createDefaultPushService(
+            pushProviders = setOf(builtIn, unifiedPush),
+        )
+        val result = pushService.ensurePusherIsRegistered(
+            FakeMatrixClient(sessionVerificationService = FakeSessionVerificationService(initialSessionVerifiedStatus = SessionVerifiedStatus.Verified))
+        )
+        assertThat(result.isSuccess).isTrue()
+        unifiedPushRegisterLambda.assertions().isCalledOnce().with(any(), value(ntfy))
+        builtInRegisterLambda.assertions().isNeverCalled()
+    }
+
     private fun createDefaultPushService(
         testPush: TestPush = FakeTestPush(),
         userPushStoreFactory: UserPushStoreFactory = FakeUserPushStoreFactory(),

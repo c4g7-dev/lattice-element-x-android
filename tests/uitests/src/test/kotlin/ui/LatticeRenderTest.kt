@@ -16,6 +16,7 @@ import com.google.testing.junit.testparameterinjector.TestParameterValuesProvide
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import sergio.sastre.composable.preview.scanner.android.AndroidComposablePreviewScanner
 import sergio.sastre.composable.preview.scanner.android.AndroidPreviewInfo
 import sergio.sastre.composable.preview.scanner.core.preview.ComposablePreview
 
@@ -23,6 +24,9 @@ import sergio.sastre.composable.preview.scanner.core.preview.ComposablePreview
  * Lattice: renders only the previews of Lattice's own views, to look at them without recording every preview:
  * `./gradlew :tests:uitests:recordPaparazziDebug --tests ui.LatticeRenderTest`. The images have the names the shards give
  * them. The fork records no snapshots: the images are looked at and not committed.
+ *
+ * Besides the modules' previews, it renders those in [ui.lattice], which put the app's screens together with the call
+ * library's views, as no module of the app can.
  */
 object LatticeRenderPreviews : TestParameterValuesProvider() {
     private val names = listOf(
@@ -49,14 +53,20 @@ object LatticeRenderPreviews : TestParameterValuesProvider() {
         "MiniPlayerViewFullScreenPreview",
         "ChatSettingsViewPreview",
         "SpaceWelcomeViewPreview",
+        "BuiltInPushSettingsViewPreview",
+        "HomeViewUnderCallBarPreview",
+        "CallVoiceSectionPreview",
+        "CallPreferencesSectionPreview",
         "SpaceInviteViewPreview",
         "JoinInviteLinkViewPreview",
         "HomeTopBarPreview",
         "HomeTopBarSpacesPreview",
     )
 
+    private val ownPreviews by lazy { AndroidComposablePreviewScanner().scanPackageTrees("ui.lattice").getPreviews() }
+
     override fun provideValues(context: Context): List<ComposablePreview<AndroidPreviewInfo>> =
-        ComposablePreviewProvider.values.map { it.value }.filter { preview -> names.any { preview.methodName == it } }
+        (ComposablePreviewProvider.values.map { it.value } + ownPreviews).filter { preview -> names.any { preview.methodName == it } }
 }
 
 @RunWith(TestParameterInjector::class)

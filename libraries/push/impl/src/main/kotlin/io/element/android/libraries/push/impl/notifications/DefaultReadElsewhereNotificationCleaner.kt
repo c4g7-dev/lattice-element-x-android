@@ -59,7 +59,7 @@ private val CLOCK_SKEW_MARGIN = 2.seconds
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<ReadElsewhereNotificationWatcher>())
-class ReadElsewhereNotificationCleaner(
+class DefaultReadElsewhereNotificationCleaner(
     // Lazy because the notification drawer depends on the MatrixClientProvider, which starts this watcher for each client it restores.
     private val notificationCleaner: Lazy<NotificationCleaner>,
     private val activeNotificationsProvider: ActiveNotificationsProvider,

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: these strings are not part of Element's Localazy project; German is in values-de. -->
+    <string name="lattice_troubleshoot_notifications_test_unified_push_switch">Use the built-in connection</string>
+    <string name="lattice_troubleshoot_notifications_test_unified_push_switched">No distributor is needed any more: notifications now come through another connection.</string>
+</resources>
