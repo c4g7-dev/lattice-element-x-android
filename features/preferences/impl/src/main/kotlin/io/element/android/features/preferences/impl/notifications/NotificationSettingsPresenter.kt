@@ -44,6 +44,7 @@ import io.element.android.libraries.push.api.notifications.sound.NotificationSou
 import io.element.android.libraries.push.api.notifications.sound.NotificationSoundCopier.CopyResult
 import io.element.android.libraries.push.api.notifications.sound.NotificationSoundCopier.SoundSlot
 import io.element.android.libraries.pushproviders.api.Distributor
+import io.element.android.libraries.pushproviders.api.PersistentConnectionPushProvider
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushstore.api.UserPushStore
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
@@ -145,6 +146,21 @@ class NotificationSettingsPresenter(
 
         var showChangePushProviderDialog by remember { mutableStateOf(false) }
 
+        // Lattice: the settings of the built-in push connection, while it is in use
+        var persistentConnectionPushProvider by remember { mutableStateOf<PersistentConnectionPushProvider?>(null) }
+        var builtInPushServerUrl by remember { mutableStateOf("") }
+        var isIgnoringBatteryOptimizations by remember { mutableStateOf(true) }
+        var showChangeBuiltInPushServerDialog by remember { mutableStateOf(false) }
+        var changeBuiltInPushServerAction by remember { mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized) }
+        LaunchedEffect(refreshPushProvider) {
+            val provider = pushService.getCurrentPushProvider(matrixClient.sessionId) as? PersistentConnectionPushProvider
+            if (provider != null) {
+                builtInPushServerUrl = provider.getServerUrl()
+                isIgnoringBatteryOptimizations = provider.isIgnoringBatteryOptimizations()
+            }
+            persistentConnectionPushProvider = provider
+        }
+
         val messageSound by remember { appPreferencesStore.getMessageSoundFlow() }.collectAsState(initial = NotificationSound.SystemDefault)
         val callRingtone by remember { appPreferencesStore.getCallRingtoneFlow() }.collectAsState(initial = NotificationSound.SystemDefault)
         val persistedMessageSoundTitle by remember { appPreferencesStore.getMessageSoundDisplayNameFlow() }.collectAsState(initial = null)
@@ -234,6 +250,8 @@ class NotificationSettingsPresenter(
                 NotificationSettingsEvent.RefreshSystemNotificationsEnabled -> {
                     systemNotificationsEnabled.value = systemNotificationsEnabledProvider.notificationsEnabled()
                     refreshFullScreenIntentSettings++
+                    // Lattice: the user may come back from the system screen about battery optimisations
+                    persistentConnectionPushProvider?.let { isIgnoringBatteryOptimizations = it.isIgnoringBatteryOptimizations() }
                 }
                 NotificationSettingsEvent.ClearNotificationChangeError -> changeNotificationSettingAction.value = AsyncAction.Uninitialized
                 NotificationSettingsEvent.ChangePushProvider -> showChangePushProviderDialog = true
@@ -298,6 +316,28 @@ class NotificationSettingsPresenter(
                 is NotificationSettingsEvent.ToggleShowAllActivityInRoomList -> localCoroutineScope.launch {
                     featureFlagService.setFeatureEnabled(ShowAllActivityInRoomListFeature, event.newValue)
                 }
+                NotificationSettingsEvent.ChangeBuiltInPushServer -> showChangeBuiltInPushServerDialog = true
+                NotificationSettingsEvent.CancelChangeBuiltInPushServer -> showChangeBuiltInPushServerDialog = false
+                is NotificationSettingsEvent.SetBuiltInPushServer -> {
+                    showChangeBuiltInPushServerDialog = false
+                    val provider = persistentConnectionPushProvider
+                    if (provider != null) {
+                        changeBuiltInPushServerAction = AsyncAction.Loading
+                        // In the session's scope: moving the pusher should not stop halfway if the user leaves the screen.
+                        sessionCoroutineScope.launch {
+                            changeBuiltInPushServerAction = provider.setServerUrl(matrixClient, event.serverUrl).fold(
+                                onSuccess = { AsyncAction.Uninitialized },
+                                onFailure = { AsyncAction.Failure(it) },
+                            )
+                            refreshPushProvider++
+                        }
+                    }
+                }
+                NotificationSettingsEvent.ClearBuiltInPushServerError -> changeBuiltInPushServerAction = AsyncAction.Uninitialized
+                NotificationSettingsEvent.AllowBuiltInPushInBackground -> {
+                    persistentConnectionPushProvider?.requestIgnoringBatteryOptimizations()
+                }
+                NotificationSettingsEvent.HideBuiltInPushNotification -> persistentConnectionPushProvider?.openConnectionNotificationSettings()
             }
         }
 
@@ -327,6 +367,15 @@ class NotificationSettingsPresenter(
             pendingMessageSoundPickerLaunch = pendingMessageSoundPickerLaunch,
             pendingCallRingtonePickerLaunch = pendingCallRingtonePickerLaunch,
             showAllActivityInRoomList = showAllActivityInRoomList,
+            builtInPush = persistentConnectionPushProvider?.let { provider ->
+                BuiltInPushSettingsState(
+                    serverUrl = builtInPushServerUrl,
+                    defaultServerUrl = provider.defaultServerUrl,
+                    isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
+                    showChangeServerDialog = showChangeBuiltInPushServerDialog,
+                    changeServerAction = changeBuiltInPushServerAction,
+                )
+            },
             eventSink = ::handleEvent,
         )
     }

@@ -35,4 +35,14 @@ sealed interface NotificationSettingsEvent {
     data class SelectCallRingtonePreset(val sound: NotificationSound) : NotificationSettingsEvent
     data object LaunchCallRingtonePicker : NotificationSettingsEvent
     data class ToggleShowAllActivityInRoomList(val newValue: Boolean) : NotificationSettingsEvent
+
+    // Lattice: the built-in push connection
+    data object ChangeBuiltInPushServer : NotificationSettingsEvent
+    data object CancelChangeBuiltInPushServer : NotificationSettingsEvent
+
+    /** @property serverUrl the new push server, null for the default one. */
+    data class SetBuiltInPushServer(val serverUrl: String?) : NotificationSettingsEvent
+    data object ClearBuiltInPushServerError : NotificationSettingsEvent
+    data object AllowBuiltInPushInBackground : NotificationSettingsEvent
+    data object HideBuiltInPushNotification : NotificationSettingsEvent
 }

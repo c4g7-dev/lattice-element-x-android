@@ -326,6 +326,8 @@ private fun AdvancedSettingsCategory(
                 }
             }
         )
+        // Lattice: the settings of the built-in push connection
+        state.builtInPush?.let { BuiltInPushSettingsView(state = it, eventSink = state.eventSink) }
     }
     if (state.showChangePushProviderDialog) {
         SingleSelectionDialog(

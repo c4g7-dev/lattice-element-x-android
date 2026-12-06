@@ -155,6 +155,12 @@ open class NotificationSettingsStatePreviewParam : PreviewParameterProvider<Noti
                 aNotificationSettingsState(
                     currentPushDistributor = AsyncData.Failure(Exception("Failed to get distributor")),
                 ),
+                // Lattice: the built-in push connection, which has settings of its own
+                aNotificationSettingsState(
+                    currentPushDistributor = AsyncData.Success(aDistributor("Built-in connection via ntfy.sh")),
+                    availablePushDistributors = listOf(aDistributor("Built-in connection via ntfy.sh")),
+                    builtInPush = aBuiltInPushSettingsState(isIgnoringBatteryOptimizations = false),
+                ),
             ),
         ).flatten()
 }
@@ -176,6 +182,7 @@ fun aNotificationSettingsState(
     pendingMessageSoundPickerLaunch: Int = 0,
     pendingCallRingtonePickerLaunch: Int = 0,
     showAllActivityInRoomList: Boolean = false,
+    builtInPush: BuiltInPushSettingsState? = null,
     eventSink: (NotificationSettingsEvent) -> Unit = {},
 ) = NotificationSettingsState(
     matrixSettings = matrixSettings,
@@ -192,7 +199,22 @@ fun aNotificationSettingsState(
     pendingMessageSoundPickerLaunch = pendingMessageSoundPickerLaunch,
     pendingCallRingtonePickerLaunch = pendingCallRingtonePickerLaunch,
     showAllActivityInRoomList = showAllActivityInRoomList,
+    builtInPush = builtInPush,
     eventSink = eventSink,
+)
+
+fun aBuiltInPushSettingsState(
+    serverUrl: String = "https://ntfy.sh",
+    defaultServerUrl: String = "https://ntfy.sh",
+    isIgnoringBatteryOptimizations: Boolean = true,
+    showChangeServerDialog: Boolean = false,
+    changeServerAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
+) = BuiltInPushSettingsState(
+    serverUrl = serverUrl,
+    defaultServerUrl = defaultServerUrl,
+    isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
+    showChangeServerDialog = showChangeServerDialog,
+    changeServerAction = changeServerAction,
 )
 
 fun aValidMatrixSettings(

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: the settings of the built-in push connection. These strings are not part of Element's Localazy project; German is in values-de. -->
+    <string name="lattice_screen_notification_settings_builtin_push_server_title">Push server</string>
+    <string name="lattice_screen_notification_settings_builtin_push_server_default">%1$s (default)</string>
+    <string name="lattice_screen_notification_settings_builtin_push_server_dialog_content">The ntfy server through which your homeserver sends notifications to this phone. They carry no message content. Leave empty for %1$s.</string>
+    <string name="lattice_screen_notification_settings_builtin_push_server_error_invalid">This is not a valid address.</string>
+    <string name="lattice_screen_notification_settings_builtin_push_server_error_unreachable">Could not use this server. It must be an ntfy server this phone can reach.</string>
+    <string name="lattice_screen_notification_settings_builtin_push_server_error_register">The server was saved, but your homeserver could not be told yet. Lattice tries again the next time it is opened.</string>
+    <string name="lattice_screen_notification_settings_builtin_push_background_title">Allow running in the background</string>
+    <string name="lattice_screen_notification_settings_builtin_push_background_subtitle">Some phones, such as Xiaomi ones, stop Lattice in the background, and with it notifications.</string>
+    <string name="lattice_screen_notification_settings_builtin_push_hide_title">Hide the connection notification</string>
+    <string name="lattice_screen_notification_settings_builtin_push_hide_subtitle">Lattice shows a quiet notification while it keeps its connection for notifications. You can turn it off: notifications keep arriving.</string>
+</resources>

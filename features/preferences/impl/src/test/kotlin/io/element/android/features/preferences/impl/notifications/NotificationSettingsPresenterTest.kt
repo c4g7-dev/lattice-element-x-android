@@ -9,6 +9,7 @@
 package io.element.android.features.preferences.impl.notifications
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
@@ -31,12 +32,15 @@ import io.element.android.libraries.push.test.notifications.FakeNotificationSoun
 import io.element.android.libraries.push.test.notifications.FakeSoundDisplayNameResolver
 import io.element.android.libraries.push.test.notifications.sound.FakeNotificationSoundCopier
 import io.element.android.libraries.pushproviders.api.Distributor
+import io.element.android.libraries.pushproviders.api.InvalidPushServerException
 import io.element.android.libraries.pushproviders.api.PushProvider
+import io.element.android.libraries.pushproviders.test.FakePersistentConnectionPushProvider
 import io.element.android.libraries.pushproviders.test.FakePushProvider
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.tests.testutils.awaitLastSequentialItem
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
+import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
@@ -1144,6 +1148,113 @@ class NotificationSettingsPresenterTest {
             val disabledState = consumeItemsUntilPredicate { !it.showAllActivityInRoomList }.last()
             assertThat(disabledState.showAllActivityInRoomList).isFalse()
             assertThat(featureFlagService.isFeatureEnabled(ShowAllActivityInRoomListFeature)).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - Lattice - no built-in push settings while another provider is in use`() = runTest {
+        val presenter = createNotificationSettingsPresenter(
+            pushService = createFakePushService(),
+        )
+        presenter.test {
+            val state = awaitLastSequentialItem()
+            assertThat(state.builtInPush).isNull()
+            assertThat(state.showAdvancedSettings).isTrue()
+        }
+    }
+
+    @Test
+    fun `present - Lattice - built-in push settings are shown while it is in use`() = runTest {
+        val provider = FakePersistentConnectionPushProvider(isIgnoringBatteryOptimizationsResult = false)
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(availablePushProviders = listOf(provider)),
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { it.builtInPush != null }.last()
+            assertThat(state.builtInPush).isEqualTo(
+                BuiltInPushSettingsState(
+                    serverUrl = "https://ntfy.sh",
+                    defaultServerUrl = "https://ntfy.sh",
+                    isIgnoringBatteryOptimizations = false,
+                    showChangeServerDialog = false,
+                    changeServerAction = AsyncAction.Uninitialized,
+                )
+            )
+            assertThat(state.builtInPush?.isDefaultServer).isTrue()
+            // Only one distributor, but the built-in connection has settings of its own.
+            assertThat(state.availablePushDistributors).hasSize(1)
+            assertThat(state.showAdvancedSettings).isTrue()
+        }
+    }
+
+    @Test
+    fun `present - Lattice - change the push server`() = runTest {
+        val setServerUrlLambda = lambdaRecorder<MatrixClient, String?, Result<Unit>> { _, _ -> Result.success(Unit) }
+        val provider = FakePersistentConnectionPushProvider(setServerUrlResult = setServerUrlLambda)
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(availablePushProviders = listOf(provider)),
+        )
+        presenter.test {
+            val initialState = consumeItemsUntilPredicate { it.builtInPush != null }.last()
+            initialState.eventSink(NotificationSettingsEvent.ChangeBuiltInPushServer)
+            assertThat(awaitItem().builtInPush?.showChangeServerDialog).isTrue()
+            initialState.eventSink(NotificationSettingsEvent.CancelChangeBuiltInPushServer)
+            assertThat(awaitItem().builtInPush?.showChangeServerDialog).isFalse()
+            initialState.eventSink(NotificationSettingsEvent.ChangeBuiltInPushServer)
+            assertThat(awaitItem().builtInPush?.showChangeServerDialog).isTrue()
+            initialState.eventSink(NotificationSettingsEvent.SetBuiltInPushServer("https://ntfy.example.org"))
+            val loading = awaitItem().builtInPush
+            assertThat(loading?.showChangeServerDialog).isFalse()
+            assertThat(loading?.changeServerAction).isEqualTo(AsyncAction.Loading)
+            val done = consumeItemsUntilPredicate { it.builtInPush?.serverUrl == "https://ntfy.example.org" }.last().builtInPush
+            assertThat(done?.changeServerAction).isEqualTo(AsyncAction.Uninitialized)
+            assertThat(done?.isDefaultServer).isFalse()
+        }
+        setServerUrlLambda.assertions().isCalledOnce().with(any(), value("https://ntfy.example.org"))
+    }
+
+    @Test
+    fun `present - Lattice - change the push server error`() = runTest {
+        val error = InvalidPushServerException(isInvalidUrl = false)
+        val provider = FakePersistentConnectionPushProvider(setServerUrlResult = { _, _ -> Result.failure(error) })
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(availablePushProviders = listOf(provider)),
+        )
+        presenter.test {
+            val initialState = consumeItemsUntilPredicate { it.builtInPush != null }.last()
+            initialState.eventSink(NotificationSettingsEvent.SetBuiltInPushServer("https://ntfy.example.org"))
+            val failed = consumeItemsUntilPredicate { it.builtInPush?.changeServerAction is AsyncAction.Failure }.last().builtInPush
+            assertThat(failed?.changeServerAction).isEqualTo(AsyncAction.Failure(error))
+            assertThat(failed?.serverUrl).isEqualTo("https://ntfy.sh")
+            initialState.eventSink(NotificationSettingsEvent.ClearBuiltInPushServerError)
+            assertThat(awaitItem().builtInPush?.changeServerAction).isEqualTo(AsyncAction.Uninitialized)
+        }
+    }
+
+    @Test
+    fun `present - Lattice - allow running in the background and hide the connection notification`() = runTest {
+        val requestLambda = lambdaRecorder<Boolean> { true }
+        val openSettingsLambda = lambdaRecorder<Unit> { }
+        val provider = FakePersistentConnectionPushProvider(
+            isIgnoringBatteryOptimizationsResult = false,
+            requestIgnoringBatteryOptimizationsResult = requestLambda,
+            openConnectionNotificationSettingsLambda = openSettingsLambda,
+        )
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(availablePushProviders = listOf(provider)),
+        )
+        presenter.test {
+            val initialState = consumeItemsUntilPredicate { it.builtInPush != null }.last()
+            assertThat(initialState.builtInPush?.isIgnoringBatteryOptimizations).isFalse()
+            initialState.eventSink(NotificationSettingsEvent.AllowBuiltInPushInBackground)
+            requestLambda.assertions().isCalledOnce()
+            // The user allows it, then comes back to the screen.
+            provider.isIgnoringBatteryOptimizationsResult = true
+            initialState.eventSink(NotificationSettingsEvent.RefreshSystemNotificationsEnabled)
+            assertThat(consumeItemsUntilPredicate { it.builtInPush?.isIgnoringBatteryOptimizations == true }.last().builtInPush).isNotNull()
+            initialState.eventSink(NotificationSettingsEvent.HideBuiltInPushNotification)
+            openSettingsLambda.assertions().isCalledOnce()
             cancelAndIgnoreRemainingEvents()
         }
     }
