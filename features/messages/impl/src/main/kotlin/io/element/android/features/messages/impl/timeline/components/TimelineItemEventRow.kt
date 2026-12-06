@@ -70,8 +70,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.constraintlayout.compose.ConstrainScope
 import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.messages.impl.linkpreview.LINK_PREVIEW_CARDS_END_MARGIN
+import io.element.android.features.messages.impl.linkpreview.TimelineItemLinkPreviewsView
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
@@ -562,6 +565,7 @@ private fun TimelineItemEventRowContent(
             pinIcon,
             selectionIndicator,
         ) = createRefs()
+        val linkPreviews = createRef()
 
         if (selectionData.canBeSelected) {
             SelectionIndicator(
@@ -674,6 +678,29 @@ private fun TimelineItemEventRowContent(
             )
         }
 
+        // Lattice: the links' preview cards, between the bubble and the reactions.
+        val hasLinkPreviews = event.linkPreviews.isNotEmpty()
+        if (hasLinkPreviews) {
+            TimelineItemLinkPreviewsView(
+                event = event,
+                modifier = Modifier.constrainAs(linkPreviews) {
+                    top.linkTo(message.bottom)
+                    val senderSideMargin = when {
+                        event.isMine || timelineRoomInfo.isDm -> 16.dp
+                        else -> 16.dp + BUBBLE_INCOMING_OFFSET
+                    }
+                    if (event.isMine) {
+                        end.linkTo(parent.end, margin = senderSideMargin)
+                        start.linkTo(parent.start, margin = LINK_PREVIEW_CARDS_END_MARGIN)
+                    } else {
+                        start.linkTo(parent.start, margin = senderSideMargin)
+                        end.linkTo(parent.end, margin = LINK_PREVIEW_CARDS_END_MARGIN)
+                    }
+                    width = Dimension.fillToConstraints
+                },
+            )
+        }
+
         // Reactions
         if (event.reactionsState.reactions.isNotEmpty()) {
             TimelineItemReactionsView(
@@ -685,7 +712,11 @@ private fun TimelineItemEventRowContent(
                 onMoreReactionsClick = { onMoreReactionsClick(event) },
                 modifier = Modifier
                     .constrainAs(reactions) {
-                        top.linkTo(message.bottom, margin = (-4).dp)
+                        if (hasLinkPreviews) {
+                            top.linkTo(linkPreviews.bottom, margin = 2.dp)
+                        } else {
+                            top.linkTo(message.bottom, margin = (-4).dp)
+                        }
                         linkStartOrEnd(event)
                     }
                     .zIndex(1f)

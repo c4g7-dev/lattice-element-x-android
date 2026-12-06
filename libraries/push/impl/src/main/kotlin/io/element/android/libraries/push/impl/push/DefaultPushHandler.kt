@@ -12,6 +12,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.push.impl.db.PushRequest
@@ -23,6 +24,7 @@ import io.element.android.libraries.push.impl.notifications.NotificationResultPr
 import io.element.android.libraries.push.impl.test.DefaultTestPush
 import io.element.android.libraries.push.impl.troubleshoot.DiagnosticPushHandler
 import io.element.android.libraries.push.impl.workmanager.SyncPendingNotificationsRequestBuilder
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
@@ -56,6 +58,7 @@ class DefaultPushHandler(
     private val syncPendingNotificationsRequestFactory: SyncPendingNotificationsRequestBuilder.Factory,
     resultProcessor: NotificationResultProcessor,
     private val dispatchers: CoroutineDispatchers,
+    private val onBadgePushReceived: OnBadgePushReceived,
 ) : PushHandler {
     init {
         resultProcessor.start()
@@ -96,6 +99,15 @@ class DefaultPushHandler(
     override suspend fun handleInvalid(providerInfo: String, data: String) = withContext(dispatchers.computation) {
         incrementPushDataStore.incrementPushCounter()
         pushHistoryService.onInvalidPushReceived(providerInfo, data)
+    }
+
+    // Lattice: a badge push has no event to fetch, so it is neither queued nor recorded in the push history.
+    override suspend fun handleBadge(badgePushData: BadgePushData, providerInfo: String) {
+        withContext(dispatchers.computation) {
+            incrementPushDataStore.incrementPushCounter()
+            runCatchingExceptions { onBadgePushReceived(badgePushData, providerInfo) }
+                .onFailure { Timber.tag(loggerTag.value).e(it, "## handleBadge() failed") }
+        }
     }
 
     /**

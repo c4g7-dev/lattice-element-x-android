@@ -20,6 +20,7 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SECRET
 import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServiceManager
 import io.element.android.libraries.push.test.test.FakePushHandler
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.libraries.pushproviders.unifiedpush.registration.EndpointRegistrationHandler
@@ -165,6 +166,31 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage(""), A_SECRET)
         advanceUntilIdle()
         handleInvalidResult.assertions().isCalledOnce()
+    }
+
+    @Test
+    fun `onMessage badge invokes the push handler badge method, then unlocks the wakelock`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val handleBadgeResult = lambdaRecorder<BadgePushData, String, Unit> { _, _ -> }
+        val unlockLambda = lambdaRecorder<Boolean> { true }
+        // Invalid and event pushes would fail the test
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            pushHandler = FakePushHandler(
+                handleBadgeResult = handleBadgeResult,
+            ),
+            pushHandlingWakeLock = FakeFetchPushForegroundServiceManager(
+                unlock = unlockLambda,
+            ),
+        )
+        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage(UnifiedPushParserTest.UNIFIED_PUSH_BADGE_DATA), A_SECRET)
+        advanceUntilIdle()
+        handleBadgeResult.assertions()
+            .isCalledOnce()
+            .with(
+                value(BadgePushData(unread = 0, clientSecret = A_SECRET)),
+                value(UnifiedPushConfig.NAME + " - " + A_SECRET),
+            )
+        unlockLambda.assertions().isCalledOnce()
     }
 
     @Test

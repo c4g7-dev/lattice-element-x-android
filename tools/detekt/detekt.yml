@@ -245,6 +245,8 @@ Compose:
       - LocalMediaUpload
       # Lattice: the roles that apply to the room open, for the colour of a sender's name in the timeline.
       - LocalLatticeRoles
+      # Lattice: the link preview cards of the room open: which preview a link shows, by the privacy rules.
+      - LocalTimelineLinkPreviews
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

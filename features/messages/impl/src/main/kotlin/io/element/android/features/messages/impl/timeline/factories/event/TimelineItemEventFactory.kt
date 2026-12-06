@@ -11,6 +11,9 @@ package io.element.android.features.messages.impl.timeline.factories.event
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.messages.impl.linkpreview.LinkPreviewParser
+import io.element.android.features.messages.impl.linkpreview.LinkPreviewUrls
+import io.element.android.features.messages.impl.linkpreview.TimelineItemLinkPreview
 import io.element.android.features.messages.impl.timeline.factories.TimelineItemsFactoryConfig
 import io.element.android.features.messages.impl.timeline.groups.canBeDisplayedInBubbleBlock
 import io.element.android.features.messages.impl.timeline.model.AggregatedReaction
@@ -21,6 +24,8 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItemGrou
 import io.element.android.features.messages.impl.timeline.model.TimelineItemReactions
 import io.element.android.features.messages.impl.timeline.model.TimelineItemReadReceipts
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.utils.messagesummary.MessageSummaryFormatter
 import io.element.android.libraries.core.bool.orTrue
 import io.element.android.libraries.dateformatter.api.DateFormatter
@@ -31,9 +36,11 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
+import io.element.android.libraries.matrix.api.timeline.item.event.TimelineItemDebugInfoProvider
 import io.element.android.libraries.matrix.api.timeline.item.event.getAvatarUrl
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.matrix.ui.messages.reply.map
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
@@ -77,6 +84,7 @@ class TimelineItemEventFactory(
             url = senderProfile.getAvatarUrl(),
             size = AvatarSize.TimelineSender
         )
+        val content = contentFactory.create(currentTimelineItem.event)
         val mappedThreadInfo = when (val threadInfo = currentTimelineItem.event.threadInfo()) {
             is EventThreadInfo.ThreadResponse -> {
                 TimelineItemThreadInfo.ThreadResponse(threadInfo.threadRootId)
@@ -107,7 +115,7 @@ class TimelineItemEventFactory(
             senderId = currentSender,
             senderProfile = senderProfile,
             senderAvatar = senderAvatarData,
-            content = contentFactory.create(currentTimelineItem.event),
+            content = content,
             isMine = currentTimelineItem.event.isOwn,
             isEditable = currentTimelineItem.event.isEditable,
             canBeRepliedTo = currentTimelineItem.event.canBeRepliedTo,
@@ -128,6 +136,7 @@ class TimelineItemEventFactory(
             sendHandleProvider = currentTimelineItem.event.sendHandleProvider,
             forwarder = currentTimelineItem.event.forwarder,
             forwarderProfile = currentTimelineItem.event.forwarderProfile,
+            linkPreviews = linkPreviewsOf(content, currentTimelineItem.event.timelineItemDebugInfoProvider),
         )
     }
 
@@ -245,4 +254,24 @@ class TimelineItemEventFactory(
             else -> TimelineItemGroupPosition.None
         }
     }
+
+    /**
+     * Lattice: the links of a text message that may show a preview card, with the previews its sender's app sent with it
+     * (MSC4095). Those are read from the event's JSON, decrypted in an encrypted room; only if it has links.
+     */
+    private fun linkPreviewsOf(
+        content: TimelineItemEventContent,
+        debugInfoProvider: TimelineItemDebugInfoProvider,
+    ): ImmutableList<TimelineItemLinkPreview> {
+        if (content !is TimelineItemTextBasedContent) return persistentListOf()
+        val urls = LinkPreviewUrls.extract(content.body, content.htmlDocument)
+        if (urls.isEmpty()) return persistentListOf()
+        val debugInfo = debugInfoProvider()
+        val bundled = LinkPreviewParser.bundledIn(debugInfo.originalJson, debugInfo.latestEditedJson)
+        return urls.map { url ->
+            TimelineItemLinkPreview(url = url, bundled = bundled.firstOrNull { it.url.sameLinkAs(url) })
+        }.toImmutableList()
+    }
+
+    private fun String.sameLinkAs(other: String) = this == other || trimEnd('/') == other.trimEnd('/')
 }

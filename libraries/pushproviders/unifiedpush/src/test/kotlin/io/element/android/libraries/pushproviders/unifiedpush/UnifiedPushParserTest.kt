@@ -12,6 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.androidutils.json.DefaultJsonProvider
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.tests.testutils.assertThrowsInDebug
 import org.junit.Test
@@ -74,9 +75,58 @@ class UnifiedPushParserTest {
         }
     }
 
+    @Test
+    fun `a badge push as Synapse sends it is parsed as a badge push`() {
+        val pushParser = createUnifiedPushParser()
+        assertThat(pushParser.parseBadge(UNIFIED_PUSH_BADGE_DATA.toByteArray(), aClientSecret))
+            .isEqualTo(BadgePushData(unread = 0, clientSecret = aClientSecret))
+    }
+
+    @Test
+    fun `a badge push without the devices is parsed as a badge push`() {
+        val pushParser = createUnifiedPushParser()
+        assertThat(pushParser.parseBadge(UNIFIED_PUSH_BADGE_DATA_WITHOUT_DEVICES.toByteArray(), aClientSecret))
+            .isEqualTo(BadgePushData(unread = 3, clientSecret = aClientSecret))
+    }
+
+    @Test
+    fun `a badge push is not a push for an event`() {
+        val pushParser = createUnifiedPushParser()
+        assertThat(pushParser.parse(UNIFIED_PUSH_BADGE_DATA.toByteArray(), aClientSecret)).isNull()
+        assertThat(pushParser.parse(UNIFIED_PUSH_BADGE_DATA_WITHOUT_DEVICES.toByteArray(), aClientSecret)).isNull()
+    }
+
+    @Test
+    fun `a push for an event is not a badge push`() {
+        val pushParser = createUnifiedPushParser()
+        assertThat(pushParser.parseBadge(UNIFIED_PUSH_DATA.toByteArray(), aClientSecret)).isNull()
+    }
+
+    @Test
+    fun `test edge cases badge push`() {
+        val pushParser = createUnifiedPushParser()
+        // Empty string
+        assertThat(pushParser.parseBadge("".toByteArray(), aClientSecret)).isNull()
+        // Empty Json
+        assertThat(pushParser.parseBadge("{}".toByteArray(), aClientSecret)).isNull()
+        // Bad Json
+        assertThat(pushParser.parseBadge("ABC".toByteArray(), aClientSecret)).isNull()
+        // No unread count
+        assertThat(pushParser.parseBadge(UNIFIED_PUSH_BADGE_DATA.replace("\"counts\":{\"unread\":0},", "").toByteArray(), aClientSecret)).isNull()
+        assertThat(pushParser.parseBadge(UNIFIED_PUSH_BADGE_DATA.replace("\"unread\":0", "").toByteArray(), aClientSecret)).isNull()
+    }
+
     companion object {
         val UNIFIED_PUSH_DATA =
             "{\"notification\":{\"event_id\":\"$AN_EVENT_ID\",\"room_id\":\"$A_ROOM_ID\",\"counts\":{\"unread\":1},\"prio\":\"high\"}}"
+
+        // As Synapse sends it, see HttpPusher._send_badge
+        const val UNIFIED_PUSH_BADGE_DATA =
+            "{\"notification\":{\"id\":\"\",\"type\":null,\"sender\":\"\",\"counts\":{\"unread\":0}," +
+                "\"devices\":[{\"app_id\":\"io.element.android\",\"pushkey\":\"https://push.example.org/up?id=abc\"," +
+                "\"pushkey_ts\":1733400000,\"data\":{\"format\":\"event_id_only\"}}]}}"
+        const val UNIFIED_PUSH_BADGE_DATA_WITHOUT_DEVICES =
+            "{\"notification\":{\"id\":\"\",\"type\":null,\"sender\":\"\",\"counts\":{\"unread\":3}}}"
     }
 }
 

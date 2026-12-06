@@ -503,6 +503,7 @@ class DefaultNotificationCreator(
                         )
                             .setData(event.imageMimeType, event.imageUri)
                         message.extras.putString(MESSAGE_EVENT_ID, event.eventId.value)
+                        message.extras.putString(MESSAGE_SENDER_ID, event.senderId.value)
                         addMessage(message)
                         // Add additional message for captions
                         if (event.body != null) {
@@ -522,6 +523,7 @@ class DefaultNotificationCreator(
                             senderPerson
                         )
                         message.extras.putString(MESSAGE_EVENT_ID, event.eventId.value)
+                        message.extras.putString(MESSAGE_SENDER_ID, event.senderId.value)
                         addMessage(message)
                     }
                 }
@@ -570,6 +572,9 @@ class DefaultNotificationCreator(
 
     companion object {
         const val MESSAGE_EVENT_ID = "message_event_id"
+
+        // Lattice: who sent the message, to tell whether the room is up to date when it was read on another device
+        const val MESSAGE_SENDER_ID = "message_sender_id"
         private const val FALLBACK_COUNTER_EXTRA = "COUNTER"
     }
 }

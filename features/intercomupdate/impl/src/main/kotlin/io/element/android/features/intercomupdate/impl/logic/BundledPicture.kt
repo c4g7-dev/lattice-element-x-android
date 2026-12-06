@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  * picture, and the dialog shows a band with Lattice's mark instead.
  */
 data class BundledPicture(
-    /** e.g. `26.11.1-intercom.20`. */
+    /** e.g. `26.11.1-lattice.21` (`26.11.1-intercom.20` up to that one). */
     val versionName: String,
     /** e.g. `android-roles-timeline.png`. */
     val file: String,
@@ -38,7 +38,7 @@ data class BundledPicture(
         const val DIRECTORY = "whats-new"
         const val NOTE_PATH = "$DIRECTORY/picture.json"
 
-        private val version = Regex("""^\d+\.\d+\.\d+-intercom\.\d+$""")
+        private val version = Regex("""^\d+\.\d+\.\d+-(?:lattice|intercom)\.\d+$""")
         private val fileName = Regex("""^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp|gif)$""", RegexOption.IGNORE_CASE)
         private val json = Json { ignoreUnknownKeys = true }
 

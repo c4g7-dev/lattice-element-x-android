@@ -41,7 +41,21 @@ class DefaultSyncOnNotifiableEvent(
     private val pushHistoryService: PushHistoryService,
     private val systemClock: SystemClock,
 ) : SyncOnNotifiableEvent {
-    override suspend operator fun invoke(requests: List<PushRequest>) = withContext(dispatchers.io) {
+    override suspend operator fun invoke(requests: List<PushRequest>) = sync(
+        requests.groupBy { it.sessionId }.map { (sessionId, sessionRequests) ->
+            SessionId(sessionId) to Instant.fromEpochMilliseconds(sessionRequests.maxOf { it.pushDate })
+        }
+    )
+
+    // Lattice: a badge push has no event to fetch, the sync ends early only if a push received after it is waiting to be fetched
+    override suspend fun syncAfterBadgePush(sessionId: SessionId) = sync(
+        listOf(sessionId to Instant.fromEpochMilliseconds(systemClock.epochMillis()))
+    )
+
+    /**
+     * @param newestPushDates the sessions to sync, each with the date of the newest push handled, a newer pending push ending its sync early.
+     */
+    private suspend fun sync(newestPushDates: List<Pair<SessionId, Instant>>) = withContext(dispatchers.io) {
         if (!featureFlagService.isFeatureEnabled(FeatureFlags.SyncOnPush)) {
             return@withContext
         }
@@ -49,15 +63,13 @@ class DefaultSyncOnNotifiableEvent(
         val start = Instant.fromEpochMilliseconds(systemClock.epochMillis())
         val syncJobs = mutableListOf<Job>()
         try {
-            val requestsBySessionId = requests.groupBy { it.sessionId }
-
             appForegroundStateService.updateIsSyncingNotificationEvent(true)
 
             if (!appForegroundStateService.isInForeground.value) {
-                for ((sessionId, requests) in requestsBySessionId) {
+                for ((sessionId, newestHandledPushDate) in newestPushDates) {
                     Timber.d("Starting opportunistic room list sync for $sessionId")
                     syncJobs += launch {
-                        syncUsingSession(SessionId(sessionId), requests)
+                        syncUsingSession(sessionId, newestHandledPushDate)
                     }
                 }
 
@@ -72,9 +84,7 @@ class DefaultSyncOnNotifiableEvent(
         }
     }
 
-    private suspend fun syncUsingSession(sessionId: SessionId, requests: List<PushRequest>) = withTimeoutOrNull(SYNC_TIMEOUT_SECONDS.seconds) {
-        if (requests.isEmpty()) return@withTimeoutOrNull
-
+    private suspend fun syncUsingSession(sessionId: SessionId, newestHandledPushDate: Instant) = withTimeoutOrNull(SYNC_TIMEOUT_SECONDS.seconds) {
         val client = matrixClientProvider.getOrRestore(sessionId).getOrNull() ?: return@withTimeoutOrNull
 
         val mostRecentRoomIds = client.roomListService.allRooms.summaries.first { it.isNotEmpty() }
@@ -85,8 +95,6 @@ class DefaultSyncOnNotifiableEvent(
         // Give the sync some time to complete in background, but stop early if a newer push is waiting: the work fetching it can only
         // start once this one is done, and an incoming call can't wait that long to ring.
         // Pushes handled by this work and pending again after a network error keep their push date, so they don't end it early.
-        val newestHandledPushDate = Instant.fromEpochMilliseconds(requests.maxOf { it.pushDate })
-
         val newPushQueued = pushHistoryService.getPendingPushRequestsFlow(sessionId, since = newestHandledPushDate)
             .first { it.isNotEmpty() }
             .isNotEmpty()

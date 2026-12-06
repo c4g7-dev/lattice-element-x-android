@@ -30,6 +30,7 @@ import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.FakePushHistoryService
 import io.element.android.libraries.push.impl.notifications.fixtures.aPushRequest
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
+import io.element.android.services.toolbox.test.systemclock.A_FAKE_TIMESTAMP
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -193,6 +194,43 @@ class SyncOnNotifiableEventTest {
         )
 
         assert(getPendingPushRequestsFlow).isCalledOnce().with(value(A_SESSION_ID), value(Instant.fromEpochMilliseconds(2_000)))
+    }
+
+    @Test
+    fun `after a badge push in background, the session is synced, ending early only for a push received after it`() = runTest {
+        val getPendingPushRequestsFlow = lambdaRecorder<SessionId, Instant, MutableStateFlow<List<PushRequest>>> { _, _ ->
+            MutableStateFlow(emptyList())
+        }
+        val appForegroundStateService = FakeAppForegroundStateService(initialForegroundValue = false)
+        val sut = createSyncOnNotifiableEvent(
+            client = client,
+            appForegroundStateService = appForegroundStateService,
+            pushHistoryService = FakePushHistoryService(getPendingPushRequestsFlow = getPendingPushRequestsFlow),
+        )
+
+        appForegroundStateService.isSyncingNotificationEvent.test {
+            sut.syncAfterBadgePush(A_SESSION_ID)
+
+            assertThat(awaitItem()).isFalse()
+            assertThat(awaitItem()).isTrue()
+            assertThat(awaitItem()).isFalse()
+            ensureAllEventsConsumed()
+        }
+        assertThat(currentTime).isEqualTo(10_000)
+        assert(getPendingPushRequestsFlow).isCalledOnce().with(value(A_SESSION_ID), value(Instant.fromEpochMilliseconds(A_FAKE_TIMESTAMP)))
+    }
+
+    @Test
+    fun `after a badge push in foreground, the sync returns at once`() = runTest {
+        val sut = createSyncOnNotifiableEvent(
+            client = client,
+            appForegroundStateService = FakeAppForegroundStateService(initialForegroundValue = true),
+            pushHistoryService = FakePushHistoryService(),
+        )
+
+        sut.syncAfterBadgePush(A_SESSION_ID)
+
+        assertThat(currentTime).isEqualTo(0)
     }
 
     private fun TestScope.createSyncOnNotifiableEvent(

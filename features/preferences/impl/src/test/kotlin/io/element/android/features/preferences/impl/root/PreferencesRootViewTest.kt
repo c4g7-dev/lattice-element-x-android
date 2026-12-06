@@ -270,6 +270,21 @@ class PreferencesRootViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `click on Chat invokes the expected callback`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
+        ensureCalledOnce { callback ->
+            setView(
+                aPreferencesRootState(
+                    eventSink = eventsRecorder,
+                ),
+                onOpenChatSettings = callback,
+            )
+            val text = activity!!.getString(R.string.screen_chat_settings_title)
+            onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        }
+    }
+
+    @Test
     fun `click on Screen lock invokes the expected callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
         ensureCalledOnce { callback ->
@@ -436,6 +451,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onOpenInterComUpdate: () -> Unit = EnsureNeverCalled(),
     onOpenDeveloperSettings: () -> Unit = EnsureNeverCalled(),
     onOpenMediaSettings: () -> Unit = EnsureNeverCalled(),
+    onOpenChatSettings: () -> Unit = EnsureNeverCalled(),
     onOpenLocationSettings: () -> Unit = EnsureNeverCalled(),
     onOpenLabs: () -> Unit = EnsureNeverCalled(),
     onEditProfileClick: (MatrixUser) -> Unit = EnsureNeverCalledWithParam(),
@@ -461,6 +477,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
             onOpenInterComUpdate = onOpenInterComUpdate,
             onOpenDeveloperSettings = onOpenDeveloperSettings,
             onOpenMediaSettings = onOpenMediaSettings,
+            onOpenChatSettings = onOpenChatSettings,
             onOpenLocationSettings = onOpenLocationSettings,
             onOpenLabs = onOpenLabs,
             onEditProfileClick = onEditProfileClick,

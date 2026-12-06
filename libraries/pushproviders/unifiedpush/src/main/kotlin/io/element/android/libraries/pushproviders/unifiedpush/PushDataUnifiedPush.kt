@@ -10,6 +10,7 @@ package io.element.android.libraries.pushproviders.unifiedpush
 
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -56,5 +57,32 @@ fun PushDataUnifiedPush.toPushData(clientSecret: String): PushData? {
         roomId = safeRoomId,
         unread = notification.counts?.unread,
         clientSecret = clientSecret
+    )
+}
+
+/**
+ * Lattice: a push with an unread count but no event is a badge push. Synapse sends it when the unread count changed because the user read a
+ * chat, in this format:
+ * <pre>
+ * {
+ *     "notification":{
+ *         "id":"",
+ *         "type":null,
+ *         "sender":"",
+ *         "counts":{
+ *             "unread":0
+ *         },
+ *         "devices":[...]
+ *     }
+ * }
+ * </pre>
+ * .
+ */
+fun PushDataUnifiedPush.toBadgePushData(clientSecret: String): BadgePushData? {
+    if (!notification?.eventId.isNullOrEmpty()) return null
+    val unread = notification?.counts?.unread ?: return null
+    return BadgePushData(
+        unread = unread,
+        clientSecret = clientSecret,
     )
 }

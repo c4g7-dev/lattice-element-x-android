@@ -8,15 +8,50 @@
 package io.element.android.features.intercomupdate.impl.logic
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.intercomupdate.impl.logic.InterComVersion.Label
 import org.junit.Test
 
 class InterComVersionTest {
     @Test
     fun `a version name is parsed and written back`() {
         val version = InterComVersion.parse("26.11.1-intercom.4")
-        assertThat(version).isEqualTo(InterComVersion(26, 11, 1, 4))
+        assertThat(version).isEqualTo(InterComVersion(26, 11, 1, 4, Label.Intercom))
         assertThat(version!!.name).isEqualTo("26.11.1-intercom.4")
-        assertThat(InterComVersion(27, 1, 0, 1).name).isEqualTo("27.01.0-intercom.1")
+        assertThat(InterComVersion(27, 1, 0, 1).name).isEqualTo("27.01.0-lattice.1")
+        assertThat(InterComVersion(27, 1, 0, 1, Label.Intercom).name).isEqualTo("27.01.0-intercom.1")
+    }
+
+    @Test
+    fun `the label lattice of the versions from 26_11_1-lattice_21 on is parsed and written back`() {
+        val version = InterComVersion.parse("26.11.1-lattice.21")
+        assertThat(version).isEqualTo(InterComVersion(26, 11, 1, 21, Label.Lattice))
+        assertThat(version!!.name).isEqualTo("26.11.1-lattice.21")
+        assertThat(InterComVersion.parseTag("android-v26.11.1-lattice.21")).isEqualTo(version)
+        listOf("26.11.1-Lattice.21", "26.11.1-element.21", "26.11.1-lattice-21", "26.11.1-lattice.80").forEach {
+            assertThat(InterComVersion.parse(it)).isNull()
+        }
+        // The desktop's releases of either label are not Android's.
+        assertThat(InterComVersion.parseTag("v1.12.36-lattice.21")).isNull()
+    }
+
+    @Test
+    fun `the label is not in the version code, and at the same revision lattice is above intercom`() {
+        val bridge = InterComVersion.parse("26.11.1-intercom.21")!!
+        val release = InterComVersion.parse("26.11.1-lattice.21")!!
+        assertThat(bridge.versionCode()).isEqualTo(2_026_110_141L)
+        assertThat(release.versionCode()).isEqualTo(2_026_110_141L)
+        val versions = listOf(
+            "26.11.1-intercom.20",
+            "26.11.1-intercom.21",
+            "26.11.1-lattice.21",
+            "26.11.1-intercom.22",
+            "26.11.1-lattice.22",
+            "26.11.2-intercom.1",
+            "26.11.2-lattice.1",
+        ).map { InterComVersion.parse(it)!! }
+        assertThat(versions.shuffled().sorted()).isEqualTo(versions)
+        assertThat(versions.map { it.versionCode() }).isInOrder()
+        assertThat(InterComVersion.parse("26.11.1-lattice.22")!!.versionCode()).isGreaterThan(InterComVersion.parse("26.11.1-intercom.21")!!.versionCode())
     }
 
     @Test
@@ -29,7 +64,7 @@ class InterComVersionTest {
 
     @Test
     fun `only tags of InterCom for Android are versions`() {
-        assertThat(InterComVersion.parseTag("android-v26.11.1-intercom.4")).isEqualTo(InterComVersion(26, 11, 1, 4))
+        assertThat(InterComVersion.parseTag("android-v26.11.1-intercom.4")).isEqualTo(InterComVersion(26, 11, 1, 4, Label.Intercom))
         // The desktop's releases live in the same repository.
         assertThat(InterComVersion.parseTag("v1.12.35-intercom.5")).isNull()
         assertThat(InterComVersion.parseTag("android-v26.11.1")).isNull()
@@ -56,7 +91,7 @@ class InterComVersionTest {
     fun `a revision of two digits is newer than every revision of one, in the name and in the version code`() {
         val fourteen = InterComVersion.parseTag("android-v26.11.1-intercom.14")!!
         val seven = InterComVersion.parse("26.11.1-intercom.7")!!
-        assertThat(fourteen).isEqualTo(InterComVersion(26, 11, 1, 14))
+        assertThat(fourteen).isEqualTo(InterComVersion(26, 11, 1, 14, Label.Intercom))
         assertThat(fourteen.name).isEqualTo("26.11.1-intercom.14")
         assertThat(fourteen).isGreaterThan(seven)
         assertThat(fourteen).isGreaterThan(InterComVersion(26, 11, 1, 9))

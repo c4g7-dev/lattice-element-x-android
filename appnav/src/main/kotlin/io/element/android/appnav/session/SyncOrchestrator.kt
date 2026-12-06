@@ -18,6 +18,7 @@ import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.coroutine.childScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.sync.SyncState
+import io.element.android.libraries.push.api.notifications.ReadElsewhereNotificationWatcher
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.recordTransaction
 import io.element.android.services.analyticsproviders.api.AnalyticsUserData
@@ -47,6 +48,7 @@ class SyncOrchestrator(
     private val networkMonitor: NetworkMonitor,
     dispatchers: CoroutineDispatchers,
     private val analyticsService: AnalyticsService,
+    private val readElsewhereNotificationWatcher: ReadElsewhereNotificationWatcher,
 ) {
     @AssistedFactory
     interface Factory {
@@ -80,6 +82,9 @@ class SyncOrchestrator(
             Timber.tag(tag).d("already started, exiting early")
             return
         }
+
+        // Lattice: while the sync runs, dismiss the notifications of the chats read on another device
+        readElsewhereNotificationWatcher.watch(matrixClient, coroutineScope)
 
         coroutineScope.launch {
             // Perform an initial sync if the sync service is not running, to check whether the homeserver is accessible

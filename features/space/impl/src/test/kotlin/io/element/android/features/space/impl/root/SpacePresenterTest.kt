@@ -22,6 +22,8 @@ import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteS
 import io.element.android.features.invite.api.acceptdecline.anAcceptDeclineInviteState
 import io.element.android.features.invite.api.toInviteData
 import io.element.android.features.invite.test.InMemorySeenInvitesStore
+import io.element.android.features.space.impl.welcome.SpaceWelcomeState
+import io.element.android.features.space.impl.welcome.aSpaceWelcomeState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.featureflag.api.FeatureFlags
@@ -786,6 +788,7 @@ class SpacePresenterTest {
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         elementCallEntryPoint: FakeElementCallEntryPoint = FakeElementCallEntryPoint(),
         voiceChannelsSource: VoiceChannelsSource = VoiceChannelsSource { flowOf(VoiceChannelsState.Disabled) },
+        welcomePresenter: Presenter<SpaceWelcomeState> = Presenter { aSpaceWelcomeState(welcome = null) },
     ): SpacePresenter {
         return SpacePresenter(
             client = client,
@@ -799,6 +802,7 @@ class SpacePresenterTest {
             featureFlagService = featureFlagService,
             elementCallEntryPoint = elementCallEntryPoint,
             voiceChannelsSource = voiceChannelsSource,
+            welcomePresenter = welcomePresenter,
         )
     }
 }

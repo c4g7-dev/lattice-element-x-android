@@ -113,6 +113,9 @@ class SpaceNode(
             },
             onCreateRoomClick = callback::onCreateRoom,
             onCreateChannelClick = callback::onCreateChannel,
+            onWelcomeChannelClick = { roomId, viaParameters ->
+                callback.navigateToRoom(roomId, viaParameters)
+            },
             modifier = modifier
         )
     }

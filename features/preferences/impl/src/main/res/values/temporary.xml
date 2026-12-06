@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Lattice: Settings, Chat, as on the desktop. English only; these strings are not part of Element's Localazy project. -->
+    <string name="screen_chat_settings_title">Chat</string>
+    <string name="screen_chat_settings_link_previews_section">Link previews</string>
+    <string name="screen_chat_settings_show_link_previews">Link previews</string>
+    <string name="screen_chat_settings_show_link_previews_description">Show a preview card under links in messages.</string>
+    <string name="screen_chat_settings_only_sender_link_previews">In encrypted chats: only previews made by the sender</string>
+    <string name="screen_chat_settings_only_sender_link_previews_on">Only previews sent with the message are shown, so no server learns the links of your encrypted chats.</string>
+    <string name="screen_chat_settings_only_sender_link_previews_off">Your server may fetch the previews too, and then sees the links of your encrypted chats.</string>
+    <string name="screen_chat_settings_send_link_previews">Send previews with my links</string>
+    <string name="screen_chat_settings_send_link_previews_description">Your messages with a link carry its preview, made through your server.</string>
     <!-- Lattice: the user's own microphone and deafen, outside calls, as in the desktop's user panel. English only; these strings are not part of Element's Localazy project. -->
     <string name="screen_preferences_call_voice_mute">Mute microphone</string>
     <string name="screen_preferences_call_voice_mute_description">Calls you join start muted.</string>

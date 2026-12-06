@@ -17,6 +17,7 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SECRET
 import io.element.android.libraries.matrix.test.A_USER_ID
@@ -29,6 +30,7 @@ import io.element.android.libraries.push.impl.test.DefaultTestPush
 import io.element.android.libraries.push.impl.troubleshoot.DiagnosticPushHandler
 import io.element.android.libraries.push.impl.workmanager.FakeSyncPendingNotificationsRequestBuilder
 import io.element.android.libraries.push.impl.workmanager.SyncPendingNotificationsRequestBuilder
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStore
@@ -214,6 +216,30 @@ class DefaultPushHandlerTest {
             .isCalledOnce()
     }
 
+    @Test
+    fun `when a badge push is received, it is handed over without being queued nor recorded`() = runTest {
+        val incrementPushCounterResult = lambdaRecorder<Unit> {}
+        val onBadgePushReceived = lambdaRecorder<BadgePushData, String, Unit> { _, _ -> }
+        // The default fakes of the push history and of the work manager fail the test if they are used
+        val defaultPushHandler = createDefaultPushHandler(
+            incrementPushCounterResult = incrementPushCounterResult,
+            onBadgePushReceived = { badgePushData, providerInfo -> onBadgePushReceived(badgePushData, providerInfo) },
+        )
+        defaultPushHandler.handleBadge(BadgePushData(unread = 2, clientSecret = A_SECRET), A_PUSHER_INFO)
+        incrementPushCounterResult.assertions().isCalledOnce()
+        onBadgePushReceived.assertions().isCalledOnce()
+            .with(value(BadgePushData(unread = 2, clientSecret = A_SECRET)), value(A_PUSHER_INFO))
+    }
+
+    @Test
+    fun `when handling a badge push fails, the error is not propagated`() = runTest {
+        val defaultPushHandler = createDefaultPushHandler(
+            incrementPushCounterResult = {},
+            onBadgePushReceived = { _, _ -> throw AN_EXCEPTION },
+        )
+        defaultPushHandler.handleBadge(BadgePushData(unread = 0, clientSecret = A_SECRET), A_PUSHER_INFO)
+    }
+
     private fun TestScope.createDefaultPushHandler(
         incrementPushCounterResult: () -> Unit = { lambdaError() },
         userPushStore: FakeUserPushStore = FakeUserPushStore(),
@@ -230,6 +256,7 @@ class DefaultPushHandlerTest {
             stop = {},
         ),
         dispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
+        onBadgePushReceived: OnBadgePushReceived = OnBadgePushReceived { _, _ -> lambdaError() },
     ): DefaultPushHandler {
         return DefaultPushHandler(
             incrementPushDataStore = object : IncrementPushDataStore {
@@ -251,6 +278,7 @@ class DefaultPushHandlerTest {
                 FakeSyncPendingNotificationsRequestBuilder()
             },
             dispatchers = dispatchers,
+            onBadgePushReceived = onBadgePushReceived,
         )
     }
 }

@@ -10,6 +10,7 @@ package io.element.android.features.space.impl.root
 
 import androidx.compose.runtime.Immutable
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
+import io.element.android.features.space.impl.welcome.SpaceWelcomeState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomInfo
@@ -37,6 +38,8 @@ data class SpaceState(
     val showChannels: Boolean,
     /** Lattice: who is in each voice channel's call, and which one the user is in, as in the room list. */
     val voiceChannels: VoiceChannelsState,
+    /** Lattice: the space's welcome screen, as on the desktop. */
+    val welcomeState: SpaceWelcomeState,
     val eventSink: (SpaceEvent) -> Unit
 ) {
     fun isJoining(spaceId: RoomId): Boolean = joinActions[spaceId] == AsyncAction.Loading

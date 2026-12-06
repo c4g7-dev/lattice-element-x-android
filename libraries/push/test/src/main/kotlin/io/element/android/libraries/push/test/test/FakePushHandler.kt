@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.push.test.test
 
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.libraries.pushproviders.api.PushHandler
 import io.element.android.tests.testutils.lambda.lambdaError
@@ -15,6 +16,7 @@ import io.element.android.tests.testutils.lambda.lambdaError
 class FakePushHandler(
     private val handleResult: (PushData, String) -> Boolean = { _, _ -> lambdaError() },
     private val handleInvalidResult: (String, String) -> Unit = { _, _ -> lambdaError() },
+    private val handleBadgeResult: (BadgePushData, String) -> Unit = { _, _ -> lambdaError() },
 ) : PushHandler {
     override suspend fun handle(pushData: PushData, providerInfo: String): Boolean {
         return handleResult(pushData, providerInfo)
@@ -22,5 +24,9 @@ class FakePushHandler(
 
     override suspend fun handleInvalid(providerInfo: String, data: String) {
         handleInvalidResult(providerInfo, data)
+    }
+
+    override suspend fun handleBadge(badgePushData: BadgePushData, providerInfo: String) {
+        handleBadgeResult(badgePushData, providerInfo)
     }
 }

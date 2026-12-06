@@ -10,6 +10,7 @@ package io.element.android.libraries.pushproviders.firebase
 
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 
 /**
@@ -40,6 +41,19 @@ fun PushDataFirebase.toPushData(): PushData? {
         eventId = safeEventId,
         roomId = safeRoomId,
         unread = unread,
+        clientSecret = safeClientSecret,
+    )
+}
+
+/**
+ * Lattice: a push with an unread count but no event is a badge push, sent when the unread count changed because the user read a chat.
+ */
+fun PushDataFirebase.toBadgePushData(): BadgePushData? {
+    if (!eventId.isNullOrEmpty()) return null
+    val safeUnread = unread ?: return null
+    val safeClientSecret = clientSecret ?: return null
+    return BadgePushData(
+        unread = safeUnread,
         clientSecret = safeClientSecret,
     )
 }

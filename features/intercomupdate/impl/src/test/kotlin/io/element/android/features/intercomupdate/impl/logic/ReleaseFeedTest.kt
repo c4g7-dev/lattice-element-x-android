@@ -50,6 +50,23 @@ class ReleaseFeedTest {
     }
 
     @Test
+    fun `the releases labelled lattice and their bridges count, the release above its bridge`() {
+        val answer = ReleaseFeed.parse(
+            feed(
+                entry("android-v26.11.1-intercom.21", "2026-12-06T10:01:00Z"),
+                entry("android-v26.11.1-lattice.21", "2026-12-06T10:00:00Z"),
+                entry("v1.12.36-lattice.21", "2026-12-06T09:00:00Z"),
+                entry("android-v26.11.1-intercom.20", "2026-12-05T18:00:00Z"),
+            ),
+            etag = null,
+        )
+        assertThat(answer.fingerprint).isEqualTo(
+            "26.11.1-lattice.21@2026-12-06T10:00:00Z,26.11.1-intercom.21@2026-12-06T10:01:00Z,26.11.1-intercom.20@2026-12-05T18:00:00Z"
+        )
+        assertThat(answer.newestVersionCode).isEqualTo(2_026_110_141L)
+    }
+
+    @Test
     fun `a desktop release leaves the fingerprint as it was, an edited Android release changes it`() {
         val before = ReleaseFeed.parse(feed(entry("android-v26.11.1-intercom.7", "2026-11-24T20:00:00Z")), null)
         val withDesktop = ReleaseFeed.parse(

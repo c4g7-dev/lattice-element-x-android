@@ -1,0 +1,82 @@
+/*
+ * Copyright (c) 2026 Element Creations Ltd.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.messages.impl.linkpreview
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
+import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.libraries.preferences.api.store.LinkPreviewSettings
+
+/**
+ * Lattice: the preview cards of a message's links, under its bubble: at most three, each shown once its preview is
+ * known, by the privacy rules of [LocalTimelineLinkPreviews].
+ */
+@Composable
+internal fun TimelineItemLinkPreviewsView(
+    event: TimelineItem.Event,
+    modifier: Modifier = Modifier,
+) {
+    val linkPreviews = LocalTimelineLinkPreviews.current ?: return
+    if (event.linkPreviews.isEmpty()) return
+    val settings by linkPreviews.settings.collectAsState()
+    val hiddenEventIds by linkPreviews.hiddenEventIds.collectAsState()
+    val currentSettings = settings ?: return
+    val eventId = event.eventId
+    if (!currentSettings.showPreviews || eventId in hiddenEventIds) return
+    val uriHandler = LocalUriHandler.current
+    Column(
+        modifier = modifier,
+        horizontalAlignment = if (event.isMine) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for (link in event.linkPreviews) {
+            // No early return in key's lambda: the Compose compiler then makes a class the runtime refuses.
+            key(link.url) {
+                val preview = rememberLinkPreview(linkPreviews, link, currentSettings)
+                if (preview != null) {
+                    val video = preview.video
+                    LinkPreviewCard(
+                        preview = preview,
+                        onOpen = { uriHandler.openUri(preview.url) },
+                        onPlay = video?.let { { linkPreviews.play(it, preview.title, eventId) } },
+                        onHide = if (event.isMine && eventId != null) {
+                            { linkPreviews.hide(eventId) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberLinkPreview(
+    linkPreviews: TimelineLinkPreviews,
+    link: TimelineItemLinkPreview,
+    settings: LinkPreviewSettings,
+): LinkPreview? {
+    val preview by produceState(initialValue = linkPreviews.cached(link, settings), linkPreviews, link, settings) {
+        if (value == null) {
+            value = linkPreviews.load(link, settings)
+        }
+    }
+    return preview
+}

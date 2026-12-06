@@ -11,6 +11,7 @@ package io.element.android.libraries.pushproviders.firebase
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.pushproviders.api.BadgePushData
 import io.element.android.libraries.pushproviders.api.PushData
 import io.element.android.tests.testutils.assertThrowsInDebug
 import org.junit.Test
@@ -72,7 +73,40 @@ class FirebasePushParserTest {
         assertThrowsInDebug { pushParser.parse(FIREBASE_PUSH_DATA.mutate("event_id", "anEventId")) }
     }
 
+    @Test
+    fun `a badge push is parsed as a badge push`() {
+        val pushParser = FirebasePushParser()
+        assertThat(pushParser.parseBadge(FIREBASE_BADGE_PUSH_DATA)).isEqualTo(BadgePushData(unread = 0, clientSecret = "a-secret"))
+        assertThat(pushParser.parseBadge(FIREBASE_BADGE_PUSH_DATA.mutate("unread", "3"))).isEqualTo(BadgePushData(unread = 3, clientSecret = "a-secret"))
+        assertThat(pushParser.parseBadge(FIREBASE_BADGE_PUSH_DATA.mutate("event_id", ""))).isEqualTo(BadgePushData(unread = 0, clientSecret = "a-secret"))
+    }
+
+    @Test
+    fun `a badge push is not a push for an event`() {
+        val pushParser = FirebasePushParser()
+        assertThat(pushParser.parse(FIREBASE_BADGE_PUSH_DATA)).isNull()
+    }
+
+    @Test
+    fun `a push for an event is not a badge push`() {
+        val pushParser = FirebasePushParser()
+        assertThat(pushParser.parseBadge(FIREBASE_PUSH_DATA)).isNull()
+    }
+
+    @Test
+    fun `test edge cases badge push`() {
+        val pushParser = FirebasePushParser()
+        assertThat(pushParser.parseBadge(emptyMap())).isNull()
+        assertThat(pushParser.parseBadge(FIREBASE_BADGE_PUSH_DATA.mutate("unread", null))).isNull()
+        assertThat(pushParser.parseBadge(FIREBASE_BADGE_PUSH_DATA.mutate("unread", "str"))).isNull()
+        assertThat(pushParser.parseBadge(FIREBASE_BADGE_PUSH_DATA.mutate("cs", null))).isNull()
+    }
+
     companion object {
+        private val FIREBASE_BADGE_PUSH_DATA = mapOf(
+            "unread" to "0",
+            "cs" to "a-secret",
+        )
         private val FIREBASE_PUSH_DATA = mapOf(
             "event_id" to AN_EVENT_ID.value,
             "room_id" to A_ROOM_ID.value,
