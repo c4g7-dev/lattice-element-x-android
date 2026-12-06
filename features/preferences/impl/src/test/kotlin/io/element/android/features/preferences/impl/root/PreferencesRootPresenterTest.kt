@@ -17,6 +17,7 @@ import io.element.android.features.intercomupdate.api.InterComUpdateIndicator
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.location.test.FakeLocationService
 import io.element.android.features.preferences.impl.account.aPreferencesAccountState
+import io.element.android.features.preferences.impl.calls.aCallSettingsState
 import io.element.android.features.preferences.impl.userstatus.aUserStatusState
 import io.element.android.features.preferences.impl.utils.ShowDeveloperSettingsProvider
 import io.element.android.libraries.core.meta.BuildType
@@ -403,6 +404,7 @@ class PreferencesRootPresenterTest {
         matrixClientProvider = matrixClientProvider,
         appPreferencesStore = appPreferencesStore,
         userStatusPresenter = { aUserStatusState() },
+        callSettingsPresenter = { aCallSettingsState(voice = null) },
         preferencesAccountPresenter = { aPreferencesAccountState() },
         interComUpdateIndicator = object : InterComUpdateIndicator {
             override val isUpdateAvailable = flowOf(false)

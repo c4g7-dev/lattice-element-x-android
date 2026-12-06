@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: the user's own microphone and deafen, outside calls, as in the desktop's user panel. English only; these strings are not part of Element's Localazy project. -->
+    <string name="screen_preferences_call_voice_mute">Mute microphone</string>
+    <string name="screen_preferences_call_voice_mute_description">Calls you join start muted.</string>
+    <string name="screen_preferences_call_voice_deafen">Deafen</string>
+    <string name="screen_preferences_call_voice_deafen_description">Calls you join are silent, and your microphone is muted.</string>
+</resources>
