@@ -101,6 +101,7 @@ class KonsistPreviewTest {
         "HomeTopBarSpacesPreview",
         "HomeTopBarWithIndicatorPreview",
         "HomeTopBarWithStatusPreview",
+        "HomeViewUnderCallBarPreview",
         "HtmlMessageContentWithMentionDisplayNamesPreview",
         "IconsOtherPreview",
         "MarkdownTextComposerEditPreview",
