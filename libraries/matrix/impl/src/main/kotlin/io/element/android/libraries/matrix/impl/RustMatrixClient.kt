@@ -900,6 +900,11 @@ class RustMatrixClient(
         }
     }
 
+    override suspend fun getUrlPreview(url: String): Result<String?> = withContext(sessionDispatcher) {
+        // The timestamp is deprecated since Matrix 1.11.
+        runCatchingExceptions { innerClient.getUrlPreview(url, null) }
+    }
+
     override suspend fun getRoomInfo(roomId: RoomId): Result<RoomInfo?> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerRoomListService.roomOrNull(roomId)?.use { room ->
