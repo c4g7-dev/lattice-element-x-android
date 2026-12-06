@@ -28,6 +28,7 @@ import io.element.android.libraries.designsystem.theme.components.CircularProgre
 import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.pushproviders.api.InvalidPushServerException
+import io.element.android.libraries.pushproviders.api.PushServerSource
 import io.element.android.libraries.ui.strings.CommonStrings
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -48,11 +49,14 @@ fun BuiltInPushSettingsView(
             supportingContent = {
                 val host = state.serverUrl.toHttpUrlOrNull()?.host ?: state.serverUrl
                 Text(
-                    text = if (state.isDefaultServer) {
-                        stringResource(R.string.lattice_screen_notification_settings_builtin_push_server_default, host)
-                    } else {
-                        host
-                    }
+                    text = stringResource(
+                        when (state.serverSource) {
+                            PushServerSource.User -> R.string.lattice_screen_notification_settings_builtin_push_server_source_user
+                            PushServerSource.Homeserver -> R.string.lattice_screen_notification_settings_builtin_push_server_source_homeserver
+                            PushServerSource.Default -> R.string.lattice_screen_notification_settings_builtin_push_server_source_default
+                        },
+                        host,
+                    )
                 )
             },
             trailingContent = if (state.changeServerAction is AsyncAction.Loading) {
@@ -102,7 +106,7 @@ fun BuiltInPushSettingsView(
         TextFieldDialog(
             title = stringResource(R.string.lattice_screen_notification_settings_builtin_push_server_title),
             content = stringResource(R.string.lattice_screen_notification_settings_builtin_push_server_dialog_content, state.defaultServerUrl),
-            value = if (state.isDefaultServer) "" else state.serverUrl,
+            value = if (state.isChosenByUser) state.serverUrl else "",
             placeholder = state.defaultServerUrl,
             validation = { it.isNullOrBlank() || it.none(Char::isWhitespace) },
             onValidationErrorMessage = stringResource(R.string.lattice_screen_notification_settings_builtin_push_server_error_invalid),
@@ -139,6 +143,14 @@ internal fun BuiltInPushSettingsViewPreview() = ElementPreview {
         BuiltInPushSettingsView(
             state = aBuiltInPushSettingsState(
                 serverUrl = "https://ntfy.example.org",
+                serverSource = PushServerSource.Homeserver,
+            ),
+            eventSink = {},
+        )
+        BuiltInPushSettingsView(
+            state = aBuiltInPushSettingsState(
+                serverUrl = "https://push.example.net",
+                serverSource = PushServerSource.User,
                 changeServerAction = AsyncAction.Loading,
             ),
             eventSink = {},

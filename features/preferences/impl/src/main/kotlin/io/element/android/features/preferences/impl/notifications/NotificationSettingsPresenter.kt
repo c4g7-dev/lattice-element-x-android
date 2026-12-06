@@ -46,6 +46,8 @@ import io.element.android.libraries.push.api.notifications.sound.NotificationSou
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PersistentConnectionPushProvider
 import io.element.android.libraries.pushproviders.api.PushProvider
+import io.element.android.libraries.pushproviders.api.PushServer
+import io.element.android.libraries.pushproviders.api.PushServerSource
 import io.element.android.libraries.pushstore.api.UserPushStore
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.services.toolbox.api.strings.StringProvider
@@ -148,14 +150,14 @@ class NotificationSettingsPresenter(
 
         // Lattice: the settings of the built-in push connection, while it is in use
         var persistentConnectionPushProvider by remember { mutableStateOf<PersistentConnectionPushProvider?>(null) }
-        var builtInPushServerUrl by remember { mutableStateOf("") }
+        var builtInPushServer by remember { mutableStateOf<PushServer?>(null) }
         var isIgnoringBatteryOptimizations by remember { mutableStateOf(true) }
         var showChangeBuiltInPushServerDialog by remember { mutableStateOf(false) }
         var changeBuiltInPushServerAction by remember { mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized) }
         LaunchedEffect(refreshPushProvider) {
             val provider = pushService.getCurrentPushProvider(matrixClient.sessionId) as? PersistentConnectionPushProvider
             if (provider != null) {
-                builtInPushServerUrl = provider.getServerUrl()
+                builtInPushServer = provider.getServer(matrixClient.sessionId)
                 isIgnoringBatteryOptimizations = provider.isIgnoringBatteryOptimizations()
             }
             persistentConnectionPushProvider = provider
@@ -368,8 +370,10 @@ class NotificationSettingsPresenter(
             pendingCallRingtonePickerLaunch = pendingCallRingtonePickerLaunch,
             showAllActivityInRoomList = showAllActivityInRoomList,
             builtInPush = persistentConnectionPushProvider?.let { provider ->
+                val server = builtInPushServer ?: PushServer(provider.defaultServerUrl, PushServerSource.Default)
                 BuiltInPushSettingsState(
-                    serverUrl = builtInPushServerUrl,
+                    serverUrl = server.url,
+                    serverSource = server.source,
                     defaultServerUrl = provider.defaultServerUrl,
                     isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
                     showChangeServerDialog = showChangeBuiltInPushServerDialog,

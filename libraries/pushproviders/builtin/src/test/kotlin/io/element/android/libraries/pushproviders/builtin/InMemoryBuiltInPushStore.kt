@@ -12,19 +12,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 class InMemoryBuiltInPushStore(
-    private var serverUrl: String = BuiltInPushConfig.DEFAULT_SERVER_URL,
+    private var chosenServerUrl: String? = null,
+    advertisedServers: Map<String, AdvertisedPushServer> = emptyMap(),
     registrations: List<BuiltInPushRegistration> = emptyList(),
 ) : BuiltInPushStore {
     private val registrations = MutableStateFlow(registrations)
+    private val advertisedServers = advertisedServers.toMutableMap()
     private val distributorValues = mutableMapOf<UserId, String?>()
     private val lastMessageIds = mutableMapOf<String, String>()
 
     override val registrationsFlow: StateFlow<List<BuiltInPushRegistration>> = this.registrations
 
-    override fun getServerUrl(): String = serverUrl
+    override fun getChosenServerUrl(): String? = chosenServerUrl
 
-    override fun setServerUrl(serverUrl: String?) {
-        this.serverUrl = serverUrl ?: BuiltInPushConfig.DEFAULT_SERVER_URL
+    override fun setChosenServerUrl(serverUrl: String?) {
+        chosenServerUrl = serverUrl
+    }
+
+    override fun getAdvertisedServer(clientSecret: String): AdvertisedPushServer? = advertisedServers[clientSecret]
+
+    override fun setAdvertisedServer(clientSecret: String, advertisedServer: AdvertisedPushServer?) {
+        if (advertisedServer == null) advertisedServers.remove(clientSecret) else advertisedServers[clientSecret] = advertisedServer
     }
 
     override fun getRegistration(clientSecret: String) = registrations.value.find { it.clientSecret == clientSecret }

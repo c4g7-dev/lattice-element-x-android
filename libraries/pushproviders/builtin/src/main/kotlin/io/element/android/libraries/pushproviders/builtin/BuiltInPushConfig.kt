@@ -21,6 +21,6 @@ object BuiltInPushConfig {
     /** The value of the provider's only distributor, stored for each session: never change it. */
     const val DISTRIBUTOR_VALUE = "io.lattice.builtin"
 
-    /** The ntfy server used unless the user chose another one. */
+    /** The ntfy server used when the user chose none and the homeserver advertises none, or one which can't be used. */
     const val DEFAULT_SERVER_URL = "https://ntfy.sh"
 }

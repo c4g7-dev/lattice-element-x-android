@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Lattice: the built-in push connection. These strings are not part of Element's Localazy project; German is in values-de. -->
-    <string name="lattice_builtin_push_distributor_name">Built-in connection via %1$s</string>
+    <string name="lattice_builtin_push_distributor_name">Built-in connection</string>
     <string name="lattice_builtin_push_channel_name">Connection for notifications</string>
     <string name="lattice_builtin_push_channel_description">Shown while Lattice keeps its own connection for notifications. You can turn it off: notifications keep arriving.</string>
     <string name="lattice_builtin_push_notification_connected">Lattice is connected for notifications</string>
