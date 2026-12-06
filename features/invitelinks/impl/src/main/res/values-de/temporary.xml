@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: invite links of spaces, as on the desktop. These strings are not part of Element's Localazy project. -->
+    <string name="lattice_invites_title">Freunde zu %1$s einladen</string>
+    <string name="lattice_invites_unnamed_space">Unbenannter Space</string>
+    <string name="lattice_invites_search_placeholder">Personen zum Einladen suchen</string>
+    <string name="lattice_invites_link_heading">Oder schick einem Freund einen Einladungslink</string>
+    <string name="lattice_invites_link_label">Einladungslink</string>
+    <string name="lattice_invites_loading">Dein Einladungslink wird geholt…</string>
+    <string name="lattice_invites_copy">Kopieren</string>
+    <string name="lattice_invites_copied">Kopiert</string>
+    <string name="lattice_invites_share">Teilen</string>
+    <string name="lattice_invites_share_title">Einladungslink teilen</string>
+    <string name="lattice_invites_lifetime_never">Dein Einladungslink läuft nie ab.</string>
+    <string name="lattice_invites_lifetime_time">Dein Einladungslink läuft in %1$s ab.</string>
+    <plurals name="lattice_invites_lifetime_time_uses">
+        <item quantity="one">Dein Einladungslink läuft in %1$s oder nach %2$d Nutzung ab.</item>
+        <item quantity="other">Dein Einladungslink läuft in %1$s oder nach %2$d Nutzungen ab.</item>
+    </plurals>
+    <plurals name="lattice_invites_lifetime_uses">
+        <item quantity="one">Dein Einladungslink läuft nach %1$d Nutzung ab.</item>
+        <item quantity="other">Dein Einladungslink läuft nach %1$d Nutzungen ab.</item>
+    </plurals>
+    <plurals name="lattice_invites_time_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tagen</item>
+    </plurals>
+    <plurals name="lattice_invites_time_hours">
+        <item quantity="one">%1$d Stunde</item>
+        <item quantity="other">%1$d Stunden</item>
+    </plurals>
+    <plurals name="lattice_invites_time_minutes">
+        <item quantity="one">%1$d Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <plurals name="lattice_invites_duration_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
+    <plurals name="lattice_invites_duration_hours">
+        <item quantity="one">%1$d Stunde</item>
+        <item quantity="other">%1$d Stunden</item>
+    </plurals>
+    <plurals name="lattice_invites_duration_minutes">
+        <item quantity="one">%1$d Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <plurals name="lattice_invites_uses">
+        <item quantity="one">%1$d Nutzung</item>
+        <item quantity="other">%1$d Nutzungen</item>
+    </plurals>
+    <string name="lattice_invites_edit_link">Einladungslink bearbeiten</string>
+    <string name="lattice_invites_expire_after">Läuft ab nach</string>
+    <string name="lattice_invites_max_uses">Maximale Anzahl an Nutzungen</string>
+    <string name="lattice_invites_never">Nie</string>
+    <string name="lattice_invites_no_limit">Keine Begrenzung</string>
+    <string name="lattice_invites_generate">Neuen Link erstellen</string>
+    <string name="lattice_invites_address_instead">Stattdessen die Adresse des Spaces kopieren</string>
+    <string name="lattice_invites_address_copied">Adresse des Spaces kopiert</string>
+    <string name="lattice_invites_address_heading">Schick einem Freund die Adresse des Spaces</string>
+    <string name="lattice_invites_address_label">Adresse des Spaces</string>
+    <string name="lattice_invites_address_note">Mit seiner Adresse kann jeder einem öffentlichen Space beitreten.</string>
+    <string name="lattice_invites_create_address">Adresse erstellen</string>
+    <string name="lattice_invites_create_address_text">Dieser Space hat noch keine Adresse. Gib ihm eine, dann kann jeder damit beitreten.</string>
+    <string name="lattice_invites_no_address_admin">Dieser Space hat noch keine Adresse. Ein Admin kann ihm in den Einstellungen des Spaces eine geben.</string>
+    <string name="lattice_invites_turn_on">Einladungslinks einschalten</string>
+    <string name="lattice_invites_turning_on">Einladungslinks werden eingeschaltet…</string>
+    <string name="lattice_invites_turn_on_text">Das Hilfskonto von Lattice Server tritt %1$s bei, um die Leute einzuladen, die deine Links öffnen. Es kann nur einladen.</string>
+    <string name="lattice_invites_ask_admin">Ein Admin kann Einladungslinks für diesen Space einschalten.</string>
+    <string name="lattice_invites_private_no_service">Einladungslinks für private Spaces brauchen Lattice Server. Du kannst Leute weiterhin per Name einladen.</string>
+    <string name="lattice_invites_error_invalid">Diese Einladung ist ungültig oder abgelaufen.</string>
+    <string name="lattice_invites_error_banned">Du wurdest aus diesem Space verbannt.</string>
+    <string name="lattice_invites_error_rate_limited">Zu viele Versuche, warte eine Minute.</string>
+    <string name="lattice_invites_error_unreachable">Der Server dieser Einladung ist nicht erreichbar.</string>
+    <string name="lattice_invites_error_own_server_only">Diese Einladung funktioniert nur für Konten auf ihrem eigenen Server.</string>
+    <string name="lattice_invites_error_forbidden">Das darfst du in diesem Space nicht.</string>
+    <string name="lattice_invites_error_helper_timeout">Das Hilfskonto von Lattice Server ist nicht beigetreten. Versuch es gleich noch einmal.</string>
+    <string name="lattice_invites_error_address_taken">Diese Adresse ist vergeben. Versuch eine andere.</string>
+    <string name="lattice_invites_error_failed">Etwas ist schiefgelaufen. Versuch es noch einmal.</string>
+    <string name="lattice_invites_join_title">Mit einem Einladungslink beitreten</string>
+    <string name="lattice_invites_join_field_label">Einladungslink</string>
+    <string name="lattice_invites_join_hint">Füge einen Einladungslink oder eine matrix.to-Adresse ein.</string>
+    <string name="lattice_invites_join_not_a_link">Das ist kein Einladungslink. Füge den ganzen Link ein.</string>
+    <string name="lattice_invites_join_loading">Die Einladung wird nachgeschlagen…</string>
+    <string name="lattice_invites_invited_to">Du bist eingeladen zu</string>
+    <plurals name="lattice_invites_members">
+        <item quantity="one">%1$d Mitglied</item>
+        <item quantity="other">%1$d Mitglieder</item>
+    </plurals>
+    <string name="lattice_invites_join">Beitreten</string>
+    <string name="lattice_invites_joining">Beitreten…</string>
+    <string name="lattice_invites_join_by_address">Über die Adresse beitreten</string>
+</resources>

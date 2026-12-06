@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: invite links of spaces, as on the desktop. These strings are not part of Element's Localazy project; German is in values-de. -->
+    <!-- The title: the space's name. -->
+    <string name="lattice_invites_title">Invite friends to %1$s</string>
+    <string name="lattice_invites_unnamed_space">Unnamed space</string>
+    <string name="lattice_invites_search_placeholder">Search for people to invite</string>
+    <string name="lattice_invites_link_heading">Or send an invite link to a friend</string>
+    <string name="lattice_invites_link_label">Invite link</string>
+    <string name="lattice_invites_loading">Getting your invite link…</string>
+    <string name="lattice_invites_copy">Copy</string>
+    <string name="lattice_invites_copied">Copied</string>
+    <string name="lattice_invites_share">Share</string>
+    <string name="lattice_invites_share_title">Share invite link</string>
+    <string name="lattice_invites_lifetime_never">Your invite link never expires.</string>
+    <!-- The time: a lattice_invites_time_* string. -->
+    <string name="lattice_invites_lifetime_time">Your invite link expires in %1$s.</string>
+    <plurals name="lattice_invites_lifetime_time_uses">
+        <item quantity="one">Your invite link expires in %1$s or after %2$d use.</item>
+        <item quantity="other">Your invite link expires in %1$s or after %2$d uses.</item>
+    </plurals>
+    <plurals name="lattice_invites_lifetime_uses">
+        <item quantity="one">Your invite link expires after %1$d use.</item>
+        <item quantity="other">Your invite link expires after %1$d uses.</item>
+    </plurals>
+    <!-- How long a link has left, in "expires in …". -->
+    <plurals name="lattice_invites_time_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="lattice_invites_time_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="lattice_invites_time_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- The choices of "Expire after". -->
+    <plurals name="lattice_invites_duration_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="lattice_invites_duration_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="lattice_invites_duration_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- The choices of "Max number of uses". -->
+    <plurals name="lattice_invites_uses">
+        <item quantity="one">%1$d use</item>
+        <item quantity="other">%1$d uses</item>
+    </plurals>
+    <string name="lattice_invites_edit_link">Edit invite link</string>
+    <string name="lattice_invites_expire_after">Expire after</string>
+    <string name="lattice_invites_max_uses">Max number of uses</string>
+    <string name="lattice_invites_never">Never</string>
+    <string name="lattice_invites_no_limit">No limit</string>
+    <string name="lattice_invites_generate">Generate a new link</string>
+    <string name="lattice_invites_address_instead">Copy the space\'s address instead</string>
+    <string name="lattice_invites_address_copied">Copied the space\'s address</string>
+    <string name="lattice_invites_address_heading">Send the space\'s address to a friend</string>
+    <string name="lattice_invites_address_label">Space address</string>
+    <string name="lattice_invites_address_note">Anyone can join a public space with its address.</string>
+    <string name="lattice_invites_create_address">Create address</string>
+    <string name="lattice_invites_create_address_text">This space has no address yet. Give it one, and anyone can join with it.</string>
+    <string name="lattice_invites_no_address_admin">This space has no address yet. An admin can give it one in the space\'s settings.</string>
+    <string name="lattice_invites_turn_on">Turn on invite links</string>
+    <string name="lattice_invites_turning_on">Turning on invite links…</string>
+    <!-- The space's name. -->
+    <string name="lattice_invites_turn_on_text">Lattice Server\'s helper account joins %1$s to invite the people who open your links. It can only invite.</string>
+    <string name="lattice_invites_ask_admin">An admin can turn on invite links for this space.</string>
+    <string name="lattice_invites_private_no_service">Invite links for private spaces need Lattice Server. You can still invite people by name.</string>
+    <string name="lattice_invites_error_invalid">This invite is invalid or has expired.</string>
+    <string name="lattice_invites_error_banned">You were banned from this space.</string>
+    <string name="lattice_invites_error_rate_limited">Too many tries, wait a minute.</string>
+    <string name="lattice_invites_error_unreachable">Can\'t reach the server of this invite.</string>
+    <string name="lattice_invites_error_own_server_only">This invite only works for accounts on its own server.</string>
+    <string name="lattice_invites_error_forbidden">You may not do that in this space.</string>
+    <string name="lattice_invites_error_helper_timeout">Lattice Server\'s helper account didn\'t join. Try again in a moment.</string>
+    <string name="lattice_invites_error_address_taken">That address is taken. Try another one.</string>
+    <string name="lattice_invites_error_failed">Something went wrong. Try again.</string>
+    <string name="lattice_invites_join_title">Join with an invite link</string>
+    <string name="lattice_invites_join_field_label">Invite link</string>
+    <string name="lattice_invites_join_hint">Paste an invite link, or a matrix.to address.</string>
+    <string name="lattice_invites_join_not_a_link">That isn\'t an invite link. Paste the whole link.</string>
+    <string name="lattice_invites_join_loading">Looking up the invite…</string>
+    <string name="lattice_invites_invited_to">You\'ve been invited to join</string>
+    <plurals name="lattice_invites_members">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <string name="lattice_invites_join">Join</string>
+    <string name="lattice_invites_joining">Joining…</string>
+    <string name="lattice_invites_join_by_address">Join by address</string>
+</resources>
