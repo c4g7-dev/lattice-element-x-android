@@ -35,5 +35,8 @@ interface HomeEntryPoint : FeatureEntryPoint {
         fun navigateToBugReport()
         fun navigateToAddAccount()
         fun navigateToSession(sessionId: SessionId)
+
+        /** Lattice: "Join with an invite link", as on the desktop. */
+        fun navigateToJoinWithInviteLink()
     }
 }

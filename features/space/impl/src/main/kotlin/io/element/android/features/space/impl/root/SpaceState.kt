@@ -40,6 +40,8 @@ data class SpaceState(
     val voiceChannels: VoiceChannelsState,
     /** Lattice: the space's welcome screen, as on the desktop. */
     val welcomeState: SpaceWelcomeState,
+    /** Lattice: "Invite people", which opens the space's invite link: for who may invite, and anyone in a public space, as on the desktop. */
+    val canInvitePeople: Boolean,
     val eventSink: (SpaceEvent) -> Unit
 ) {
     fun isJoining(spaceId: RoomId): Boolean = joinActions[spaceId] == AsyncAction.Loading

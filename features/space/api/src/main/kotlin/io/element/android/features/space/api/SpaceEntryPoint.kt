@@ -30,5 +30,8 @@ interface SpaceEntryPoint : FeatureEntryPoint {
     interface Callback : Plugin {
         fun navigateToRoom(roomId: RoomId, viaParameters: List<String>)
         fun navigateToRoomMemberList()
+
+        /** Lattice: "Invite people": the space's invite link, as on the desktop. */
+        fun navigateToSpaceInvite()
     }
 }

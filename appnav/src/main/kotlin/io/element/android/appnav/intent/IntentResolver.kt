@@ -10,6 +10,7 @@ package io.element.android.appnav.intent
 
 import android.content.Intent
 import dev.zacsweers.metro.Inject
+import io.element.android.features.invitelinks.api.InviteLinks
 import io.element.android.features.login.api.LoginIntentResolver
 import io.element.android.features.login.api.LoginParams
 import io.element.android.features.share.api.ShareIntentData
@@ -28,6 +29,9 @@ sealed interface ResolvedIntent {
     data class Permalink(val permalinkData: PermalinkData) : ResolvedIntent
     data class Login(val params: LoginParams) : ResolvedIntent
     data class IncomingShare(val shareIntentData: ShareIntentData) : ResolvedIntent
+
+    /** Lattice: a `lattice://invite?url=…` link, with the invite link to join with. */
+    data class InviteLink(val url: String) : ResolvedIntent
 }
 
 @Inject
@@ -57,6 +61,11 @@ class IntentResolver(
         val mobileLoginData = actionViewData
             ?.let { loginIntentResolver.parse(it) }
         if (mobileLoginData != null) return ResolvedIntent.Login(mobileLoginData)
+
+        // Lattice: an invite link opened from the browser (lattice://invite?url=…)
+        val inviteLink = actionViewData
+            ?.let { InviteLinks.parseDeepLink(it) }
+        if (inviteLink != null) return ResolvedIntent.InviteLink(inviteLink.url)
 
         // External link clicked? (matrix.to, element.io, etc.)
         val permalinkData = actionViewData

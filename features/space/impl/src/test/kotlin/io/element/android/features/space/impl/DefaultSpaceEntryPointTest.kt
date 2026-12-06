@@ -55,6 +55,7 @@ class DefaultSpaceEntryPointTest {
         val callback = object : SpaceEntryPoint.Callback {
             override fun navigateToRoom(roomId: RoomId, viaParameters: List<String>) = lambdaError()
             override fun navigateToRoomMemberList() = lambdaError()
+            override fun navigateToSpaceInvite() = lambdaError()
         }
         val result = entryPoint.createNode(
             parentNode = parentNode,

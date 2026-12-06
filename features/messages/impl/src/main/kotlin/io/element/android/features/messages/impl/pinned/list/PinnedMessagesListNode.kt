@@ -21,6 +21,8 @@ import com.bumble.appyx.core.plugin.Plugin
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
+import io.element.android.features.invitelinks.api.InviteLinkOpener
+import io.element.android.features.invitelinks.api.InviteLinks
 import io.element.android.features.messages.impl.actionlist.ActionListPresenter
 import io.element.android.features.messages.impl.timeline.di.LocalTimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.di.TimelineItemPresenterFactories
@@ -51,6 +53,7 @@ class PinnedMessagesListNode(
     actionListPresenterFactory: ActionListPresenter.Factory,
     private val timelineItemPresenterFactories: TimelineItemPresenterFactories,
     private val permalinkParser: PermalinkParser,
+    private val inviteLinkOpener: InviteLinkOpener,
     private val emojiPickerRenderer: EmojiPickerRenderer,
     private val clipboardHelper: ClipboardHelper,
     private val toastHelper: ToastHelper,
@@ -76,6 +79,12 @@ class PinnedMessagesListNode(
     )
 
     private fun onLinkClick(context: Context, url: String) {
+        // Lattice: an invite link opens "Join with an invite link" rather than the browser, as on the desktop.
+        val inviteLink = InviteLinks.inviteLinkInMessage(url)
+        if (inviteLink != null) {
+            inviteLinkOpener.open(inviteLink)
+            return
+        }
         when (val permalink = permalinkParser.parse(url)) {
             is PermalinkData.UserLink -> {
                 // Open the room member profile, it will fallback to

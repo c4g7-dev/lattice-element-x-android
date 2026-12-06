@@ -139,6 +139,10 @@ class SpaceFlowNode(
                         callback.navigateToRoomMemberList()
                     }
 
+                    override fun navigateToSpaceInvite() {
+                        callback.navigateToSpaceInvite()
+                    }
+
                     override fun startLeaveSpaceFlow() {
                         backstack.push(NavTarget.Leave)
                     }

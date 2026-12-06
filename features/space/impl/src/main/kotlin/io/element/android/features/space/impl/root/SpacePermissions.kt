@@ -16,15 +16,18 @@ import io.element.android.libraries.matrix.api.room.powerlevels.RoomPermissions
  * Permissions needed for different actions in the Space screen.
  * @param settingsPermissions Permissions related to space settings.
  * @param canEditSpaceGraph Whether the user can edit the space graph (add/remove children).
+ * @param canInvite Lattice: whether the user may invite people to the space.
  */
 data class SpacePermissions(
     val settingsPermissions: SpaceSettingsPermissions,
     val canEditSpaceGraph: Boolean,
+    val canInvite: Boolean,
 ) {
     companion object {
         val DEFAULT = SpacePermissions(
             settingsPermissions = SpaceSettingsPermissions.DEFAULT,
             canEditSpaceGraph = false,
+            canInvite = false,
         )
     }
 }
@@ -33,5 +36,6 @@ fun RoomPermissions.spacePermissions(): SpacePermissions {
     return SpacePermissions(
         settingsPermissions = spaceSettingsPermissions(),
         canEditSpaceGraph = canOwnUserSendState(StateEventType.SpaceChild) || canOwnUserSendState(StateEventType.SpaceParent),
+        canInvite = canOwnUserInvite(),
     )
 }

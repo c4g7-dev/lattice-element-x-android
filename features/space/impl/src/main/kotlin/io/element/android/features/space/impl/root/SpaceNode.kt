@@ -53,6 +53,9 @@ class SpaceNode(
 
         /** Lattice: a text or voice channel of the space, as on the desktop. */
         fun onCreateChannel(channel: CreateRoomEntryPoint.Channel)
+
+        /** Lattice: "Invite people": the space's invite link. */
+        fun navigateToSpaceInvite()
     }
 
     private val callback: Callback = callback()
@@ -95,6 +98,9 @@ class SpaceNode(
             },
             onViewMembersClick = {
                 callback.navigateToRoomMemberList()
+            },
+            onInvitePeopleClick = {
+                callback.navigateToSpaceInvite()
             },
             onAddRoomClick = {
                 callback.navigateToAddRoom()

@@ -120,6 +120,7 @@ fun SpaceView(
     onAddRoomClick: () -> Unit,
     onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit,
     onWelcomeChannelClick: (roomId: RoomId, viaParameters: List<String>) -> Unit,
+    onInvitePeopleClick: () -> Unit,
     modifier: Modifier = Modifier,
     acceptDeclineInviteView: @Composable () -> Unit,
 ) {
@@ -171,6 +172,8 @@ fun SpaceView(
                         onCreateChannelClick = onCreateChannelClick,
                         showWelcome = state.welcomeState.welcome != null,
                         onWelcomeClick = { state.welcomeState.eventSink(SpaceWelcomeEvent.Show) },
+                        canInvitePeople = state.canInvitePeople,
+                        onInvitePeopleClick = onInvitePeopleClick,
                     )
                 }
             }
@@ -515,6 +518,8 @@ private fun SpaceViewTopBar(
     onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit,
     showWelcome: Boolean,
     onWelcomeClick: () -> Unit,
+    canInvitePeople: Boolean,
+    onInvitePeopleClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     TopAppBar(
@@ -613,6 +618,17 @@ private fun SpaceViewTopBar(
                         onClick = {
                             showMenu = false
                             onWelcomeClick()
+                        }
+                    )
+                }
+                if (canInvitePeople) {
+                    // Lattice: the space's invite link, and the search to invite people by name, as on the desktop.
+                    SpaceMenuItem(
+                        titleRes = CommonStrings.action_invite_friends,
+                        icon = CompoundIcons.UserAdd(),
+                        onClick = {
+                            showMenu = false
+                            onInvitePeopleClick()
                         }
                     )
                 }
@@ -831,6 +847,7 @@ internal fun SpaceViewPreview(
         onAddRoomClick = {},
         onCreateChannelClick = {},
         onWelcomeChannelClick = { _, _ -> },
+        onInvitePeopleClick = {},
         onBackClick = {},
     )
 }

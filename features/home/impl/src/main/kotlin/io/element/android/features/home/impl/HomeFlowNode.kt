@@ -151,6 +151,9 @@ class HomeFlowNode(
             RoomListMenuAction.ReportBug -> {
                 callback.navigateToBugReport()
             }
+            RoomListMenuAction.JoinWithInviteLink -> {
+                callback.navigateToJoinWithInviteLink()
+            }
         }
     }
 

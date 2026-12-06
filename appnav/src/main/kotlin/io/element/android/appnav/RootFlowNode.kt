@@ -601,6 +601,20 @@ class RootFlowNode(
             is ResolvedIntent.OAuth -> onOAuthAction(resolvedIntent.oAuthAction)
             is ResolvedIntent.Permalink -> navigateTo(resolvedIntent.permalinkData)
             is ResolvedIntent.IncomingShare -> onIncomingShare(resolvedIntent.shareIntentData)
+            is ResolvedIntent.InviteLink -> onInviteLink(resolvedIntent.url)
+        }
+    }
+
+    /**
+     * Lattice: an invite link opened from the browser opens "Join with an invite link" in the current session. Without
+     * a session, the login opens, and the link is not kept.
+     */
+    private suspend fun onInviteLink(url: String) {
+        val latestSessionId = sessionStore.getLatestSessionId()
+        if (latestSessionId == null) {
+            switchToNotLoggedInFlow(null)
+        } else {
+            attachSession(latestSessionId).attachJoinInviteLink(url)
         }
     }
 

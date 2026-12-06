@@ -390,6 +390,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setSpaceView(
     onAddRoomClick: () -> Unit = EnsureNeverCalled(),
     onCreateChannelClick: (CreateRoomEntryPoint.Channel) -> Unit = EnsureNeverCalledWithParam(),
     onWelcomeChannelClick: (RoomId, List<String>) -> Unit = EnsureNeverCalledWithTwoParams(),
+    onInvitePeopleClick: () -> Unit = EnsureNeverCalled(),
     acceptDeclineInviteView: @Composable () -> Unit = {},
 ) {
     setContent {
@@ -406,6 +407,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setSpaceView(
             onCreateRoomClick = onCreateRoomClick,
             onCreateChannelClick = onCreateChannelClick,
             onWelcomeChannelClick = onWelcomeChannelClick,
+            onInvitePeopleClick = onInvitePeopleClick,
         )
     }
 }

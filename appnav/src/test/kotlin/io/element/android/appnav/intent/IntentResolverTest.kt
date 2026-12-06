@@ -318,6 +318,35 @@ class IntentResolverTest : RobolectricTest() {
         assertThat(result).isEqualTo(ResolvedIntent.Login(aLoginParams))
     }
 
+    @Test
+    fun `test resolve Lattice invite link`() {
+        val sut = createIntentResolver(
+            loginIntentResolverResult = { null },
+            oAuthIntentResolverResult = { null },
+        )
+        val intent = Intent(RuntimeEnvironment.getApplication(), Activity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = "lattice://invite?url=https%3A%2F%2Fmatrix.example.org%2Finvite%2FAb3dE9xY".toUri()
+        }
+        val result = sut.resolve(intent)
+        assertThat(result).isEqualTo(ResolvedIntent.InviteLink("https://matrix.example.org/invite/Ab3dE9xY"))
+    }
+
+    @Test
+    fun `test resolve Lattice invite link without an https invite link is ignored`() {
+        val sut = createIntentResolver(
+            permalinkParserResult = { PermalinkData.FallbackLink(Uri.parse(it)) },
+            loginIntentResolverResult = { null },
+            oAuthIntentResolverResult = { null },
+        )
+        val intent = Intent(RuntimeEnvironment.getApplication(), Activity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = "lattice://invite?url=http%3A%2F%2Fmatrix.example.org%2Finvite%2FAb3dE9xY".toUri()
+        }
+        val result = sut.resolve(intent)
+        assertThat(result).isNull()
+    }
+
     private fun createIntentResolver(
         deeplinkParserResult: DeeplinkData? = null,
         permalinkParserResult: (String) -> PermalinkData = { lambdaError() },

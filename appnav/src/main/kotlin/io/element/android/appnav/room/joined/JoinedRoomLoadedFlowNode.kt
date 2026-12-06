@@ -192,6 +192,9 @@ class JoinedRoomLoadedFlowNode(
             NavTarget.RoomMemberList -> {
                 createRoomDetailsNode(buildContext, RoomDetailsEntryPoint.InitialTarget.RoomMemberList)
             }
+            NavTarget.SpaceInvite -> {
+                createRoomDetailsNode(buildContext, RoomDetailsEntryPoint.InitialTarget.SpaceInvite)
+            }
             NavTarget.Space -> {
                 createSpaceNode(buildContext)
             }
@@ -226,6 +229,10 @@ class JoinedRoomLoadedFlowNode(
 
             override fun navigateToRoomMemberList() {
                 backstack.push(NavTarget.RoomMemberList)
+            }
+
+            override fun navigateToSpaceInvite() {
+                backstack.push(NavTarget.SpaceInvite)
             }
         }
         return spaceEntryPoint.createNode(
@@ -290,6 +297,10 @@ class JoinedRoomLoadedFlowNode(
 
         @Parcelize
         data object RoomMemberList : NavTarget
+
+        /** Lattice: the space's invite link. */
+        @Parcelize
+        data object SpaceInvite : NavTarget
 
         @Parcelize
         data class RoomMemberDetails(val userId: UserId) : NavTarget

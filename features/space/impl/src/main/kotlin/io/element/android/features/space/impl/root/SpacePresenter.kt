@@ -137,6 +137,9 @@ class SpacePresenter(
         val canEditSpaceGraph by remember {
             derivedStateOf { permissions.canEditSpaceGraph }
         }
+        val canInvitePeople by remember {
+            derivedStateOf { permissions.canInvite || roomInfo.joinRule == JoinRule.Public }
+        }
         val (joinActions, setJoinActions) = remember { mutableStateOf(emptyMap<RoomId, AsyncAction<Unit>>()) }
 
         var topicViewerState: TopicViewerState by remember { mutableStateOf(TopicViewerState.Hidden) }
@@ -282,6 +285,7 @@ class SpacePresenter(
             showChannels = showChannels,
             voiceChannels = voiceChannels,
             welcomeState = welcomeState,
+            canInvitePeople = canInvitePeople,
             eventSink = ::handleEvent,
         )
     }

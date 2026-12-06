@@ -55,6 +55,8 @@ import io.element.android.features.ftue.api.FtueEntryPoint
 import io.element.android.features.ftue.api.state.FtueService
 import io.element.android.features.ftue.api.state.FtueState
 import io.element.android.features.home.api.HomeEntryPoint
+import io.element.android.features.invitelinks.api.InviteLinkOpener
+import io.element.android.features.invitelinks.api.JoinInviteLinkEntryPoint
 import io.element.android.features.linknewdevice.api.LinkNewDeviceEntryPoint
 import io.element.android.features.location.api.LocalMapTilerConfig
 import io.element.android.features.location.api.LocationService
@@ -162,6 +164,8 @@ class LoggedInFlowNode(
     private val loggedInEventProcessorFactory: LoggedInEventProcessor.Factory,
     private val miniPlayerHost: MiniPlayerHost,
     private val latticeWelcomeSeen: LatticeWelcomeSeen,
+    private val joinInviteLinkEntryPoint: JoinInviteLinkEntryPoint,
+    private val inviteLinkOpener: InviteLinkOpener,
 ) : BaseFlowNode<LoggedInFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = NavTarget.Placeholder,
@@ -224,6 +228,11 @@ class LoggedInFlowNode(
                 }
 
                 analyticsService.startLongRunningTransaction(AnalyticsLongRunningTransaction.FirstRoomsDisplayed)
+
+                // Lattice: an invite link tapped in a message opens "Join with an invite link".
+                inviteLinkOpener.links
+                    .onEach { link -> attachJoinInviteLink(link) }
+                    .launchIn(lifecycleScope)
 
                 ftueService.state
                     .onEach { ftueState ->
@@ -309,6 +318,10 @@ class LoggedInFlowNode(
 
         @Parcelize
         data class IncomingVerificationRequest(val data: VerificationRequest.Incoming) : NavTarget
+
+        /** Lattice: "Join with an invite link", empty or with [link] filled in. */
+        @Parcelize
+        data class JoinInviteLink(val link: String?) : NavTarget
     }
 
     override fun resolve(navTarget: NavTarget, buildContext: BuildContext): Node {
@@ -376,6 +389,10 @@ class LoggedInFlowNode(
 
                     override fun navigateToSession(sessionId: SessionId) {
                         callback.navigateToSession(sessionId)
+                    }
+
+                    override fun navigateToJoinWithInviteLink() {
+                        backstack.push(NavTarget.JoinInviteLink(link = null))
                     }
                 }
                 homeEntryPoint.createNode(
@@ -604,6 +621,28 @@ class LoggedInFlowNode(
                     },
                 )
             }
+            is NavTarget.JoinInviteLink -> {
+                val callback = object : JoinInviteLinkEntryPoint.Callback {
+                    override fun onSpaceJoined(spaceId: RoomId) {
+                        // The space opens in place of the Join screen, so its welcome screen shows.
+                        backstack.replace(NavTarget.Room(roomIdOrAlias = spaceId.toRoomIdOrAlias()))
+                    }
+
+                    override fun navigateToAddress(roomIdOrAlias: RoomIdOrAlias, viaParameters: List<String>) {
+                        backstack.replace(NavTarget.Room(roomIdOrAlias = roomIdOrAlias, serverNames = viaParameters))
+                    }
+
+                    override fun onDone() {
+                        backstack.pop()
+                    }
+                }
+                joinInviteLinkEntryPoint.createNode(
+                    parentNode = this,
+                    buildContext = buildContext,
+                    params = JoinInviteLinkEntryPoint.Params(initialLink = navTarget.link),
+                    callback = callback,
+                )
+            }
             is NavTarget.IncomingVerificationRequest -> {
                 incomingVerificationEntryPoint.createNode(
                     parentNode = this,
@@ -656,6 +695,18 @@ class LoggedInFlowNode(
             it is NavTarget.Room &&
                 it.roomIdOrAlias == roomIdOrAlias &&
                 it.initialElement == initialElement
+        }
+    }
+
+    /**
+     * Lattice: opens "Join with an invite link" with [link] filled in, over the home screen.
+     */
+    suspend fun attachJoinInviteLink(link: String) {
+        waitForNavTargetAttached { navTarget ->
+            navTarget is NavTarget.Home
+        }
+        attachChild<Node> {
+            backstack.push(NavTarget.JoinInviteLink(link = link))
         }
     }
 

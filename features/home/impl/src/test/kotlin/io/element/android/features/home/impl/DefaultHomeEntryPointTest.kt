@@ -55,6 +55,7 @@ class DefaultHomeEntryPointTest : RobolectricTest() {
             override fun navigateToBugReport() = lambdaError()
             override fun navigateToAddAccount() = lambdaError()
             override fun navigateToSession(sessionId: SessionId) = lambdaError()
+            override fun navigateToJoinWithInviteLink() = lambdaError()
         }
         val result = entryPoint.createNode(
             parentNode = parentNode,

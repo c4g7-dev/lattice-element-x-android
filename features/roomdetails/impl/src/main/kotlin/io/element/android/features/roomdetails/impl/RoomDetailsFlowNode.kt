@@ -27,6 +27,7 @@ import io.element.android.annotations.ContributesNode
 import io.element.android.appconfig.LearnMoreConfig
 import io.element.android.features.call.api.CallData
 import io.element.android.features.call.api.ElementCallEntryPoint
+import io.element.android.features.invitelinks.api.SpaceInviteEntryPoint
 import io.element.android.features.knockrequests.api.list.KnockRequestsListEntryPoint
 import io.element.android.features.messages.api.MessagesEntryPoint
 import io.element.android.features.poll.api.history.PollHistoryEntryPoint
@@ -87,6 +88,7 @@ class RoomDetailsFlowNode(
     private val rolesAndPermissionsEntryPoint: RolesAndPermissionsEntryPoint,
     private val securityAndPrivacyEntryPoint: SecurityAndPrivacyEntryPoint,
     private val roomDetailsEditEntryPoint: RoomDetailsEditEntryPoint,
+    private val spaceInviteEntryPoint: SpaceInviteEntryPoint,
 ) : BaseFlowNode<RoomDetailsFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = plugins.filterIsInstance<RoomDetailsEntryPoint.Params>().first().initialElement.toNavTarget(),
@@ -107,6 +109,10 @@ class RoomDetailsFlowNode(
 
         @Parcelize
         data object InviteMembers : NavTarget
+
+        /** Lattice: "Invite friends to <space>": the space's invite link, and the search to invite people by name. */
+        @Parcelize
+        data object SpaceInvite : NavTarget
 
         @Parcelize
         data class RoomNotificationSettings(
@@ -189,7 +195,7 @@ class RoomDetailsFlowNode(
                     }
 
                     override fun navigateToInviteMembers() {
-                        backstack.push(NavTarget.InviteMembers)
+                        backstack.push(inviteTarget())
                     }
 
                     override fun navigateToRoomNotificationSettings() {
@@ -256,7 +262,7 @@ class RoomDetailsFlowNode(
                     }
 
                     override fun navigateToInviteMembers() {
-                        backstack.push(NavTarget.InviteMembers)
+                        backstack.push(inviteTarget())
                     }
 
                     override fun navigateToAvatarPreview(username: String, avatarUrl: String) {
@@ -285,6 +291,15 @@ class RoomDetailsFlowNode(
                     }
                 }
                 createNode<RoomInviteMembersNode>(buildContext, plugins = listOf(callback))
+            }
+
+            NavTarget.SpaceInvite -> {
+                val callback = object : SpaceInviteEntryPoint.Callback {
+                    override fun navigateToInviteByName() {
+                        backstack.push(NavTarget.InviteMembers)
+                    }
+                }
+                spaceInviteEntryPoint.createNode(this, buildContext, callback)
             }
 
             is NavTarget.RoomNotificationSettings -> {
@@ -480,6 +495,9 @@ class RoomDetailsFlowNode(
     }
 
     private val learnMoreUrl = mutableStateOf<String?>(null)
+
+    /** Lattice: a space's invite buttons open its invite link, as on the desktop; a room's, Element's invite by name. */
+    private fun inviteTarget(): NavTarget = if (room.info().isSpace) NavTarget.SpaceInvite else NavTarget.InviteMembers
 
     @Composable
     override fun View(modifier: Modifier) {

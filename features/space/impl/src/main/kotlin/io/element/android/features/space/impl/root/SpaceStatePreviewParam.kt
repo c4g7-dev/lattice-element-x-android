@@ -102,6 +102,7 @@ fun aSpaceState(
     showChannels: Boolean = false,
     voiceChannels: VoiceChannelsState = VoiceChannelsState.Disabled,
     welcomeState: SpaceWelcomeState = aSpaceWelcomeState(welcome = null),
+    canInvitePeople: Boolean = true,
     eventSink: (SpaceEvent) -> Unit = { },
 ) = SpaceState(
     spaceInfo = spaceInfo,
@@ -120,6 +121,7 @@ fun aSpaceState(
     showChannels = showChannels,
     voiceChannels = voiceChannels,
     welcomeState = welcomeState,
+    canInvitePeople = canInvitePeople,
     eventSink = eventSink,
 )
 

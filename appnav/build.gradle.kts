@@ -56,6 +56,7 @@ dependencies {
     implementation(projects.features.linknewdevice.api)
     implementation(projects.features.migration.api)
     implementation(projects.features.share.api)
+    implementation(projects.features.invitelinks.api)
 
     implementation(projects.services.apperror.api)
     implementation(projects.services.appnavstate.api)

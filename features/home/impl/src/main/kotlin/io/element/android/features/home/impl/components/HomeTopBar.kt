@@ -165,6 +165,7 @@ fun HomeTopBar(
                         spaceFiltersState = spaceFiltersState,
                     )
                 }
+                LatticeMenu(onMenuActionClick = onMenuActionClick)
             },
             // We want a 16dp left padding for the navigationIcon :
             // 4dp from default TopAppBarHorizontalPadding
@@ -248,6 +249,43 @@ private fun RowScope.RoomListMenuItems(
                 )
             }
         }
+    }
+}
+
+/**
+ * Lattice: the menu of the Chats and Spaces tabs, with "Join with an invite link", as on the desktop.
+ */
+@Composable
+private fun LatticeMenu(
+    onMenuActionClick: (RoomListMenuAction) -> Unit,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    IconButton(
+        onClick = { showMenu = !showMenu }
+    ) {
+        Icon(
+            imageVector = CompoundIcons.OverflowVertical(),
+            contentDescription = null,
+        )
+    }
+    DropdownMenu(
+        expanded = showMenu,
+        onDismissRequest = { showMenu = false }
+    ) {
+        DropdownMenuItem(
+            onClick = {
+                showMenu = false
+                onMenuActionClick(RoomListMenuAction.JoinWithInviteLink)
+            },
+            text = { Text(stringResource(id = R.string.lattice_home_join_invite_link)) },
+            leadingIcon = {
+                Icon(
+                    imageVector = CompoundIcons.Link(),
+                    tint = ElementTheme.colors.iconSecondary,
+                    contentDescription = null,
+                )
+            }
+        )
     }
 }
 

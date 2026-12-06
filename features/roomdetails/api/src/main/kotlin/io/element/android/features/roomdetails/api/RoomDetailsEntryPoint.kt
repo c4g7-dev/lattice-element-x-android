@@ -33,6 +33,10 @@ interface RoomDetailsEntryPoint : FeatureEntryPoint {
 
         @Parcelize
         data object RoomNotificationSettings : InitialTarget
+
+        /** Lattice: "Invite friends to <space>": the space's invite link, as on the desktop. */
+        @Parcelize
+        data object SpaceInvite : InitialTarget
     }
 
     data class Params(val initialElement: InitialTarget) : NodeInputs

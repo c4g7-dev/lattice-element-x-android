@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: the home screen's menu item to join a space with an invite link, as on the desktop. Not part of Element's Localazy project. -->
+    <string name="lattice_home_join_invite_link">Mit einem Einladungslink beitreten</string>
+</resources>

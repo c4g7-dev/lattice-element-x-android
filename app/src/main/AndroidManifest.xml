@@ -106,6 +106,19 @@
                 <data android:host="room" />
             </intent-filter>
             <!--
+              Lattice: invite links opened from the invite page's "Open in Lattice" (lattice://invite?url=<the invite link>),
+              as on the desktop.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="lattice" />
+                <data android:host="invite" />
+            </intent-filter>
+            <!--
               Conversation shortcuts offered in the Direct Share row of the system share sheet.
             -->
             <meta-data

@@ -48,6 +48,7 @@ dependencies {
     implementation(projects.features.messages.api)
     implementation(projects.features.roomcall.api)
     implementation(projects.features.knockrequests.api)
+    implementation(projects.features.invitelinks.api)
     implementation(projects.features.verifysession.api)
     implementation(projects.features.reportroom.api)
     implementation(projects.features.roommembermoderation.api)

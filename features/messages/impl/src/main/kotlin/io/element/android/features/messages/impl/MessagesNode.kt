@@ -29,6 +29,8 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.features.invitelinks.api.InviteLinkOpener
+import io.element.android.features.invitelinks.api.InviteLinks
 import io.element.android.features.knockrequests.api.banner.KnockRequestsBannerRenderer
 import io.element.android.features.messages.impl.actionlist.ActionListPresenter
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemActionPostProcessor
@@ -102,6 +104,7 @@ class MessagesNode(
     private val timelineItemPresenterFactories: TimelineItemPresenterFactories,
     private val mediaPlayer: MediaPlayer,
     private val permalinkParser: PermalinkParser,
+    private val inviteLinkOpener: InviteLinkOpener,
     private val knockRequestsBannerRenderer: KnockRequestsBannerRenderer,
     private val roomMemberModerationRenderer: RoomMemberModerationRenderer,
     private val eventContentValidationCache: EventContentValidationCache,
@@ -175,6 +178,12 @@ class MessagesNode(
         eventSink: (TimelineEvent) -> Unit,
         customTab: Boolean
     ) {
+        // Lattice: an invite link opens "Join with an invite link" rather than the browser, as on the desktop.
+        val inviteLink = InviteLinks.inviteLinkInMessage(url)
+        if (inviteLink != null) {
+            inviteLinkOpener.open(inviteLink)
+            return
+        }
         when (val permalink = permalinkParser.parse(url)) {
             is PermalinkData.UserLink -> {
                 // Open the room member profile, it will fallback to
