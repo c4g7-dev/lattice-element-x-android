@@ -16,8 +16,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.element.android.compound.theme.DarkStyle
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.Theme
+import io.element.android.compound.theme.mapToDarkStyle
 import io.element.android.compound.theme.mapToTheme
 import io.element.android.compound.tokens.generated.SemanticColors
 import io.element.android.libraries.core.meta.BuildMeta
@@ -67,6 +69,10 @@ fun ElementThemeApp(
     val theme by remember(isBlackThemeAllowed) {
         appPreferencesStore.getThemeFlow().mapToTheme(allowBlackTheme = isBlackThemeAllowed)
     }.collectAsState(initial = Theme.System)
+    // Lattice: the greys of the dark theme, Midnight or Dark
+    val darkStyle by remember {
+        appPreferencesStore.getDarkStyleFlow().mapToDarkStyle()
+    }.collectAsState(initial = DarkStyle.Midnight)
     LaunchedEffect(theme) {
         AppCompatDelegate.setDefaultNightMode(
             when (theme) {
@@ -84,6 +90,7 @@ fun ElementThemeApp(
             content = content,
             compoundLight = compoundLight,
             compoundDark = compoundDark,
+            darkStyle = darkStyle,
         )
     }
 }

@@ -24,6 +24,8 @@ import kotlinx.collections.immutable.ImmutableList
 data class PreferencesRootState(
     val myUser: MatrixUser,
     val theme: ThemeOption,
+    /** Lattice: the greys of the dark theme, Midnight or Dark. */
+    val darkStyle: DarkStyleOption,
     val preferencesAccountState: PreferencesAccountState,
     val availableThemeOptions: ImmutableList<ThemeOption>,
     val userStatusState: UserStatusState?,
@@ -69,4 +71,32 @@ enum class ThemeOption : DropdownOption {
         @ReadOnlyComposable
         override fun getText(): String = stringResource(R.string.theme_black)
     }
+}
+
+/** Lattice: the greys of the dark theme, as the desktop's two dark themes have them. */
+enum class DarkStyleOption : DropdownOption {
+    Midnight {
+        @Composable
+        @ReadOnlyComposable
+        override fun getText(): String = stringResource(R.string.lattice_dark_style_midnight)
+
+        @Composable
+        @ReadOnlyComposable
+        override fun getDescription(): String = stringResource(R.string.lattice_dark_style_midnight_description)
+    },
+
+    Dark {
+        @Composable
+        @ReadOnlyComposable
+        override fun getText(): String = stringResource(R.string.lattice_dark_style_dark)
+
+        @Composable
+        @ReadOnlyComposable
+        override fun getDescription(): String = stringResource(R.string.lattice_dark_style_dark_description)
+    };
+
+    /** What the style looks like, in a line under the setting. */
+    @Composable
+    @ReadOnlyComposable
+    abstract fun getDescription(): String
 }

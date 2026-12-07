@@ -38,6 +38,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.theme.ListColors
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.components.HomeTopBar
 import io.element.android.features.home.impl.components.MultiAccountAnnouncementBottomSheet
@@ -76,6 +77,46 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun HomeView(
+    homeState: HomeState,
+    onRoomClick: (RoomId, EventId?) -> Unit,
+    onSettingsClick: () -> Unit,
+    onAddAccountClick: () -> Unit,
+    onSwitchToAccount: (SessionId) -> Unit,
+    onSetUpRecoveryClick: () -> Unit,
+    onConfirmRecoveryKeyClick: () -> Unit,
+    onStartChatClick: () -> Unit,
+    onCreateSpaceClick: () -> Unit,
+    onRoomSettingsClick: (roomId: RoomId) -> Unit,
+    onMenuActionClick: (RoomListMenuAction) -> Unit,
+    onReportRoomClick: (roomId: RoomId) -> Unit,
+    onDeclineInviteAndBlockUser: (roomSummary: RoomListRoomSummary) -> Unit,
+    acceptDeclineInviteView: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    leaveRoomView: @Composable () -> Unit,
+) = ListColors {
+    // Lattice: the room list in its own greys, a step brighter than the chat in the stepped dark style
+    HomeViewContent(
+        homeState = homeState,
+        onRoomClick = onRoomClick,
+        onSettingsClick = onSettingsClick,
+        onAddAccountClick = onAddAccountClick,
+        onSwitchToAccount = onSwitchToAccount,
+        onSetUpRecoveryClick = onSetUpRecoveryClick,
+        onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
+        onStartChatClick = onStartChatClick,
+        onCreateSpaceClick = onCreateSpaceClick,
+        onRoomSettingsClick = onRoomSettingsClick,
+        onMenuActionClick = onMenuActionClick,
+        onReportRoomClick = onReportRoomClick,
+        onDeclineInviteAndBlockUser = onDeclineInviteAndBlockUser,
+        acceptDeclineInviteView = acceptDeclineInviteView,
+        modifier = modifier,
+        leaveRoomView = leaveRoomView,
+    )
+}
+
+@Composable
+private fun HomeViewContent(
     homeState: HomeState,
     onRoomClick: (RoomId, EventId?) -> Unit,
     onSettingsClick: () -> Unit,

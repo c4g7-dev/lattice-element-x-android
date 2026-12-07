@@ -61,7 +61,7 @@ internal val PORTRAIT_VIDEO_HEIGHT = 340.dp
  * else, which plays it in the mini player; an upright one (a Short) has an upright frame. Nothing is loaded from a video
  * site until then.
  *
- * Its colours are the theme's: the raised surface ([linkCardSurface]) and the hairline ([linkCardBorder]).
+ * Its colours are the theme's: the card's surface ([linkCardSurface]) and the hairline ([linkCardBorder]).
  *
  * @param preview what the card shows.
  * @param onOpen opens the link.
@@ -220,7 +220,10 @@ internal fun pictureAspectRatio(preview: LinkPreview): Float {
 internal val LinkPreview.accentBarColor: Color?
     get() = themeColor?.let(::Color)
 
-/** The card's surface: the theme's raised step, a step above the chat (InterComPalette's in Lattice's themes). */
+/**
+ * The card's surface. In Lattice's dark styles it is the style's card step, a little above the chat, as the timeline
+ * gives it (timelineColors); elsewhere the theme's raised step.
+ */
 private val linkCardSurface: Color
     @Composable get() = ElementTheme.colors.bgSubtleSecondary
 
