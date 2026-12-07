@@ -17,20 +17,22 @@ import io.element.android.compound.tokens.generated.compoundColorsLight
 
 /**
  * InterCom's palette, as the desktop app has it (docs/DESIGN.md of the InterCom repository): near-black neutral
- * surfaces a step apart, separated by hairlines, and one accent that marks what is selected, unread or actionable.
+ * surfaces, few and close together, separated by hairlines, and one accent that marks what is selected, unread or
+ * actionable.
  * Green stays what Compound makes of "success" (who speaks), red what it makes of "critical".
  *
  * These are Compound's semantic colours with the neutral and the accent roles replaced, so every component that
  * reads the theme follows, and whatever Compound adds later keeps its own value until it is given one here.
  */
 object InterComPalette {
-    // Dark. The greys have no blue in them, so pictures and shared screens keep their own colours next to them.
-    val darkRail = Color(0xff0a0a0c)
-    val darkSurface = Color(0xff101013)
-    val darkRaised = Color(0xff151518)
-    val darkHover = Color(0xff1a1a1e)
-    val darkHairline = Color(0xff202025)
-    val darkSelected = Color(0xff27272d)
+    // Dark, with the values of the desktop's Lattice Dark: one surface for the whole screen (the list of rooms and the
+    // timeline alike), one step raised for what sits on it (the composer, link cards, bars, other people's messages,
+    // what is pointed at), one more for what is selected, and the hairlines between surfaces in that colour. The greys
+    // have no blue in them, so pictures and shared screens keep their own colours next to them.
+    val darkSurface = Color(0xff0e0e11)
+    val darkRaised = Color(0xff17171b)
+    val darkSelected = Color(0xff212126)
+    val darkHairline = darkSelected
     val darkBorder = Color(0xff3a3a41)
     val darkBorderStrong = Color(0xff6f6f79)
     val darkTextDisabled = Color(0xff73737d)
@@ -64,9 +66,9 @@ val interComColorsDark: SemanticColors = with(InterComPalette) {
         bgCanvasDefaultLevel1 = darkRaised,
         bgCanvasDisabled = darkRaised,
         bgSubtlePrimary = darkSelected,
-        bgSubtleSecondary = darkHover,
+        bgSubtleSecondary = darkRaised,
         bgSubtleSecondaryLevel0 = darkSurface,
-        bgSubtleTertiary = darkRail,
+        bgSubtleTertiary = darkRaised,
         bgBadgeDefault = darkSurface,
         bgBadgeSecondary = darkSelected,
         bgBadgePrimary = darkText,
@@ -81,7 +83,7 @@ val interComColorsDark: SemanticColors = with(InterComPalette) {
         bgActionSecondaryHovered = Color(0x14f0f0f3),
         bgActionSecondaryPressed = Color(0x24f0f0f3),
         bgActionTertiaryRest = darkSurface,
-        bgActionTertiaryHovered = darkHover,
+        bgActionTertiaryHovered = darkRaised,
         bgActionTertiarySelected = darkSelected,
         borderDisabled = Color(0xff323237),
         borderInteractiveSecondary = darkBorder,
