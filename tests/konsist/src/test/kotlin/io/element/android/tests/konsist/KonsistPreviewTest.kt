@@ -124,6 +124,7 @@ class KonsistPreviewTest {
         "MessagesViewWithIdentityChangePreview",
         "MiniPlayerViewEmbedPreview",
         "MiniPlayerViewFullScreenPreview",
+        "MiniPlayerViewUprightPreview",
         "PendingMemberRowWithLongNamePreview",
         "PinUnlockViewInAppPreview",
         "PollAnswerViewDisclosedNotSelectedPreview",

@@ -29,6 +29,34 @@ data class MiniPlayerArea(
     val bottomClearance: Int,
 )
 
+/**
+ * Lattice: the size of the mini player's window, in pixels: its [width], and the [videoHeight] of the video over its
+ * bar. The window's height is the video's and the bar's.
+ */
+data class MiniPlayerWindowSize(val width: Int, val videoHeight: Int)
+
+/**
+ * The mini player's window for a video in [area]: [landscapeWidth] wide with a 16:9 video; for an upright one
+ * ([isPortrait], YouTube's Shorts), the same window turned upright: a 9:16 video as high as the landscape window is
+ * wide, and at least [minBarWidth] wide, what its bar needs for its buttons. An upright window too high for the area
+ * (the composer, the top bar and its margins kept clear, and the bar of [barHeight] under the video) is lowered to
+ * fit, down to [minVideoHeight], keeping the bar's width: the video then has bars at its sides.
+ */
+fun miniPlayerWindowSize(
+    isPortrait: Boolean,
+    landscapeWidth: Int,
+    area: MiniPlayerArea,
+    barHeight: Int,
+    minBarWidth: Int,
+    minVideoHeight: Int,
+): MiniPlayerWindowSize {
+    if (!isPortrait) return MiniPlayerWindowSize(width = landscapeWidth, videoHeight = landscapeWidth * 9 / 16)
+    val width = maxOf(landscapeWidth * 9 / 16, minBarWidth)
+    val room = area.size.height - area.topClearance - area.bottomClearance - 2 * area.margin - barHeight
+    val videoHeight = minOf(width * 16 / 9, room).coerceAtLeast(minVideoHeight)
+    return MiniPlayerWindowSize(width = maxOf(videoHeight * 9 / 16, minBarWidth), videoHeight = videoHeight)
+}
+
 /** The position of a window of [windowSize] resting in [corner] of [area], measured from the left. */
 fun cornerOffset(corner: MiniPlayerCorner, windowSize: IntSize, area: MiniPlayerArea): IntOffset {
     val left = area.margin

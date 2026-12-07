@@ -58,8 +58,15 @@ import io.element.android.libraries.matrix.api.media.MediaFile
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Lattice: the window takes this much of the screen's width, as Discord's does. */
+/** Lattice: the window takes this much of the screen's width, as Discord's does; an upright one is that turned upright. */
 private const val MINI_PLAYER_WIDTH_FRACTION = 0.6f
+
+/** What the bar under the video needs: a button of this width each, and its padding. */
+private val MINI_PLAYER_BUTTON_WIDTH = 48.dp
+private val MINI_PLAYER_BAR_PADDING = 8.dp
+
+/** An upright window lowered for a short area keeps a video at least this high. */
+private val MINI_PLAYER_MIN_VIDEO_HEIGHT = 120.dp
 
 @ContributesBinding(SessionScope::class)
 class DefaultMiniPlayerHost(
@@ -79,10 +86,14 @@ class DefaultMiniPlayerHost(
         key(playing.video) {
             FloatingMiniPlayer(
                 isFullScreen = playing.isFullScreen,
+                isPortrait = playing.video.isPortrait,
+                // Back to the message, full screen and close; and play or pause for a file the app plays itself
+                buttonCount = if (playing.video.source.isPlayedByApp()) 4 else 3,
                 modifier = modifier,
-            ) { windowModifier ->
+            ) { windowModifier, videoAspectRatio ->
                 MiniPlayerContent(
                     playing = playing,
+                    videoAspectRatio = videoAspectRatio,
                     onOpenMessage = {
                         miniPlayer.setFullScreen(false)
                         onOpenMessage(playing.video.roomId, playing.video.eventId)
@@ -96,13 +107,14 @@ class DefaultMiniPlayerHost(
     @Composable
     private fun MiniPlayerContent(
         playing: MiniPlayerState.Playing,
+        videoAspectRatio: Float,
         onOpenMessage: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
         val video = playing.video
         when (val source = video.source) {
             is MiniPlayerSource.Embed -> when (val embed = source.embed) {
-                is VideoEmbed.File -> FileWindow(Uri.parse(embed.url), playing, onOpenMessage, modifier)
+                is VideoEmbed.File -> FileWindow(Uri.parse(embed.url), playing, videoAspectRatio, onOpenMessage, modifier)
                 else -> MiniPlayerView(
                     title = video.title,
                     isFullScreen = playing.isFullScreen,
@@ -111,10 +123,13 @@ class DefaultMiniPlayerHost(
                     onFullScreenChange = miniPlayer::setFullScreen,
                     onClose = miniPlayer::close,
                     modifier = modifier,
+                    videoAspectRatio = videoAspectRatio,
                 ) { videoModifier ->
                     EmbedWebPlayer(
                         playerUrl = embed.playerUrl.orEmpty(),
                         referer = "https://${buildMeta.applicationId}",
+                        isFullScreen = playing.isFullScreen,
+                        onFullScreenChange = miniPlayer::setFullScreen,
                         modifier = videoModifier,
                     )
                 }
@@ -128,7 +143,7 @@ class DefaultMiniPlayerHost(
                 }
                 val mediaFile = file?.getOrNull()
                 if (mediaFile != null) {
-                    FileWindow(Uri.fromFile(File(mediaFile.path())), playing, onOpenMessage, modifier)
+                    FileWindow(Uri.fromFile(File(mediaFile.path())), playing, videoAspectRatio, onOpenMessage, modifier)
                 } else {
                     MiniPlayerView(
                         title = video.title,
@@ -138,6 +153,7 @@ class DefaultMiniPlayerHost(
                         onFullScreenChange = miniPlayer::setFullScreen,
                         onClose = miniPlayer::close,
                         modifier = modifier,
+                        videoAspectRatio = videoAspectRatio,
                     ) { videoModifier ->
                         if (file?.isFailure == true) VideoError(videoModifier) else Box(videoModifier)
                     }
@@ -150,6 +166,7 @@ class DefaultMiniPlayerHost(
     private fun FileWindow(
         uri: Uri,
         playing: MiniPlayerState.Playing,
+        videoAspectRatio: Float,
         onOpenMessage: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
@@ -162,6 +179,7 @@ class DefaultMiniPlayerHost(
             onFullScreenChange = miniPlayer::setFullScreen,
             onClose = miniPlayer::close,
             modifier = modifier,
+            videoAspectRatio = videoAspectRatio,
         ) { videoModifier ->
             if (playback.hasFailed) VideoError(videoModifier) else FileVideoPlayer(playback, videoModifier)
         }
@@ -179,22 +197,26 @@ private fun VideoError(modifier: Modifier = Modifier) {
     }
 }
 
+/** Whether the app's own player plays it, with a play button of the app's in the bar: a file, sent or linked. */
+private fun MiniPlayerSource.isPlayedByApp(): Boolean = this is MiniPlayerSource.Media || (this as? MiniPlayerSource.Embed)?.embed is VideoEmbed.File
+
 /**
  * The window, floating over the session's screens: dragged, it snaps to the nearest corner, clear of the composer at
- * the bottom and of the screens' top bar; or over the whole screen.
+ * the bottom and of the screens' top bar; or over the whole screen. For an upright video ([isPortrait]) it is upright
+ * too (see [miniPlayerWindowSize]); [window] is given its modifier and its video's aspect ratio.
  */
 @Composable
 private fun FloatingMiniPlayer(
     isFullScreen: Boolean,
+    isPortrait: Boolean,
+    buttonCount: Int,
     modifier: Modifier = Modifier,
-    window: @Composable (Modifier) -> Unit,
+    window: @Composable (Modifier, Float) -> Unit,
 ) {
     // Out of the system's bars and the keyboard, unless over the whole screen.
     val insets = if (isFullScreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
     BoxWithConstraints(modifier = modifier.fillMaxSize().then(insets)) {
         val density = LocalDensity.current
-        val windowWidth = min(maxWidth * MINI_PLAYER_WIDTH_FRACTION, 480.dp)
-        val windowHeight = windowWidth * 9f / 16f + MINI_PLAYER_BAR_HEIGHT
         val area = with(density) {
             MiniPlayerArea(
                 size = IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()),
@@ -203,7 +225,19 @@ private fun FloatingMiniPlayer(
                 bottomClearance = 96.dp.roundToPx(),
             )
         }
-        val windowSize = with(density) { IntSize(windowWidth.roundToPx(), windowHeight.roundToPx()) }
+        val size = with(density) {
+            miniPlayerWindowSize(
+                isPortrait = isPortrait,
+                landscapeWidth = min(maxWidth * MINI_PLAYER_WIDTH_FRACTION, 480.dp).roundToPx(),
+                area = area,
+                barHeight = MINI_PLAYER_BAR_HEIGHT.roundToPx(),
+                minBarWidth = (MINI_PLAYER_BUTTON_WIDTH * buttonCount + MINI_PLAYER_BAR_PADDING).roundToPx(),
+                minVideoHeight = MINI_PLAYER_MIN_VIDEO_HEIGHT.roundToPx(),
+            )
+        }
+        val windowWidth = with(density) { size.width.toDp() }
+        val videoAspectRatio = size.width.toFloat() / size.videoHeight
+        val windowSize = IntSize(size.width, size.videoHeight + with(density) { MINI_PLAYER_BAR_HEIGHT.roundToPx() })
         var corner by rememberSaveable { mutableStateOf(MiniPlayerCorner.TopRight) }
         val position = remember { Animatable(cornerOffset(corner, windowSize, area), IntOffset.VectorConverter) }
         LaunchedEffect(corner, area, windowSize) {
@@ -233,6 +267,6 @@ private fun FloatingMiniPlayer(
                     }
                 }
         }
-        window(windowModifier)
+        window(windowModifier, videoAspectRatio)
     }
 }

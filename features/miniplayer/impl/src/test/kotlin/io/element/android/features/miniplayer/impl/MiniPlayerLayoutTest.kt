@@ -33,6 +33,38 @@ class MiniPlayerLayoutTest {
     }
 
     @Test
+    fun `a wide video has a 16-9 window of the landscape width`() {
+        val size = miniPlayerWindowSize(false, landscapeWidth = 640, area = area, barHeight = 120, minBarWidth = 400, minVideoHeight = 250)
+        assertThat(size).isEqualTo(MiniPlayerWindowSize(width = 640, videoHeight = 360))
+    }
+
+    @Test
+    fun `an upright video has the landscape window turned upright`() {
+        val size = miniPlayerWindowSize(true, landscapeWidth = 1280, area = area, barHeight = 120, minBarWidth = 400, minVideoHeight = 250)
+        assertThat(size).isEqualTo(MiniPlayerWindowSize(width = 720, videoHeight = 1280))
+    }
+
+    @Test
+    fun `an upright window is as wide as its bar needs, its video 9-16 still`() {
+        // A phone: 246 dp wide windows, 3 buttons of 48 dp and 8 dp of padding in the bar
+        val phone = MiniPlayerArea(size = IntSize(411, 728), margin = 12, topClearance = 64, bottomClearance = 96)
+        val size = miniPlayerWindowSize(true, landscapeWidth = 246, area = phone, barHeight = 44, minBarWidth = 152, minVideoHeight = 120)
+        assertThat(size).isEqualTo(MiniPlayerWindowSize(width = 152, videoHeight = 270))
+        // It fits: under the top bar, over the composer
+        assertThat(64 + 12 + size.videoHeight + 44 + 12 + 96).isAtMost(728)
+    }
+
+    @Test
+    fun `an upright window too high for the area is lowered to fit, keeping its bar's width`() {
+        // The keyboard is open: the area is short
+        val short = MiniPlayerArea(size = IntSize(411, 420), margin = 12, topClearance = 64, bottomClearance = 96)
+        val size = miniPlayerWindowSize(true, landscapeWidth = 246, area = short, barHeight = 44, minBarWidth = 152, minVideoHeight = 120)
+        assertThat(size).isEqualTo(MiniPlayerWindowSize(width = 152, videoHeight = 420 - 64 - 96 - 24 - 44))
+        val tiny = short.copy(size = IntSize(411, 250))
+        assertThat(miniPlayerWindowSize(true, 246, tiny, 44, 152, 120).videoHeight).isEqualTo(120)
+    }
+
+    @Test
     fun `in a small area the window stays in it`() {
         val small = area.copy(size = IntSize(500, 600))
         val offset = cornerOffset(MiniPlayerCorner.BottomRight, window, small)

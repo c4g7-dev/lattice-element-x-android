@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,9 +34,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -50,9 +55,17 @@ private val ACCENT_BAR_WIDTH = 4.dp
 private val CARD_SHAPE = RoundedCornerShape(8.dp)
 private const val VIDEO_ASPECT_RATIO = 16f / 9f
 
-/** An upright video's frame (YouTube's Shorts): 9:16, this high, as the desktop app's. */
+/** An upright video's frame (YouTube's Shorts): 9:16, this high at most, and less than half of a phone's height. */
 private const val PORTRAIT_VIDEO_ASPECT_RATIO = 9f / 16f
 internal val PORTRAIT_VIDEO_HEIGHT = 340.dp
+private const val PORTRAIT_VIDEO_SCREEN_FRACTION = 0.45f
+
+/** The card's padding at its end, and at its start without a bar. */
+private val CARD_PADDING = 12.dp
+
+/** The height of an upright video's frame on a screen [screenHeight] high (0 when not known: the full height). */
+internal fun portraitVideoHeight(screenHeight: Dp): Dp =
+    if (screenHeight > 0.dp) min(PORTRAIT_VIDEO_HEIGHT, screenHeight * PORTRAIT_VIDEO_SCREEN_FRACTION) else PORTRAIT_VIDEO_HEIGHT
 
 /**
  * Lattice: a link's preview card, as Discord's: a surface a step above the chat with a hairline all round and rounded
@@ -68,6 +81,7 @@ internal val PORTRAIT_VIDEO_HEIGHT = 340.dp
  * @param onPlay plays the video, for a card of one.
  * @param onHide hides the cards of the message, for the user's own.
  * @param modifier the card's modifier.
+ * @param onFullScreen plays the video over the whole screen, for a card of one: the button in its frame's corner.
  * @param image draws a picture of the preview; the homeserver's media by default.
  */
 @Composable
@@ -77,14 +91,23 @@ fun LinkPreviewCard(
     onPlay: (() -> Unit)?,
     onHide: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onFullScreen: (() -> Unit)? = null,
     image: @Composable (LinkPreviewImage, Modifier) -> Unit = { picture, pictureModifier -> LinkPreviewPicture(picture, pictureModifier) },
 ) {
     val accent = preview.accentBarColor
     val layout = preview.layout
+    val startPadding = if (accent != null) ACCENT_BAR_WIDTH + CARD_PADDING else CARD_PADDING
+    // An upright video's card hugs its frame, the text wrapping in it, rather than leaving empty space beside it
+    val portraitHeight = portraitVideoHeight(LocalConfiguration.current.screenHeightDp.dp)
+    val width = if (preview.video?.isPortrait == true && layout == LinkPreviewLayout.LargeImage) {
+        Modifier.width(portraitHeight * PORTRAIT_VIDEO_ASPECT_RATIO + startPadding + CARD_PADDING)
+    } else {
+        Modifier.fillMaxWidth()
+    }
     Column(
         modifier = modifier
             .widthIn(max = LINK_PREVIEW_CARD_MAX_WIDTH)
-            .fillMaxWidth()
+            .then(width)
             .clip(CARD_SHAPE)
             .background(linkCardSurface)
             .border(1.dp, linkCardBorder, CARD_SHAPE)
@@ -96,7 +119,7 @@ fun LinkPreviewCard(
                 }
             )
             .clickable(onClick = onOpen)
-            .padding(start = if (accent != null) ACCENT_BAR_WIDTH + 12.dp else 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
+            .padding(start = startPadding, end = CARD_PADDING, top = 10.dp, bottom = 12.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LinkPreviewText(preview = preview, modifier = Modifier.weight(1f))
@@ -125,7 +148,7 @@ fun LinkPreviewCard(
         }
         if (layout == LinkPreviewLayout.LargeImage) {
             Spacer(Modifier.height(10.dp))
-            LargePicture(preview = preview, onPlay = onPlay, image = image)
+            LargePicture(preview = preview, onPlay = onPlay, onFullScreen = onFullScreen, portraitHeight = portraitHeight, image = image)
         }
     }
 }
@@ -167,12 +190,14 @@ private fun LinkPreviewText(preview: LinkPreview, modifier: Modifier = Modifier)
 private fun LargePicture(
     preview: LinkPreview,
     onPlay: (() -> Unit)?,
+    onFullScreen: (() -> Unit)?,
+    portraitHeight: Dp,
     image: @Composable (LinkPreviewImage, Modifier) -> Unit,
 ) {
     val picture = preview.image
     val isPortrait = preview.video?.isPortrait == true
     // An upright frame is at the card's start, rather than across it with the clip in a narrow band in its middle
-    val frame = if (isPortrait) Modifier.height(PORTRAIT_VIDEO_HEIGHT) else Modifier.fillMaxWidth()
+    val frame = if (isPortrait) Modifier.height(portraitHeight) else Modifier.fillMaxWidth()
     Box(
         modifier = frame
             .aspectRatio(pictureAspectRatio(preview), matchHeightConstraintsFirst = isPortrait)
@@ -198,6 +223,26 @@ private fun LargePicture(
                     contentDescription = stringResource(R.string.screen_room_link_preview_play),
                     tint = Color.White,
                     modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        // In the frame's corner: the video played over the whole screen at once
+        if (preview.video != null && onFullScreen != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .minimumInteractiveComponentSize()
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .clickable(onClick = onFullScreen),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CompoundIcons.Expand(),
+                    contentDescription = stringResource(R.string.screen_room_link_preview_full_screen),
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }

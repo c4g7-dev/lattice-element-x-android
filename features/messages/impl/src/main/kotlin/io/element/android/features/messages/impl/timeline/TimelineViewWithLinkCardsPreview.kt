@@ -39,7 +39,7 @@ private object BundledTimelineLinkPreviews : TimelineLinkPreviews {
     override fun cached(link: TimelineItemLinkPreview, settings: LinkPreviewSettings) = link.bundled
     override suspend fun load(link: TimelineItemLinkPreview, settings: LinkPreviewSettings) = link.bundled
     override fun hide(eventId: EventId) = Unit
-    override fun play(video: VideoEmbed, title: String?, eventId: EventId?) = Unit
+    override fun play(video: VideoEmbed, title: String?, eventId: EventId?, isFullScreen: Boolean) = Unit
 }
 
 /**

@@ -55,7 +55,8 @@ data class MiniPlayerPlayback(
  * Lattice: the mini player's window: the video, and under it its bar: play or pause, "Back to the message", full
  * screen and close. Over the whole screen, the bar is at the top, with the video's title, and the video fills the rest.
  *
- * The video is always drawn at the same place, so that it keeps playing when the window grows to the whole screen.
+ * The video is always drawn at the same place, so that it keeps playing when the window grows to the whole screen. In
+ * the small window, the video's width over its height is `videoAspectRatio`: 16:9, or 9:16 for an upright video.
  */
 @Composable
 fun MiniPlayerView(
@@ -66,6 +67,7 @@ fun MiniPlayerView(
     onFullScreenChange: (Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    videoAspectRatio: Float = 16f / 9f,
     video: @Composable (Modifier) -> Unit,
 ) {
     val shape = if (isFullScreen) RectangleShape else RoundedCornerShape(12.dp)
@@ -85,7 +87,7 @@ fun MiniPlayerView(
                 } else {
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
+                        .aspectRatio(videoAspectRatio)
                 }
                     .background(Color.Black)
             ) {
@@ -234,6 +236,24 @@ internal fun MiniPlayerViewEmbedPreview() = ElementPreview {
             onFullScreenChange = {},
             onClose = {},
             modifier = Modifier.width(240.dp),
+            video = { PreviewVideo(it) },
+        )
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun MiniPlayerViewUprightPreview() = ElementPreview {
+    Box(modifier = Modifier.padding(16.dp)) {
+        MiniPlayerView(
+            title = "Three knots every sailor should know",
+            isFullScreen = false,
+            playback = null,
+            onOpenMessage = {},
+            onFullScreenChange = {},
+            onClose = {},
+            modifier = Modifier.width(152.dp),
+            videoAspectRatio = 9f / 16f,
             video = { PreviewVideo(it) },
         )
     }

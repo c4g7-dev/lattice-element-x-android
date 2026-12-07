@@ -39,8 +39,8 @@ interface TimelineLinkPreviews {
     /** Hides the cards of one of the user's own messages. */
     fun hide(eventId: EventId)
 
-    /** Plays a video of a card in the mini player. */
-    fun play(video: VideoEmbed, title: String?, eventId: EventId?)
+    /** Plays a video of a card in the mini player: in its window, or [isFullScreen] over the whole screen. */
+    fun play(video: VideoEmbed, title: String?, eventId: EventId?, isFullScreen: Boolean = false)
 }
 
 val LocalTimelineLinkPreviews = staticCompositionLocalOf<TimelineLinkPreviews?> { null }
@@ -75,14 +75,15 @@ class DefaultTimelineLinkPreviews(
 
     override fun hide(eventId: EventId) = repository.hide(eventId)
 
-    override fun play(video: VideoEmbed, title: String?, eventId: EventId?) {
+    override fun play(video: VideoEmbed, title: String?, eventId: EventId?, isFullScreen: Boolean) {
         miniPlayer.play(
             MiniPlayerVideo(
                 source = MiniPlayerSource.Embed(video),
                 title = title,
                 roomId = room.roomId,
                 eventId = eventId,
-            )
+            ),
+            isFullScreen = isFullScreen,
         )
     }
 }

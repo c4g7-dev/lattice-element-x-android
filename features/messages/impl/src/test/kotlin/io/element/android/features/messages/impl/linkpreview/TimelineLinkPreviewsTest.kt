@@ -108,6 +108,18 @@ class TimelineLinkPreviewsTest {
         assertThat(played.roomId).isEqualTo(A_ROOM_ID)
         assertThat(played.eventId).isEqualTo(AN_EVENT_ID)
         assertThat(miniPlayer.state.value).isInstanceOf(MiniPlayerState.Playing::class.java)
+        assertThat((miniPlayer.state.value as MiniPlayerState.Playing).isFullScreen).isFalse()
+    }
+
+    @Test
+    fun `a card's full screen button plays its video over the whole screen at once`() = runTest {
+        val miniPlayer = FakeMiniPlayer()
+        val previews = createPreviews(FakeMatrixClient(), isEncrypted = false, miniPlayer = miniPlayer)
+        val short = VideoEmbed.YouTube("aBc_12-xYz9", 0, isShort = true)
+        previews.play(short, "Three knots", AN_EVENT_ID, isFullScreen = true)
+        val playing = miniPlayer.state.value as MiniPlayerState.Playing
+        assertThat(playing.isFullScreen).isTrue()
+        assertThat(playing.video.isPortrait).isTrue()
     }
 
     private fun TestScope.createPreviews(

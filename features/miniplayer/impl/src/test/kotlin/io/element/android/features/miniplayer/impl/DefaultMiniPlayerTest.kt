@@ -50,6 +50,23 @@ class DefaultMiniPlayerTest {
     }
 
     @Test
+    fun `a video can start over the whole screen, from its card's full screen button`() = runTest {
+        val miniPlayer = createMiniPlayer()
+        miniPlayer.play(aVideo, isFullScreen = true)
+        assertThat(miniPlayer.state.value).isEqualTo(MiniPlayerState.Playing(aVideo, isFullScreen = true))
+        miniPlayer.setFullScreen(false)
+        assertThat(miniPlayer.state.value).isEqualTo(MiniPlayerState.Playing(aVideo, isFullScreen = false))
+    }
+
+    @Test
+    fun `a Short is upright, other videos are not`() {
+        val short = aVideo.copy(source = MiniPlayerSource.Embed(VideoEmbed.YouTube("aBc_12-xYz9", 0, isShort = true)))
+        assertThat(short.isPortrait).isTrue()
+        assertThat(aVideo.isPortrait).isFalse()
+        assertThat(anotherVideo.isPortrait).isFalse()
+    }
+
+    @Test
     fun `full screen and back, and close`() = runTest {
         val miniPlayer = createMiniPlayer()
         miniPlayer.setFullScreen(true)

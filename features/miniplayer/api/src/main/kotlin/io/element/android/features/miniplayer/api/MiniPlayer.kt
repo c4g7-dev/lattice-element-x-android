@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 interface MiniPlayer {
     val state: StateFlow<MiniPlayerState>
 
-    /** Plays [video], in place of the one that played. */
-    fun play(video: MiniPlayerVideo)
+    /** Plays [video], in place of the one that played: in the small window, or [isFullScreen] over the whole screen. */
+    fun play(video: MiniPlayerVideo, isFullScreen: Boolean = false)
 
     /** Shows the video over the whole screen, or back in the small window. */
     fun setFullScreen(isFullScreen: Boolean)
@@ -53,7 +53,10 @@ data class MiniPlayerVideo(
     val title: String?,
     val roomId: RoomId,
     val eventId: EventId?,
-)
+) {
+    /** Whether it is made to be watched upright (YouTube's Shorts): the window is upright too. */
+    val isPortrait: Boolean get() = (source as? MiniPlayerSource.Embed)?.embed?.isPortrait == true
+}
 
 sealed interface MiniPlayerSource {
     /** A video from a link: an embedded site's player, or a file on the web. */
