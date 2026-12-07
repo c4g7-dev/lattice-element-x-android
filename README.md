@@ -180,7 +180,7 @@ What differs from upstream Element X Android:
   `apps/desktop/intercom/gen-sounds.py` of the web fork, no recording and taken from no other product.
 - The version is `<Element X version>-lattice.<n>` with the same `<n>` as the desktop release of the round
   (`INTERCOM_REVISION` in `plugins/src/main/kotlin/Versions.kt`, 1 to 79), and the version code adds `<n>` after
-  the ABI digit: 2026110141 for 26.11.1-lattice.21. Up to 26.11.1-intercom.20 the word was `intercom`
+  the ABI digit: 2026110142 for 26.11.1-lattice.22. Up to 26.11.1-intercom.20 the word was `intercom`
   (`VERSION_LABEL`); the label is not in the version code. Those versions read `-intercom.` alone and find each
   release through its bridge, the same APK under the tag `android-v<Element X version>-intercom.<n>` of the same
   revision. The updater reads both labels and puts a release above its bridge (`InterComVersion`).
