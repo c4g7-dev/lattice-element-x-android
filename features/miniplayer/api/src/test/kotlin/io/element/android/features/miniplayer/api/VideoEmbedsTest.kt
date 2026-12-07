@@ -20,7 +20,6 @@ class VideoEmbedsTest {
             "https://www.youtube.com/watch?v=$id",
             "https://m.youtube.com/watch?v=$id",
             "https://www.youtube.com/watch?feature=share&v=$id",
-            "https://www.youtube.com/shorts/$id",
             "https://www.youtube.com/live/$id",
             "https://www.youtube.com/embed/$id",
             "https://youtu.be/$id",
@@ -29,6 +28,25 @@ class VideoEmbedsTest {
         ).forEach { url ->
             assertThat(VideoEmbeds.parse(url)).isEqualTo(VideoEmbed.YouTube(videoId = id, startSeconds = 0))
         }
+    }
+
+    @Test
+    fun `a Short plays upright`() {
+        listOf(
+            "https://www.youtube.com/shorts/$id",
+            "https://youtube.com/shorts/$id/",
+            "https://m.youtube.com/shorts/$id?feature=share",
+        ).forEach { url ->
+            val embed = VideoEmbeds.parse(url)
+            assertThat(embed).isEqualTo(VideoEmbed.YouTube(videoId = id, startSeconds = 0, isShort = true))
+            assertThat(embed?.isPortrait).isTrue()
+            // The same player as any video's
+            assertThat(embed?.playerUrl).isEqualTo(VideoEmbed.YouTube(id, 0).playerUrl)
+        }
+        listOf("https://www.youtube.com/watch?v=$id", "https://youtu.be/$id", "https://www.youtube.com/live/$id").forEach { url ->
+            assertThat(VideoEmbeds.parse(url)?.isPortrait).isFalse()
+        }
+        assertThat(VideoEmbed.Vimeo("76979871", null).isPortrait).isFalse()
     }
 
     @Test

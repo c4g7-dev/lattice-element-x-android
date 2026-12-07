@@ -31,7 +31,10 @@ object LinkPreviewParser {
     private const val MAX_DESCRIPTION_LENGTH = 1000
     private val colorPattern = Regex("#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 
-    /** The homeserver's preview of [url], from the Open Graph fields it returned, or null if there is nothing to show. */
+    /**
+     * The homeserver's preview of [url], from the Open Graph fields it returned, or null if there is nothing to show: no
+     * field, or only what a plain link says ([GenericLinkPreviews]).
+     */
     fun fromOpenGraph(url: String, json: String): LinkPreview? {
         val fields = parseObject(json) ?: return null
         return fromFields(url, fields)
@@ -63,7 +66,7 @@ object LinkPreviewParser {
             themeColor = (fields.string("theme-color") ?: fields.string("og:theme-color"))?.let(::parseColor),
             video = VideoEmbeds.parse(url) ?: ogVideo?.let(VideoEmbeds::parseVideoFile),
         )
-        return preview.takeIf { it.hasContent }
+        return preview.takeIf { it.hasContent && !GenericLinkPreviews.isGeneric(it) }
     }
 
     private fun imageOf(fields: JsonObject): LinkPreviewImage? {

@@ -160,4 +160,56 @@ class LinkPreviewParserTest {
         assertThat(aLinkPreview(url = "https://www.example.org/a", siteName = null).displaySiteName).isEqualTo("example.org")
         assertThat(aLinkPreview(url = "https://docs.example.org/a", siteName = " ").displaySiteName).isEqualTo("docs.example.org")
     }
+
+    @Test
+    fun `a page that says nothing a plain link does not gives no card`() {
+        // What Synapse's own parser makes of TikTok's page for its robot, for a short link and a full one alike
+        val tiktok = """{"og:title":"TikTok - Make Your Day","og:description":null}"""
+        assertThat(LinkPreviewParser.fromOpenGraph("https://vm.tiktok.com/ZTabc1234/", tiktok)).isNull()
+        assertThat(LinkPreviewParser.fromOpenGraph("https://www.tiktok.com/@harbourclips/video/7300000000000000001", tiktok)).isNull()
+        // Instagram's login page: its name and its logo
+        val instagramLogin = """{"og:title":"Instagram","og:image":"mxc://example.org/logo","og:image:width":160,"og:image:height":160}"""
+        assertThat(LinkPreviewParser.fromOpenGraph("https://www.instagram.com/reel/Cabc123xyz/", instagramLogin)).isNull()
+        // Nor is such a preview bundled in a message
+        val event = """
+            {"content":{"body":"x","com.beeper.linkpreviews":[{"matched_url":"https://vm.tiktok.com/ZTabc1234/","og:title":"TikTok - Make Your Day"}]}}
+        """.trimIndent()
+        assertThat(LinkPreviewParser.bundledIn(event)).isEmpty()
+    }
+
+    @Test
+    fun `a page that says something keeps its card`() {
+        val post = LinkPreviewParser.fromOpenGraph(
+            "https://www.instagram.com/p/Cabc123xyz/",
+            """
+                {"og:site_name":"Instagram","og:title":"Harbour Clips on Instagram: \"Lights on the quay tonight\"",
+                "og:description":"120 likes, 4 comments - harbourclips on December 1, 2026: \"Lights on the quay tonight\"",
+                "og:image":"mxc://example.org/post","og:image:width":1080,"og:image:height":1350}
+            """.trimIndent(),
+        )
+        assertThat(post?.title).isEqualTo("Harbour Clips on Instagram: \"Lights on the quay tonight\"")
+        val article = LinkPreviewParser.fromOpenGraph(
+            "https://news.example.org/harbour-lights",
+            """{"og:site_name":"Harbour News","og:title":"The harbour's new lights go on this weekend"}""",
+        )
+        assertThat(article?.title).isEqualTo("The harbour's new lights go on this weekend")
+        // A site with only a picture: the picture, under the host
+        val picture = LinkPreviewParser.fromOpenGraph(
+            "https://photos.example.org/p/1",
+            """{"og:image":"mxc://example.org/photo","og:image:width":1200,"og:image:height":800}""",
+        )
+        assertThat(picture?.layout).isEqualTo(LinkPreviewLayout.LargeImage)
+        assertThat(picture?.siteLabel).isEqualTo("photos.example.org")
+    }
+
+    @Test
+    fun `what the card shows - the site's name unless it repeats the title, no description on a video site's card`() {
+        assertThat(aLinkPreview(siteName = "Example News").siteLabel).isEqualTo("Example News")
+        assertThat(aLinkPreview(siteName = "Instagram", title = "Instagram").siteLabel).isNull()
+        assertThat(aLinkPreview(video = VideoEmbed.YouTube("aBc_12-xYz9", 0)).cardDescription).isNull()
+        assertThat(aLinkPreview(video = VideoEmbed.Vimeo("76979871", null)).cardDescription).isNull()
+        val file = aLinkPreview(video = VideoEmbed.File("https://cdn.example.org/clip.webm"))
+        assertThat(file.cardDescription).isEqualTo(file.description)
+        assertThat(aLinkPreview(title = "Same words", description = "Same words").cardDescription).isNull()
+    }
 }
