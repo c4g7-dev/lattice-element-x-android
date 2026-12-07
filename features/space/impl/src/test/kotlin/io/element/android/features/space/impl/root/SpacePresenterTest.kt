@@ -804,7 +804,8 @@ class SpacePresenterTest {
         ),
         acceptDeclineInvitePresenter: Presenter<AcceptDeclineInviteState> = Presenter { anAcceptDeclineInviteState() },
         spaceService: FakeSpaceService = FakeSpaceService(),
-        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        // Voice channels are on by default; the tests that are not about them count their states without them.
+        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.VoiceChannels.key to false)),
         elementCallEntryPoint: FakeElementCallEntryPoint = FakeElementCallEntryPoint(),
         voiceChannelsSource: VoiceChannelsSource = VoiceChannelsSource { flowOf(VoiceChannelsState.Disabled) },
         welcomePresenter: Presenter<SpaceWelcomeState> = Presenter { aSpaceWelcomeState(welcome = null) },
