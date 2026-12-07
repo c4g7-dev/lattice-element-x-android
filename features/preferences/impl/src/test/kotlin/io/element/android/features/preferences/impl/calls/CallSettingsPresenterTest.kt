@@ -11,13 +11,16 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.call.api.ElementCallAloneTimeout
 import io.element.android.call.api.ElementCallPreferences
 import io.element.android.call.api.ElementCallStageLayout
+import io.element.android.call.api.ElementCallVoiceInput
 import io.element.android.call.api.ElementCallVoiceSettings
 import io.element.android.call.api.rtc.MatrixRtcCameraResolution
+import io.element.android.call.api.rtc.MatrixRtcVoiceMeter
 import io.element.android.features.callnative.api.NativeCallSettings
 import io.element.android.features.callnative.api.NativeCallSettingsChange
 import io.element.android.features.callnative.api.NativeCallSettingsState
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.test
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -73,6 +76,7 @@ class CallPreferencesPresenterTest {
                     stageLayout = ElementCallStageLayout.EQUAL_GRID,
                     aloneTimeout = ElementCallAloneTimeout.TEN_MINUTES,
                     cameraResolution = MatrixRtcCameraResolution.FULL_HD_1080P,
+                    voiceInput = ElementCallVoiceInput.DEFAULT,
                 )
             )
             state.eventSink(CallSettingsEvent.SetStageLayout(ElementCallStageLayout.AUTOMATIC))
@@ -107,5 +111,17 @@ internal class FakeNativeCallSettings(state: NativeCallSettingsState?) : NativeC
 
     override fun change(change: NativeCallSettingsChange) {
         changes += change
+    }
+
+    /** Lattice: what the level meter reads, set by a test. */
+    val voiceMeterReadings = MutableStateFlow<MatrixRtcVoiceMeter?>(null)
+
+    /** Lattice: how many times a meter was asked for. */
+    var voiceMeterRequests = 0
+        private set
+
+    override fun voiceMeter(): Flow<MatrixRtcVoiceMeter?> {
+        voiceMeterRequests++
+        return voiceMeterReadings
     }
 }

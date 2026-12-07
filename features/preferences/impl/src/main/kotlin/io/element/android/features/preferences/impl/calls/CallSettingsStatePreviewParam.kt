@@ -9,7 +9,9 @@ package io.element.android.features.preferences.impl.calls
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.call.api.ElementCallAloneTimeout
+import io.element.android.call.api.ElementCallInputMode
 import io.element.android.call.api.ElementCallStageLayout
+import io.element.android.call.api.ElementCallVoiceInput
 import io.element.android.call.api.rtc.MatrixRtcCameraResolution
 
 open class CallSettingsStatePreviewParam : PreviewParameterProvider<CallSettingsState> {
@@ -31,6 +33,7 @@ open class PreferencesCallSettingsStatePreviewParam : PreviewParameterProvider<C
                     stageLayout = ElementCallStageLayout.EQUAL_GRID,
                     aloneTimeout = ElementCallAloneTimeout.NEVER,
                     cameraResolution = MatrixRtcCameraResolution.FULL_HD_1080P,
+                    voiceInput = ElementCallVoiceInput.DEFAULT.copy(mode = ElementCallInputMode.PUSH_TO_TALK),
                 ),
             ),
             aCallSettingsState(preferences = aCallPreferencesState(aloneTimeout = null)),
@@ -41,10 +44,12 @@ fun aCallPreferencesState(
     stageLayout: ElementCallStageLayout = ElementCallStageLayout.AUTOMATIC,
     aloneTimeout: ElementCallAloneTimeout? = ElementCallAloneTimeout.FIVE_MINUTES,
     cameraResolution: MatrixRtcCameraResolution = MatrixRtcCameraResolution.HD_720P,
+    voiceInput: ElementCallVoiceInput = ElementCallVoiceInput.DEFAULT,
 ) = CallPreferencesState(
     stageLayout = stageLayout,
     aloneTimeout = aloneTimeout,
     cameraResolution = cameraResolution,
+    voiceInput = voiceInput,
 )
 
 fun aCallSettingsState(

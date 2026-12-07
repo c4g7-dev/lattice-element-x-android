@@ -9,10 +9,14 @@ package io.element.android.features.callnative.impl
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.call.api.ElementCallAloneTimeout
+import io.element.android.call.api.ElementCallInputMode
 import io.element.android.call.api.ElementCallPreferences
+import io.element.android.call.api.ElementCallPushToTalkKey
 import io.element.android.call.api.ElementCallStageLayout
+import io.element.android.call.api.ElementCallVoiceInput
 import io.element.android.call.api.ElementCallVoiceSettings
 import io.element.android.call.api.rtc.MatrixRtcCameraResolution
+import io.element.android.call.api.rtc.MatrixRtcVoiceMeter
 import io.element.android.call.test.FakeElementCallController
 import io.element.android.features.callnative.api.NativeCallSettingsChange
 import io.element.android.features.callnative.api.NativeCallSettingsState
@@ -80,6 +84,37 @@ class DefaultNativeCallSettingsTest {
         assertThat(controller.preferences.value.stageLayout).isEqualTo(ElementCallStageLayout.EQUAL_GRID)
         assertThat(controller.preferences.value.aloneTimeout).isEqualTo(ElementCallAloneTimeout.NEVER)
         assertThat(controller.preferences.value.cameraResolution).isEqualTo(MatrixRtcCameraResolution.FULL_HD_1080P)
+    }
+
+    @Test
+    fun `Lattice - the voice settings are changed through the controller, and read with the preferences`() = runTest {
+        val controller = FakeElementCallController()
+        val settings = settings(FakeElementCallControllers(controller))
+        val pushToTalk = ElementCallVoiceInput.DEFAULT.copy(mode = ElementCallInputMode.PUSH_TO_TALK, pushToTalkKey = ElementCallPushToTalkKey.VOLUME_UP)
+
+        settings.change(NativeCallSettingsChange.VoiceInput(pushToTalk))
+        runCurrent()
+
+        assertThat(controller.preferences.value.voiceInput).isEqualTo(pushToTalk)
+        assertThat(settings.state.first()?.preferences?.voiceInput).isEqualTo(pushToTalk)
+    }
+
+    @Test
+    fun `Lattice - the level meter is the controller's, read while collected`() = runTest {
+        val controller = FakeElementCallController()
+        val settings = settings(FakeElementCallControllers(controller))
+        val reading = MatrixRtcVoiceMeter(levelDb = -32f, isOpen = true, thresholdDb = -46f, noiseFloorDb = -60f)
+        controller.voiceMeterReadings.value = reading
+
+        assertThat(settings.voiceMeter().first()).isEqualTo(reading)
+        assertThat(controller.voiceMeterCollectors).isEqualTo(0)
+    }
+
+    @Test
+    fun `Lattice - with native calls off there is no meter, and nothing listens`() = runTest {
+        val controllers = FakeElementCallControllers(FakeElementCallController())
+        assertThat(settings(controllers, isNativeCallEnabled = false).voiceMeter().first()).isNull()
+        assertThat(controllers.requestedSessions).isEmpty()
     }
 
     private fun TestScope.settings(controllers: FakeElementCallControllers, isNativeCallEnabled: Boolean = true) = DefaultNativeCallSettings(

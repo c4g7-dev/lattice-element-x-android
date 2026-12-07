@@ -9,6 +9,7 @@ package io.element.android.features.preferences.impl.calls
 
 import io.element.android.call.api.ElementCallAloneTimeout
 import io.element.android.call.api.ElementCallStageLayout
+import io.element.android.call.api.ElementCallVoiceInput
 import io.element.android.call.api.rtc.MatrixRtcCameraResolution
 
 /** Lattice: the user's own call settings in the app's settings. */
@@ -26,6 +27,8 @@ data class CallPreferencesState(
     /** Null where the app does not leave calls for the user at all. */
     val aloneTimeout: ElementCallAloneTimeout?,
     val cameraResolution: MatrixRtcCameraResolution,
+    /** Lattice: what the Voice row says: voice activity or push to talk. */
+    val voiceInput: ElementCallVoiceInput,
 )
 
 data class CallVoiceState(

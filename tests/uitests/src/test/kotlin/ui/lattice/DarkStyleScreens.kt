@@ -80,6 +80,7 @@ internal fun PreferencesRootInDarkStylePreview() = ElementPreview(theme = Theme.
         onOpenChatSettings = {},
         onOpenLocationSettings = {},
         onOpenLabs = {},
+        onOpenCallVoiceSettings = {},
         onEditProfileClick = {},
         onSecureBackupClick = {},
         onManageAccountClick = {},

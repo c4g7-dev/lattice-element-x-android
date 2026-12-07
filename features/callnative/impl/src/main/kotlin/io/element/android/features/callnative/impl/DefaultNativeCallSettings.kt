@@ -9,6 +9,7 @@ package io.element.android.features.callnative.impl
 
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.call.api.ElementCallController
+import io.element.android.call.api.rtc.MatrixRtcVoiceMeter
 import io.element.android.features.callnative.api.NativeCallSettings
 import io.element.android.features.callnative.api.NativeCallSettingsChange
 import io.element.android.features.callnative.api.NativeCallSettingsState
@@ -61,9 +62,19 @@ class DefaultNativeCallSettings(
                 is NativeCallSettingsChange.AloneTimeout -> controller.setAloneTimeout(change.timeout)
                 is NativeCallSettingsChange.StageLayout -> controller.setStageLayout(change.layout)
                 is NativeCallSettingsChange.CameraResolution -> controller.setCameraResolution(change.resolution)
+                is NativeCallSettingsChange.VoiceInput -> controller.setVoiceInput(change.input)
             }
         }
     }
+
+    override fun voiceMeter(): Flow<MatrixRtcVoiceMeter?> = featureFlagService.isFeatureEnabledFlow(FeatureFlags.NativeCall)
+        .flatMapLatest { isEnabled ->
+            if (isEnabled) {
+                flow { emit(controllers.getOrBuild(client.sessionId)) }.flatMapLatest { controller -> controller?.voiceMeter() ?: flowOf(null) }
+            } else {
+                flowOf(null)
+            }
+        }
 
     private fun ElementCallController.settings(): Flow<NativeCallSettingsState> =
         combine(voiceSettings, preferences) { voice, preferences -> NativeCallSettingsState(voice = voice, preferences = preferences) }
