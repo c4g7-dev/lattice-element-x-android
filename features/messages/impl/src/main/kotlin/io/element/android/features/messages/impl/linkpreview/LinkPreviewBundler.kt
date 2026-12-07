@@ -16,6 +16,9 @@ import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.mediaupload.api.EncryptedAttachment
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -32,13 +35,26 @@ import timber.log.Timber
 /**
  * Lattice: the previews of a message's links, sent with it (MSC4095), so that its readers see them without their
  * servers learning the links, as the desktop app does.
+ *
+ * They are made while the message is written ([prepare]), and a message is sent at once with those that are ready
+ * ([readyBundleFor]): it never waits for them, so it is in the timeline as soon as it is sent. The SDK's send queue
+ * cannot hold a message back, nor add to one it holds, so a preview that comes later cannot go with it; its readers'
+ * apps then look the link up themselves where their rules allow it (an unencrypted room), and an encrypted room shows
+ * no card for it.
  */
-fun interface LinkPreviewBundler {
+interface LinkPreviewBundler {
     /**
-     * The extra content to send with a message: its links' previews, as `com.beeper.linkpreviews`, made through the
-     * user's homeserver; in an encrypted room their pictures are encrypted. Null when there are none to send.
+     * Makes the previews of the links in a message being written, through the user's homeserver; in an encrypted room
+     * also their pictures, encrypted and uploaded. What is made is kept for [readyBundleFor].
      */
-    suspend fun bundleFor(body: String, htmlBody: String?, isEncrypted: Boolean): String?
+    suspend fun prepare(body: String, htmlBody: String?, isEncrypted: Boolean)
+
+    /**
+     * The extra content to send with a message now: the previews of its links that are ready, as
+     * `com.beeper.linkpreviews`; a link whose preview is not in yet is named alone (`matched_url`), so that the readers'
+     * apps may look it up by their own rules. Null when none is ready. Never waits.
+     */
+    fun readyBundleFor(body: String, htmlBody: String?, isEncrypted: Boolean): String?
 }
 
 @ContributesBinding(SessionScope::class)
@@ -47,19 +63,65 @@ class DefaultLinkPreviewBundler(
     private val repository: LinkPreviewRepository,
     private val dispatchers: CoroutineDispatchers,
 ) : LinkPreviewBundler {
-    override suspend fun bundleFor(body: String, htmlBody: String?, isEncrypted: Boolean): String? {
-        if (!repository.settings.filterNotNull().first().sendPreviews) return null
+    /**
+     * The encrypted copies of previews' pictures made for this composer's room, by the homeserver's picture; null for
+     * one too large to be sent. One that could not be loaded or uploaded is tried again as the message changes.
+     */
+    private val encryptedPictures = mutableMapOf<String, Picture?>()
+
+    override suspend fun prepare(body: String, htmlBody: String?, isEncrypted: Boolean) {
+        if (!repository.settings.filterNotNull().first().sendPreviews) return
+        val urls = LinkPreviewUrls.extract(body, htmlBody?.let(Jsoup::parse))
+        coroutineScope {
+            urls.map { url ->
+                async {
+                    val image = repository.fetch(url)?.image
+                    if (isEncrypted && image != null && !encryptedPictureKnown(image)) {
+                        val knownSize = image.size ?: 0
+                        val tooLarge = knownSize > MAX_ENCRYPTED_PICTURE_SIZE
+                        val picture = if (tooLarge) null else encryptedPicture(image)
+                        if (picture != null || tooLarge) {
+                            synchronized(encryptedPictures) { encryptedPictures[image.source.safeUrl] = picture }
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    override fun readyBundleFor(body: String, htmlBody: String?, isEncrypted: Boolean): String? {
+        if (repository.settings.value?.sendPreviews != true) return null
         val urls = LinkPreviewUrls.extract(body, htmlBody?.let(Jsoup::parse))
         if (urls.isEmpty()) return null
-        val entries = urls.mapNotNull { url -> repository.fetch(url)?.let { entryFor(it, isEncrypted) } }
-        if (entries.isEmpty()) return null
+        var ready = false
+        val entries = urls.mapNotNull { url ->
+            when {
+                // Not looked up yet: named alone
+                !repository.isKnown(url) -> buildJsonObject { put(MATCHED_URL, url) }
+                // The homeserver has none: left out, as before
+                else -> repository.cached(url)?.let { preview ->
+                    ready = true
+                    entryFor(preview, readyPicture(preview.image, isEncrypted))
+                }
+            }
+        }
+        if (!ready) return null
         return buildJsonObject {
             putJsonArray(BUNDLE_FIELD) { entries.forEach(::add) }
         }.toString()
     }
 
-    private suspend fun entryFor(preview: LinkPreview, isEncrypted: Boolean): JsonObject {
-        val picture = preview.image?.let { picture(it, isEncrypted) }
+    private fun encryptedPictureKnown(image: LinkPreviewImage): Boolean =
+        synchronized(encryptedPictures) { encryptedPictures.containsKey(image.source.safeUrl) }
+
+    /** The picture as the message can carry it now: as it is, unencrypted; in an encrypted room its copy, if made. */
+    private fun readyPicture(image: LinkPreviewImage?, isEncrypted: Boolean): Picture? = when {
+        image == null -> null
+        !isEncrypted -> Picture(image.source.safeUrl, encryption = null, size = image.size)
+        else -> synchronized(encryptedPictures) { encryptedPictures[image.source.safeUrl] }
+    }
+
+    private fun entryFor(preview: LinkPreview, picture: Picture?): JsonObject {
         return buildJsonObject {
             put(MATCHED_URL, preview.url)
             preview.siteName?.let { put("og:site_name", it) }
@@ -83,13 +145,10 @@ class DefaultLinkPreviewBundler(
     private class Picture(val url: String, val encryption: EncryptedAttachment?, val size: Long?)
 
     /**
-     * The homeserver's picture as it is, in an unencrypted room. In an encrypted room, it is downloaded, encrypted with
-     * a key of its own, and uploaded again; without it the preview goes without a picture.
+     * For an encrypted room: the homeserver's picture, downloaded, encrypted with a key of its own and uploaded again;
+     * without it the preview goes without a picture.
      */
-    private suspend fun picture(image: LinkPreviewImage, isEncrypted: Boolean): Picture? {
-        if (!isEncrypted) return Picture(image.source.safeUrl, encryption = null, size = image.size)
-        val knownSize = image.size ?: 0
-        if (knownSize > MAX_ENCRYPTED_PICTURE_SIZE) return null
+    private suspend fun encryptedPicture(image: LinkPreviewImage): Picture? {
         val plain = matrixClient.matrixMediaLoader.loadMediaContent(image.source)
             .onFailure { Timber.w(it, "The preview's picture could not be loaded") }
             .getOrNull()

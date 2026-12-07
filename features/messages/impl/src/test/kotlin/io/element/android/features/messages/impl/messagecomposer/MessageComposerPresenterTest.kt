@@ -28,7 +28,10 @@ import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
+import io.element.android.features.messages.impl.linkpreview.DefaultLinkPreviewBundler
+import io.element.android.features.messages.impl.linkpreview.FakeLinkPreviewBundler
 import io.element.android.features.messages.impl.linkpreview.LinkPreviewBundler
+import io.element.android.features.messages.impl.linkpreview.LinkPreviewRepository
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
@@ -84,6 +87,7 @@ import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.A_USER_ID_3
 import io.element.android.libraries.matrix.test.A_USER_ID_4
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkBuilder
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
@@ -142,9 +146,9 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -152,6 +156,7 @@ import org.junit.Rule
 import org.junit.Test
 import uniffi.wysiwyg_composer.MentionsState
 import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 
 class MessageComposerPresenterTest : RobolectricTest() {
     @get:Rule
@@ -2139,51 +2144,116 @@ class MessageComposerPresenterTest : RobolectricTest() {
     )
 
     @Test
-    fun `present - a message with a link is sent with its previews`() = runTest {
-        val bundle = """{"com.beeper.linkpreviews":[{"matched_url":"https://example.org/","og:title":"Example"}]}"""
-        val sentWithPreviews = lambdaRecorder<String, String?, List<IntentionalMention>, String, Result<Unit>> { _, _, _, _ -> Result.success(Unit) }
+    fun `present - a message with a link is in the timeline at once, while its preview is still being made`() = runTest {
+        val sent = lambdaRecorder<String, String?, List<IntentionalMention>, MsgType, Boolean, Result<Unit>> { _, _, _, _, _ -> Result.success(Unit) }
         val timeline = FakeTimeline().apply {
-            sendMessageWithExtraContentLambda = sentWithPreviews
+            sendMessageLambda = sent
         }
-        val bundler = lambdaRecorder<String, String?, Boolean, String?> { _, _, _ -> bundle }
+        val previewMade = CompletableDeferred<Unit>()
+        var preparing = 0
         val presenter = createPresenter(
             isRichTextEditorEnabled = false,
             room = FakeJoinedRoom(liveTimeline = timeline, typingNoticeResult = { Result.success(Unit) }),
             slashCommandService = FakeSlashCommandService(parseResult = { _, _, _ -> SlashCommand.NotACommand }),
-            linkPreviewBundler = { body, html, isEncrypted -> bundler(body, html, isEncrypted) },
+            linkPreviewBundler = FakeLinkPreviewBundler(
+                prepareLambda = { _, _, _ ->
+                    preparing++
+                    // The homeserver takes its time
+                    previewMade.await()
+                },
+            ),
         )
         presenter.test {
             val initialState = awaitFirstItem()
             initialState.textEditorState.setMarkdown("Look: https://example.org/")
+            advanceTimeBy(LINK_PREVIEWS_PREPARE_DELAY + 1.milliseconds)
+            assertThat(preparing).isEqualTo(1)
             initialState.eventSink(MessageComposerEvent.SendMessage)
-            advanceUntilIdle()
-            bundler.assertions().isCalledOnce().with(value("Look: https://example.org/"), any(), any())
-            sentWithPreviews.assertions().isCalledOnce().with(value("Look: https://example.org/"), any(), any(), value(bundle))
+            // The fakes' calls take a millisecond each
+            advanceTimeBy(50.milliseconds)
+            // Sent while the preview is still being made
+            sent.assertions().isCalledOnce().with(value("Look: https://example.org/"), any(), any(), any(), any())
+            assertThat(previewMade.isCompleted).isFalse()
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `present - previews that take too long are left out, and the message is sent without them`() = runTest {
-        val sent = lambdaRecorder<String, String?, List<IntentionalMention>, MsgType, Boolean, Result<Unit>> { _, _, _, _, _ -> Result.success(Unit) }
+    fun `present - a message is sent at once with the previews made while it was written`() = runTest {
+        val sentWithPreviews = lambdaRecorder<String, String?, List<IntentionalMention>, String, Result<Unit>> { _, _, _, _ -> Result.success(Unit) }
         val timeline = FakeTimeline().apply {
-            sendMessageLambda = sent
+            sendMessageWithExtraContentLambda = sentWithPreviews
+        }
+        var asked = 0
+        val client = FakeMatrixClient().apply {
+            getUrlPreviewLambda = {
+                asked++
+                Result.success("""{"og:title":"A walk along the harbour","og:site_name":"Example News"}""")
+            }
         }
         val presenter = createPresenter(
             isRichTextEditorEnabled = false,
             room = FakeJoinedRoom(liveTimeline = timeline, typingNoticeResult = { Result.success(Unit) }),
             slashCommandService = FakeSlashCommandService(parseResult = { _, _, _ -> SlashCommand.NotACommand }),
-            linkPreviewBundler = { _, _, _ ->
-                delay(LINK_PREVIEWS_SEND_BUDGET * 2)
-                "{}"
-            },
+            linkPreviewBundler = DefaultLinkPreviewBundler(
+                matrixClient = client,
+                repository = LinkPreviewRepository(client, InMemorySessionPreferencesStore(), backgroundScope),
+                dispatchers = testCoroutineDispatchers(),
+            ),
         )
         presenter.test {
             val initialState = awaitFirstItem()
+            // Written in two steps: looked up once the text stays as it is
             initialState.textEditorState.setMarkdown("Look: https://example.org/")
+            advanceTimeBy(LINK_PREVIEWS_PREPARE_DELAY / 2)
+            initialState.textEditorState.setMarkdown("Look: https://example.org/a")
+            advanceTimeBy(LINK_PREVIEWS_PREPARE_DELAY + 1.milliseconds)
+            assertThat(asked).isEqualTo(1)
+
             initialState.eventSink(MessageComposerEvent.SendMessage)
-            advanceUntilIdle()
-            sent.assertions().isCalledOnce()
+            advanceTimeBy(50.milliseconds)
+            sentWithPreviews.assertions().isCalledOnce().with(
+                value("Look: https://example.org/a"),
+                any(),
+                any(),
+                value(
+                    """{"com.beeper.linkpreviews":[{"matched_url":"https://example.org/a",""" +
+                        """"og:site_name":"Example News","og:title":"A walk along the harbour"}]}"""
+                ),
+            )
+            // Nothing more was asked at sending
+            assertThat(asked).isEqualTo(1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a link sent before its preview was looked up goes without one, at once`() = runTest {
+        val sent = lambdaRecorder<String, String?, List<IntentionalMention>, MsgType, Boolean, Result<Unit>> { _, _, _, _, _ -> Result.success(Unit) }
+        val timeline = FakeTimeline().apply {
+            sendMessageLambda = sent
+        }
+        val client = FakeMatrixClient().apply {
+            getUrlPreviewLambda = { Result.success("""{"og:title":"A walk along the harbour"}""") }
+        }
+        val presenter = createPresenter(
+            isRichTextEditorEnabled = false,
+            room = FakeJoinedRoom(liveTimeline = timeline, typingNoticeResult = { Result.success(Unit) }),
+            slashCommandService = FakeSlashCommandService(parseResult = { _, _, _ -> SlashCommand.NotACommand }),
+            linkPreviewBundler = DefaultLinkPreviewBundler(
+                matrixClient = client,
+                repository = LinkPreviewRepository(client, InMemorySessionPreferencesStore(), backgroundScope),
+                dispatchers = testCoroutineDispatchers(),
+            ),
+        )
+        presenter.test {
+            val initialState = awaitFirstItem()
+            // Pasted and sent straight away
+            initialState.textEditorState.setMarkdown("Look: https://example.org/")
+            runCurrent()
+            initialState.eventSink(MessageComposerEvent.SendMessage)
+            advanceTimeBy(50.milliseconds)
+            sent.assertions().isCalledOnce().with(value("Look: https://example.org/"), any(), any(), any(), any())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -2200,7 +2270,10 @@ class MessageComposerPresenterTest : RobolectricTest() {
             timeline = timeline,
             threadRoot = A_THREAD_ID,
             slashCommandService = FakeSlashCommandService(parseResult = { _, _, _ -> SlashCommand.NotACommand }),
-            linkPreviewBundler = { _, _, _ -> error("Not in a thread") },
+            linkPreviewBundler = FakeLinkPreviewBundler(
+                prepareLambda = { _, _, _ -> error("Not in a thread") },
+                readyBundleForLambda = { _, _, _ -> error("Not in a thread") },
+            ),
         )
         presenter.test {
             val initialState = awaitFirstItem()
@@ -2246,7 +2319,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         insertedContentCopier: InsertedContentCopier = InsertedContentCopier { uri -> InsertedContent { InsertedContentCopy(uri, null) } },
         sharedMediaInbox: SharedMediaInbox = FakeSharedMediaInbox(),
         attachmentTrays: ComposerAttachmentTrays = ComposerAttachmentTrays(),
-        linkPreviewBundler: LinkPreviewBundler = LinkPreviewBundler { _, _, _ -> null },
+        linkPreviewBundler: LinkPreviewBundler = FakeLinkPreviewBundler(),
     ) = MessageComposerPresenter(
         navigator = navigator,
         sessionCoroutineScope = this,

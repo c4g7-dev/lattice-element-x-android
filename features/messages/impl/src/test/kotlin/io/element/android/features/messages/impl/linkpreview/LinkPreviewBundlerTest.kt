@@ -15,7 +15,9 @@ import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
 import io.element.android.libraries.preferences.api.store.LinkPreviewSettings
 import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -33,7 +35,7 @@ class LinkPreviewBundlerTest {
     @Test
     fun `in an unencrypted room, the homeserver's preview and its picture as they are`() = runTest {
         val bundler = createBundler(FakeMatrixClient().apply { getUrlPreviewLambda = { Result.success(openGraph) } })
-        val entry = entriesOf(bundler.bundleFor("Look: https://example.org/a", null, isEncrypted = false)).single()
+        val entry = entriesOf(bundler.preparedBundleFor("Look: https://example.org/a", null, isEncrypted = false)).single()
         assertThat(entry.string("matched_url")).isEqualTo("https://example.org/a")
         assertThat(entry.string("og:title")).isEqualTo("A walk along the harbour")
         assertThat(entry.string("og:site_name")).isEqualTo("Example News")
@@ -43,7 +45,7 @@ class LinkPreviewBundlerTest {
         assertThat(entry.string("og:image:type")).isEqualTo("image/jpeg")
         assertThat(entry.containsKey("beeper:image:encryption")).isFalse()
         // Read back as the timeline reads it.
-        val parsed = LinkPreviewParser.bundledIn("""{"content":${bundler.bundleFor("https://example.org/a", null, false)}}""")
+        val parsed = LinkPreviewParser.bundledIn("""{"content":${bundler.readyBundleFor("https://example.org/a", null, false)}}""")
         assertThat(parsed.single().image?.source).isEqualTo(MediaSource("mxc://example.org/picture"))
     }
 
@@ -54,7 +56,7 @@ class LinkPreviewBundlerTest {
             getUrlPreviewLambda = { Result.success(openGraph) }
             givenUploadMediaResult(Result.success("mxc://example.org/encrypted"))
         }
-        val bundle = createBundler(client).bundleFor("Look: https://example.org/a", null, isEncrypted = true)
+        val bundle = createBundler(client).preparedBundleFor("Look: https://example.org/a", null, isEncrypted = true)
         val entry = entriesOf(bundle).single()
         assertThat(entry.containsKey("og:image")).isFalse()
         val file = entry["beeper:image:encryption"]!!.jsonObject
@@ -75,7 +77,7 @@ class LinkPreviewBundlerTest {
         val client = FakeMatrixClient(matrixMediaLoader = loaderOf(Result.failure(IllegalStateException()))).apply {
             getUrlPreviewLambda = { Result.success(openGraph) }
         }
-        val entry = entriesOf(createBundler(client).bundleFor("https://example.org/a", null, isEncrypted = true)).single()
+        val entry = entriesOf(createBundler(client).preparedBundleFor("https://example.org/a", null, isEncrypted = true)).single()
         assertThat(entry.string("og:title")).isEqualTo("A walk along the harbour")
         assertThat(entry.containsKey("og:image")).isFalse()
         assertThat(entry.containsKey("beeper:image:encryption")).isFalse()
@@ -87,17 +89,93 @@ class LinkPreviewBundlerTest {
             getUrlPreviewLambda = { url -> Result.success(if (url.endsWith("a")) openGraph else null) }
         }
         val bundler = createBundler(client)
-        assertThat(entriesOf(bundler.bundleFor("https://example.org/a https://example.org/b", null, false)).map { it.string("matched_url") })
+        assertThat(entriesOf(bundler.preparedBundleFor("https://example.org/a https://example.org/b", null, false)).map { it.string("matched_url") })
             .containsExactly("https://example.org/a")
-        assertThat(bundler.bundleFor("https://example.org/b", null, false)).isNull()
+        assertThat(bundler.preparedBundleFor("https://example.org/b", null, false)).isNull()
     }
 
     @Test
     fun `no links, or the setting off, nothing is asked`() = runTest {
         val client = FakeMatrixClient().apply { getUrlPreviewLambda = { error("Not asked") } }
-        assertThat(createBundler(client).bundleFor("No link here", null, false)).isNull()
+        assertThat(createBundler(client).preparedBundleFor("No link here", null, false)).isNull()
         val off = InMemorySessionPreferencesStore(linkPreviewSettings = LinkPreviewSettings(sendPreviews = false))
-        assertThat(createBundler(client, off).bundleFor("https://example.org/a", null, false)).isNull()
+        assertThat(createBundler(client, off).preparedBundleFor("https://example.org/a", null, false)).isNull()
+    }
+
+    @Test
+    fun `at sending, nothing is asked, and a link not looked up yet is named alone beside the previews that are ready`() = runTest {
+        var asked = 0
+        val client = FakeMatrixClient().apply {
+            getUrlPreviewLambda = {
+                asked++
+                Result.success(openGraph)
+            }
+        }
+        val bundler = createBundler(client)
+        bundler.prepare("https://example.org/a", null, isEncrypted = false)
+        assertThat(asked).isEqualTo(1)
+
+        val entries = entriesOf(bundler.readyBundleFor("https://example.org/a and https://example.org/new", null, isEncrypted = false))
+        assertThat(asked).isEqualTo(1)
+        assertThat(entries.map { it.string("matched_url") }).containsExactly("https://example.org/a", "https://example.org/new").inOrder()
+        assertThat(entries[0].string("og:title")).isEqualTo("A walk along the harbour")
+        // The readers' apps look this one up by their own rules
+        assertThat(entries[1].keys).containsExactly("matched_url")
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `at sending, with no preview ready, the message goes as it is`() = runTest {
+        val client = FakeMatrixClient().apply { getUrlPreviewLambda = { error("Not asked at sending") } }
+        val bundler = createBundler(client)
+        // Let the settings be read, as they are long before anything is sent
+        runCurrent()
+        assertThat(bundler.readyBundleFor("Look: https://example.org/a", null, isEncrypted = false)).isNull()
+        assertThat(bundler.readyBundleFor("Look: https://example.org/a", null, isEncrypted = true)).isNull()
+    }
+
+    @Test
+    fun `in an encrypted room, a preview whose picture is not uploaded yet goes without it`() = runTest {
+        val client = FakeMatrixClient().apply { getUrlPreviewLambda = { Result.success(openGraph) } }
+        val bundler = createBundler(client)
+        // Looked up for an unencrypted room: no encrypted copy of the picture was made
+        bundler.prepare("https://example.org/a", null, isEncrypted = false)
+        val entry = entriesOf(bundler.readyBundleFor("https://example.org/a", null, isEncrypted = true)).single()
+        assertThat(entry.string("og:title")).isEqualTo("A walk along the harbour")
+        assertThat(entry.containsKey("og:image")).isFalse()
+        assertThat(entry.containsKey("beeper:image:encryption")).isFalse()
+    }
+
+    @Test
+    fun `in an encrypted room, a picture is encrypted and uploaded once, and one that failed is tried again`() = runTest {
+        val plain = byteArrayOf(1, 2, 3)
+        var loads = 0
+        var fail = true
+        val loader = object : MatrixMediaLoader by FakeMatrixMediaLoader() {
+            override suspend fun loadMediaContent(source: MediaSource): Result<ByteArray> {
+                loads++
+                return if (fail) Result.failure(IllegalStateException()) else Result.success(plain)
+            }
+        }
+        val client = FakeMatrixClient(matrixMediaLoader = loader).apply {
+            getUrlPreviewLambda = { Result.success(openGraph) }
+            givenUploadMediaResult(Result.success("mxc://example.org/encrypted"))
+        }
+        val bundler = createBundler(client)
+        bundler.prepare("https://example.org/a", null, isEncrypted = true)
+        assertThat(entriesOf(bundler.readyBundleFor("https://example.org/a", null, true)).single().containsKey("beeper:image:encryption")).isFalse()
+        fail = false
+        bundler.prepare("https://example.org/a ", null, isEncrypted = true)
+        bundler.prepare("https://example.org/a !", null, isEncrypted = true)
+        assertThat(loads).isEqualTo(2)
+        val file = entriesOf(bundler.readyBundleFor("https://example.org/a", null, true)).single()["beeper:image:encryption"]!!.jsonObject
+        assertThat(file.string("url")).isEqualTo("mxc://example.org/encrypted")
+    }
+
+    /** What used to be sent: the previews made, then the bundle. */
+    private suspend fun LinkPreviewBundler.preparedBundleFor(body: String, htmlBody: String?, isEncrypted: Boolean): String? {
+        prepare(body, htmlBody, isEncrypted)
+        return readyBundleFor(body, htmlBody, isEncrypted)
     }
 
     private fun TestScope.createBundler(
