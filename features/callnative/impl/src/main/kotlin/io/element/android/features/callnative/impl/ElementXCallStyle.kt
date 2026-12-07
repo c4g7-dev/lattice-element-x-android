@@ -13,7 +13,10 @@ import io.element.android.call.ui.theme.ElementCallColors
 import io.element.android.call.ui.theme.ElementCallIcons
 import io.element.android.call.ui.theme.ElementCallStyle
 import io.element.android.call.ui.theme.ElementCallTypography
+import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.InterComPalette
+import io.element.android.compound.theme.LatticeDarkGreys
+import io.element.android.compound.theme.greys
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
@@ -35,9 +38,11 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarType
 @Composable
 fun rememberElementXCallStyle(): ElementCallStyle {
     val icons = ElementCallIcons.default()
-    return remember(icons) {
+    // Lattice: the greys of the dark style chosen in the settings
+    val greys = ElementTheme.darkStyle.greys
+    return remember(icons, greys) {
         ElementCallStyle(
-            colors = latticeCallColors,
+            colors = latticeCallColors(greys),
             typography = ElementCallTypography.Default,
             icons = icons,
             avatar = { data, size ->
@@ -59,25 +64,26 @@ fun rememberElementXCallStyle(): ElementCallStyle {
 }
 
 /**
- * Lattice: the call in the greys of Lattice's dark theme, as the desktop's call has them: the call on the dark
- * surface, a tile one step up, the control bar's pill the step above that. No blue in the greys, so faces and shared
- * screens keep their own colours. The accents (who speaks, hang up, sharing) stay the component's.
+ * Lattice: the call in the greys of Lattice's dark style (Midnight or Dark, as chosen in the settings), as the desktop's
+ * call has them: the call on the chat's colour, a tile raised from it, the control bar's pill the selected step. No
+ * blue in the greys, so faces and shared screens keep their own colours. The accents (who speaks, hang up, sharing)
+ * stay the component's.
  */
-internal val latticeCallColors: ElementCallColors = with(InterComPalette) {
+internal fun latticeCallColors(greys: LatticeDarkGreys = InterComPalette.midnight): ElementCallColors = with(InterComPalette) {
     ElementCallColors.Dark.copy(
         textPrimary = darkText,
         textSecondary = darkTextSecondary,
         iconPrimary = darkText,
         iconSecondary = darkTextSecondary,
-        bgCanvas = darkSurface,
-        bgSubtlePrimary = darkRaised,
-        bgSubtleSecondary = darkSelected,
+        bgCanvas = greys.chat,
+        bgSubtlePrimary = greys.raised,
+        bgSubtleSecondary = greys.selected,
         borderThumbnail = darkBorder,
         borderControl = darkBorder,
-        overlayScrim = darkSurface.copy(alpha = 0.8f),
-        controlsScrim = darkSurface.copy(alpha = 0.7f),
-        barBackground = darkRaised,
+        overlayScrim = greys.chat.copy(alpha = 0.8f),
+        controlsScrim = greys.chat.copy(alpha = 0.7f),
+        barBackground = greys.raised,
         borderInteractiveSecondary = darkBorder,
-        iconOnSolidPrimary = darkSurface,
+        iconOnSolidPrimary = greys.chat,
     )
 }
