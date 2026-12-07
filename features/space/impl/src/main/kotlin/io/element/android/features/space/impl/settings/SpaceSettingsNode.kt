@@ -36,6 +36,7 @@ class SpaceSettingsNode(
         fun navigateToSpaceMembers()
         fun navigateToRolesAndPermissions()
         fun navigateToSecurityAndPrivacy()
+        fun navigateToLatticeRoles()
         fun startLeaveSpaceFlow()
     }
 
@@ -54,6 +55,7 @@ class SpaceSettingsNode(
             onRolesAndPermissionsClick = callback::navigateToRolesAndPermissions,
             onSecurityAndPrivacyClick = callback::navigateToSecurityAndPrivacy,
             onLeaveSpaceClick = callback::startLeaveSpaceFlow,
+            onLatticeRolesClick = callback::navigateToLatticeRoles,
         )
     }
 }

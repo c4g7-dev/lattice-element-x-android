@@ -43,7 +43,8 @@ object LatticeRolesParser {
     /** How many entries of the array are read: those after are dropped. */
     const val MAX_ROLES = 50
 
-    private const val MAX_NAME_LENGTH = 32
+    /** The longest name of a role, trimmed, in UTF-16 code units as the desktop counts them. */
+    const val MAX_NAME_LENGTH = 32
     private const val STATE_KEY_PREFIX = "_"
     private const val RGB_MASK = 0xffffff
 
@@ -109,7 +110,8 @@ object LatticeRolesParser {
     /** `#rrggbb` (either case) as `0xRRGGBB`, or null where [color] is not one. */
     fun parseColor(color: String): Int? = if (COLOR.matches(color)) color.substring(1).toInt(radix = 16) and RGB_MASK else null
 
-    private fun parseRole(element: JsonElement): LatticeRole? {
+    /** One entry of the roles' array, or null where it breaks a rule (see [parseRoles]). */
+    internal fun parseRole(element: JsonElement): LatticeRole? {
         val entry = element as? JsonObject ?: return null
         val id = entry.string("id")?.takeIf(ID::matches) ?: return null
         // In UTF-16 code units, as the desktop counts them.
@@ -127,7 +129,7 @@ object LatticeRolesParser {
 
     private fun JsonObject.string(key: String): String? = (get(key) as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content
 
-    private fun parseObject(json: String?): JsonObject? {
+    internal fun parseObject(json: String?): JsonObject? {
         if (json.isNullOrBlank()) return null
         return try {
             Json.parseToJsonElement(json) as? JsonObject

@@ -29,6 +29,7 @@ import io.element.android.features.call.api.CallData
 import io.element.android.features.call.api.ElementCallEntryPoint
 import io.element.android.features.invitelinks.api.SpaceInviteEntryPoint
 import io.element.android.features.knockrequests.api.list.KnockRequestsListEntryPoint
+import io.element.android.features.latticeroles.api.LatticeRolesEntryPoint
 import io.element.android.features.messages.api.MessagesEntryPoint
 import io.element.android.features.poll.api.history.PollHistoryEntryPoint
 import io.element.android.features.reportroom.api.ReportRoomEntryPoint
@@ -89,6 +90,7 @@ class RoomDetailsFlowNode(
     private val securityAndPrivacyEntryPoint: SecurityAndPrivacyEntryPoint,
     private val roomDetailsEditEntryPoint: RoomDetailsEditEntryPoint,
     private val spaceInviteEntryPoint: SpaceInviteEntryPoint,
+    private val latticeRolesEntryPoint: LatticeRolesEntryPoint,
 ) : BaseFlowNode<RoomDetailsFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = plugins.filterIsInstance<RoomDetailsEntryPoint.Params>().first().initialElement.toNavTarget(),
@@ -155,6 +157,9 @@ class RoomDetailsFlowNode(
 
         @Parcelize
         data object SelectNewOwnersWhenLeaving : NavTarget
+
+        @Parcelize
+        data object LatticeRoles : NavTarget
     }
 
     private val callback: RoomDetailsEntryPoint.Callback = callback()
@@ -216,6 +221,10 @@ class RoomDetailsFlowNode(
 
                     override fun navigateToAdminSettings() {
                         backstack.push(NavTarget.AdminSettings)
+                    }
+
+                    override fun navigateToLatticeRoles() {
+                        backstack.push(NavTarget.LatticeRoles)
                     }
 
                     override fun navigateToPinnedMessagesList() {
@@ -404,6 +413,7 @@ class RoomDetailsFlowNode(
                     callback = callback,
                 )
             }
+            NavTarget.LatticeRoles -> latticeRolesEntryPoint.createNode(parentNode = this, buildContext = buildContext)
             NavTarget.PinnedMessagesList -> {
                 val params = MessagesEntryPoint.Params(
                     MessagesEntryPoint.InitialTarget.PinnedMessages

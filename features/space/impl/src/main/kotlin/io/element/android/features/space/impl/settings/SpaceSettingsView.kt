@@ -46,6 +46,7 @@ import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.ui.strings.CommonStrings
+import io.element.android.libraries.matrix.ui.R as MatrixUiR
 
 @Composable
 fun SpaceSettingsView(
@@ -57,6 +58,7 @@ fun SpaceSettingsView(
     onSecurityAndPrivacyClick: () -> Unit,
     onLeaveSpaceClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLatticeRolesClick: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -86,6 +88,9 @@ fun SpaceSettingsView(
             })
             Section(content = {
                 MembersItem(state.memberCount, onClick = onMembersClick)
+                if (state.showLatticeRoles) {
+                    LatticeRolesItem(onClick = onLatticeRolesClick)
+                }
                 if (state.showRolesAndPermissions) {
                     RolesAndPermissionsItem(onClick = onRolesAndPermissionsClick)
                 }
@@ -197,6 +202,20 @@ private fun RolesAndPermissionsItem(
     ListItem(
         content = { Text(stringResource(R.string.screen_space_settings_roles_and_permissions)) },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Admin())),
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/** Lattice: the space's Discord-like roles, as on the desktop's Space settings → Roles. */
+@Composable
+private fun LatticeRolesItem(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ListItem(
+        content = { Text(stringResource(MatrixUiR.string.lattice_roles_title)) },
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserProfile())),
         onClick = onClick,
         modifier = modifier,
     )

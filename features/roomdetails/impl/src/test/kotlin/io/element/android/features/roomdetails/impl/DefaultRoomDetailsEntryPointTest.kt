@@ -70,6 +70,7 @@ class DefaultRoomDetailsEntryPointTest {
                 spaceInviteEntryPoint = object : SpaceInviteEntryPoint {
                     override fun createNode(parentNode: Node, buildContext: BuildContext, callback: SpaceInviteEntryPoint.Callback) = lambdaError()
                 },
+                latticeRolesEntryPoint = { _, _ -> lambdaError() },
             )
         }
         val callback = object : RoomDetailsEntryPoint.Callback {

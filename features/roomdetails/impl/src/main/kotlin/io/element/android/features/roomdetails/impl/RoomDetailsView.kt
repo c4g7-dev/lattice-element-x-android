@@ -98,6 +98,7 @@ import io.element.android.services.analyticsproviders.api.trackers.captureIntera
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import io.element.android.libraries.matrix.ui.R as MatrixUiR
 
 /**
  * Ref: https://www.figma.com/design/pDlJZGBsri47FNTXMnEdXB/Compound-Android-Templates?node-id=21-120385
@@ -122,6 +123,7 @@ fun RoomDetailsView(
     onProfileClick: (UserId) -> Unit,
     onReportRoomClick: () -> Unit,
     modifier: Modifier = Modifier,
+    openLatticeRoles: () -> Unit = {},
     leaveRoomView: @Composable () -> Unit,
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
@@ -269,6 +271,13 @@ fun RoomDetailsView(
                                 content = { Text(stringResource(R.string.screen_room_details_roles_and_permissions)) },
                                 leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Admin())),
                                 onClick = openAdminSettings,
+                            )
+                        }
+                        if (state.displayLatticeRoles) {
+                            ListItem(
+                                content = { Text(stringResource(MatrixUiR.string.lattice_roles_title)) },
+                                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserProfile())),
+                                onClick = openLatticeRoles,
                             )
                         }
                     }

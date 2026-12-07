@@ -19,8 +19,10 @@ import io.element.android.libraries.matrix.api.roles.LatticeRolesParser
 import io.element.android.libraries.matrix.api.roles.LatticeRolesResolution
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -33,6 +35,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -52,8 +55,9 @@ import kotlin.time.TimeSource
  * Answers are kept for [CACHE_TTL] by the room they came from, so the rooms of one space share one fetch of its state,
  * and the timeline, the member list and a profile opened together cost one round of requests. A room is read again when
  * its timeline, member list or a profile is opened, every [REFRESH_INTERVAL] while one is, and at once when the sync
- * brings a change of either type, or of the room's parents, to the local store. A request that fails keeps what was
- * known. Nothing is asked before a room is opened: the room list is not touched.
+ * brings a change of either type, or of the room's parents, to the local store, or when this app changes them
+ * ([invalidate]). A request that fails keeps what was known. Nothing is asked before a room is opened: the room list is
+ * not touched.
  */
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
@@ -74,22 +78,38 @@ class DefaultLatticeRolesSource(
 
     private val locks = ConcurrentHashMap<RoomId, Mutex>()
 
+    /** The rooms whose roles this app changed, for the flows being collected to read them again. */
+    private val invalidations = MutableSharedFlow<RoomId>(extraBufferCapacity = INVALIDATIONS_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    override fun invalidate(roomId: RoomId) {
+        rolesCache.remove(roomId)
+        stateCache.remove(roomId)
+        invalidations.tryEmit(roomId)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun rolesFlow(roomId: RoomId): Flow<LatticeRoles> = channelFlow {
         resolvedCache[roomId]?.let { send(it) }
         val changed = Channel<Unit>(Channel.CONFLATED)
+        // A change the sync brought is read again from the server; after an invalidation the caches are empty already
+        val forceNext = AtomicBoolean(false)
         val source = MutableStateFlow<RoomId?>(null)
         launch {
             source
                 .flatMapLatest { sourceId -> localChanges(roomId, sourceId) }
-                .collect { changed.trySend(Unit) }
+                .collect {
+                    forceNext.set(true)
+                    changed.trySend(Unit)
+                }
         }
+        launch { invalidations.collect { changed.trySend(Unit) } }
         var force = false
         while (true) {
             val roles = resolve(roomId, force)
             source.value = roles.sourceRoomId
             send(roles)
-            force = withTimeoutOrNull(REFRESH_INTERVAL) { changed.receive() } != null
+            withTimeoutOrNull(REFRESH_INTERVAL) { changed.receive() }
+            force = forceNext.getAndSet(false)
         }
     }.distinctUntilChanged()
 
@@ -196,5 +216,7 @@ class DefaultLatticeRolesSource(
 
         /** How often the roles of an open room are read again. */
         val REFRESH_INTERVAL: Duration = 2.minutes
+
+        private const val INVALIDATIONS_BUFFER = 16
     }
 }

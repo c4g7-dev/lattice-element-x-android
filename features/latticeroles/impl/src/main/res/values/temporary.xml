@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lattice: the Roles settings, worded as on the desktop. English only; these strings are not part of Element's Localazy project. -->
+    <string name="screen_lattice_roles_description">Roles give members a colour and can show them as a group of their own in the member list. They grant no permissions: those stay under Roles and permissions.</string>
+    <string name="screen_lattice_roles_create">Create role</string>
+    <string name="screen_lattice_roles_empty">No roles yet. Create one to give members a colour.</string>
+    <string name="screen_lattice_roles_load_failed">The roles could not be loaded. They are tried again in a moment.</string>
+    <string name="screen_lattice_roles_save_failed">The roles could not be saved. Try again.</string>
+    <string name="screen_lattice_roles_display_separately">Display separately</string>
+    <string name="screen_lattice_roles_display_separately_description">Show the members with this role as a group of their own in the member list.</string>
+    <plurals name="screen_lattice_roles_member_count">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <string name="screen_lattice_roles_move_up">Move %1$s up</string>
+    <string name="screen_lattice_roles_move_down">Move %1$s down</string>
+    <string name="screen_lattice_roles_new_title">New role</string>
+    <string name="screen_lattice_roles_edit_title">Edit role</string>
+    <string name="screen_lattice_roles_name_label">Name</string>
+    <string name="screen_lattice_roles_name_empty">Give the role a name.</string>
+    <string name="screen_lattice_roles_name_too_long">A name has 32 characters at most.</string>
+    <string name="screen_lattice_roles_colour_label">Colour</string>
+    <string name="screen_lattice_roles_no_colour">No colour</string>
+    <string name="screen_lattice_roles_custom_colour">Custom colour</string>
+    <string name="screen_lattice_roles_custom_invalid">Use a colour like #6875f5.</string>
+    <string name="screen_lattice_roles_colour_a11y">Colour %1$s</string>
+    <string name="screen_lattice_roles_members_title">Members — %1$d</string>
+    <string name="screen_lattice_roles_members_empty">Nobody has this role yet.</string>
+    <string name="screen_lattice_roles_members_after_save">Save the role to give it to members.</string>
+    <string name="screen_lattice_roles_add_members">Add members</string>
+    <string name="screen_lattice_roles_remove_member">Take the role from %1$s</string>
+    <string name="screen_lattice_roles_delete_role">Delete role</string>
+    <string name="screen_lattice_roles_delete_confirm_title">Delete the role %1$s?</string>
+    <plurals name="screen_lattice_roles_delete_confirm_body">
+        <item quantity="one">%1$d member has this role. Deleting it cannot be undone.</item>
+        <item quantity="other">%1$d members have this role. Deleting it cannot be undone.</item>
+    </plurals>
+    <string name="screen_lattice_roles_search_placeholder">Search members</string>
+    <string name="screen_lattice_roles_no_matches">Nobody found.</string>
+    <string name="screen_lattice_roles_everyone_has_it">Every member has this role already.</string>
+    <string name="screen_lattice_roles_add">Add</string>
+    <string name="screen_lattice_roles_add_failed">Not every member could be given the role. Try again.</string>
+</resources>

@@ -20,5 +20,7 @@ data class SpaceSettingsState(
     val canEditDetails: Boolean,
     val showRolesAndPermissions: Boolean,
     val showSecurityAndPrivacy: Boolean,
+    // Lattice: the Roles entry, for those the power levels let send `io.lattice.roles`.
+    val showLatticeRoles: Boolean,
     val eventSink: (SpaceSettingsEvent) -> Unit
 )

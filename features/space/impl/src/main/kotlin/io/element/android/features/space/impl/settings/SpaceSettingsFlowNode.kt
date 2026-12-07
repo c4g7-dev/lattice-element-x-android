@@ -19,6 +19,7 @@ import com.bumble.appyx.navmodel.backstack.operation.push
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
+import io.element.android.features.latticeroles.api.LatticeRolesEntryPoint
 import io.element.android.features.rolesandpermissions.api.RolesAndPermissionsEntryPoint
 import io.element.android.features.roomdetailsedit.api.RoomDetailsEditEntryPoint
 import io.element.android.features.securityandprivacy.api.SecurityAndPrivacyEntryPoint
@@ -36,7 +37,8 @@ class SpaceSettingsFlowNode(
     @Assisted plugins: List<Plugin>,
     private val securityAndPrivacyEntryPoint: SecurityAndPrivacyEntryPoint,
     private val rolesAndPermissionsEntryPoint: RolesAndPermissionsEntryPoint,
-    private val roomDetailsEditEntryPoint: RoomDetailsEditEntryPoint
+    private val roomDetailsEditEntryPoint: RoomDetailsEditEntryPoint,
+    private val latticeRolesEntryPoint: LatticeRolesEntryPoint,
 ) : BaseFlowNode<SpaceSettingsFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = initialElement(plugins),
@@ -64,6 +66,9 @@ class SpaceSettingsFlowNode(
 
         @Parcelize
         data object RolesAndPermissions : NavTarget
+
+        @Parcelize
+        data object LatticeRoles : NavTarget
     }
 
     private val callback: Callback = callback()
@@ -90,6 +95,10 @@ class SpaceSettingsFlowNode(
 
                     override fun navigateToSecurityAndPrivacy() {
                         backstack.push(NavTarget.SecurityAndPrivacy)
+                    }
+
+                    override fun navigateToLatticeRoles() {
+                        backstack.push(NavTarget.LatticeRoles)
                     }
 
                     override fun startLeaveSpaceFlow() {
@@ -125,6 +134,7 @@ class SpaceSettingsFlowNode(
                     callback = callback,
                 )
             }
+            NavTarget.LatticeRoles -> latticeRolesEntryPoint.createNode(parentNode = this, buildContext = buildContext)
             NavTarget.EditDetails -> {
                 roomDetailsEditEntryPoint.createNode(
                     parentNode = this,
