@@ -19,4 +19,8 @@
     <string name="lattice_channels_new_voice">New voice channel</string>
     <!-- Lattice: roles, as on the desktop. The header of a role's group in the member list: the role's name and how many have it. -->
     <string name="lattice_roles_group_header">%1$s — %2$d</string>
+    <!-- Lattice: the Roles entry of a space's settings, of a room's details, and the Roles section of a member's profile. -->
+    <string name="lattice_roles_title">Roles</string>
+    <!-- Lattice: shown when giving a member a role, or taking it away, failed. -->
+    <string name="lattice_roles_assign_failed">The role could not be changed. Try again.</string>
 </resources>

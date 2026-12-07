@@ -21,4 +21,10 @@ fun interface LatticeRolesSource {
      * says, again while the flow is collected. [LatticeRoles.NONE] where none apply.
      */
     fun rolesFlow(roomId: RoomId): Flow<LatticeRoles>
+
+    /**
+     * Forgets what is known of the roles held by [roomId], so that every [rolesFlow] being collected reads them again at
+     * once: after a change sent from this app, which the sync may bring late or not at all.
+     */
+    fun invalidate(roomId: RoomId) = Unit
 }
