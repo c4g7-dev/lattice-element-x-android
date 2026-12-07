@@ -28,6 +28,8 @@ data class PreferencesRootState(
     val darkStyle: DarkStyleOption,
     /** Lattice: how the timeline draws messages, Lattice's or Element's bubbles. */
     val messageLayout: MessageLayoutOption,
+    /** Lattice: how the home screen is laid out, Lattice's rail of spaces or Element's list. */
+    val homeLayout: HomeLayoutOption,
     val preferencesAccountState: PreferencesAccountState,
     val availableThemeOptions: ImmutableList<ThemeOption>,
     val userStatusState: UserStatusState?,
@@ -123,6 +125,34 @@ enum class MessageLayoutOption : DropdownOption {
         @Composable
         @ReadOnlyComposable
         override fun getDescription(): String = stringResource(R.string.lattice_message_layout_bubbles_description)
+    };
+
+    /** What the layout looks like, in a line under the setting. */
+    @Composable
+    @ReadOnlyComposable
+    abstract fun getDescription(): String
+}
+
+/** Lattice: how the home screen is laid out: the desktop's rail of spaces and channels, or Element's list of chats. */
+enum class HomeLayoutOption : DropdownOption {
+    Lattice {
+        @Composable
+        @ReadOnlyComposable
+        override fun getText(): String = stringResource(R.string.lattice_home_layout_lattice)
+
+        @Composable
+        @ReadOnlyComposable
+        override fun getDescription(): String = stringResource(R.string.lattice_home_layout_lattice_description)
+    },
+
+    Classic {
+        @Composable
+        @ReadOnlyComposable
+        override fun getText(): String = stringResource(R.string.lattice_home_layout_classic)
+
+        @Composable
+        @ReadOnlyComposable
+        override fun getDescription(): String = stringResource(R.string.lattice_home_layout_classic_description)
     };
 
     /** What the layout looks like, in a line under the setting. */

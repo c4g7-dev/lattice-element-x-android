@@ -18,4 +18,5 @@ sealed interface PreferencesRootEvent {
 
     /** Lattice: how the timeline draws messages. */
     data class SetMessageLayout(val messageLayout: MessageLayoutOption) : PreferencesRootEvent
+    data class SetHomeLayout(val homeLayout: HomeLayoutOption) : PreferencesRootEvent
 }

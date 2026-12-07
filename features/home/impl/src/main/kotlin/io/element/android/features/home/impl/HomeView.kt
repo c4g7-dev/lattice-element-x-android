@@ -45,6 +45,7 @@ import io.element.android.features.home.impl.components.MultiAccountAnnouncement
 import io.element.android.features.home.impl.components.RoomListContentView
 import io.element.android.features.home.impl.components.RoomListMenuAction
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.rail.LatticeHomeScaffold
 import io.element.android.features.home.impl.roomlist.RoomListContextMenu
 import io.element.android.features.home.impl.roomlist.RoomListDeclineInviteMenu
 import io.element.android.features.home.impl.roomlist.RoomListEvent
@@ -166,17 +167,32 @@ private fun HomeViewContent(
 
         leaveRoomView()
 
-        HomeScaffold(
-            state = homeState,
-            onSetUpRecoveryClick = onSetUpRecoveryClick,
-            onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
-            onRoomClick = { roomId -> if (firstThrottler.canHandle()) onRoomClick(roomId, null) },
-            onOpenSettings = { if (firstThrottler.canHandle()) onSettingsClick() },
-            onStartChatClick = { if (firstThrottler.canHandle()) onStartChatClick() },
-            onCreateSpaceClick = { if (firstThrottler.canHandle()) onCreateSpaceClick() },
-            onMenuActionClick = onMenuActionClick,
-            onSwitchToAccount = onSwitchToAccount,
-        )
+        if (state.railState.isEnabled) {
+            // Lattice: the rail of spaces beside the channels of what it has selected, as on the desktop.
+            LatticeHomeScaffold(
+                state = homeState,
+                onSetUpRecoveryClick = onSetUpRecoveryClick,
+                onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
+                onRoomClick = { roomId -> if (firstThrottler.canHandle()) onRoomClick(roomId, null) },
+                onOpenSettings = { if (firstThrottler.canHandle()) onSettingsClick() },
+                onStartChatClick = { if (firstThrottler.canHandle()) onStartChatClick() },
+                onCreateSpaceClick = { if (firstThrottler.canHandle()) onCreateSpaceClick() },
+                onMenuActionClick = onMenuActionClick,
+                onSwitchToAccount = onSwitchToAccount,
+            )
+        } else {
+            HomeScaffold(
+                state = homeState,
+                onSetUpRecoveryClick = onSetUpRecoveryClick,
+                onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
+                onRoomClick = { roomId -> if (firstThrottler.canHandle()) onRoomClick(roomId, null) },
+                onOpenSettings = { if (firstThrottler.canHandle()) onSettingsClick() },
+                onStartChatClick = { if (firstThrottler.canHandle()) onStartChatClick() },
+                onCreateSpaceClick = { if (firstThrottler.canHandle()) onCreateSpaceClick() },
+                onMenuActionClick = onMenuActionClick,
+                onSwitchToAccount = onSwitchToAccount,
+            )
+        }
 
         if (state.globalSearchState.isEnabled) {
             GlobalSearchView(

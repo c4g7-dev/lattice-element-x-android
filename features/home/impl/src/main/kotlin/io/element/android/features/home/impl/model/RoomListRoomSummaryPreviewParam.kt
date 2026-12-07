@@ -204,6 +204,7 @@ internal fun aRoomListRoomSummary(
     dmUserStatus: DisplayedStatus? = null,
     isVoiceChannel: Boolean = false,
     callParticipantIds: List<UserId> = emptyList(),
+    isLowPriority: Boolean = false,
 ) = RoomListRoomSummary(
     id = id,
     roomId = RoomId(id),
@@ -230,4 +231,5 @@ internal fun aRoomListRoomSummary(
     dmUserStatus = dmUserStatus,
     isVoiceChannel = isVoiceChannel,
     callParticipantIds = callParticipantIds.toImmutableList(),
+    isLowPriority = isLowPriority,
 )

@@ -253,7 +253,7 @@ private fun RowScope.RoomListMenuItems(
  * Lattice: the menu of the Chats and Spaces tabs, with "Join with an invite link", as on the desktop.
  */
 @Composable
-private fun LatticeMenu(
+internal fun LatticeMenu(
     onMenuActionClick: (RoomListMenuAction) -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -320,7 +320,7 @@ private fun SpaceFilterButton(
 }
 
 @Composable
-private fun NavigationIcon(
+internal fun NavigationIcon(
     currentUserAndNeighbors: ImmutableList<MatrixUser>,
     showAvatarIndicator: Boolean,
     onAccountSwitch: (SessionId) -> Unit,

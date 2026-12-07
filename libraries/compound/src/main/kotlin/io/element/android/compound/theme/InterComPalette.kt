@@ -31,6 +31,7 @@ object InterComPalette {
      * the bars the raised one), what is selected a step more, the hairlines between surfaces under that.
      */
     val midnight = LatticeDarkGreys(
+        rail = Color(0xff040405),
         list = Color(0xff070708),
         chat = Color(0xff070708),
         hairline = Color(0xff1d1d21),
@@ -46,6 +47,7 @@ object InterComPalette {
      * the timeline, the composer's field, link cards and other people's messages a step up from the timeline.
      */
     val stepped = LatticeDarkGreys(
+        rail = Color(0xff060608),
         list = Color(0xff141417),
         chat = Color(0xff0a0a0c),
         hairline = Color(0xff202025),
@@ -90,9 +92,11 @@ object InterComPalette {
 
 /**
  * Lattice's greys of one dark style, by what they paint, with the names the desktop's config.json gives them (docs/DESIGN.md).
- * Android has no rail of spaces and no user panel, so it has no use for those two.
+ * Android has no user panel, so it has no use for that one.
  */
 data class LatticeDarkGreys(
+    /** The rail of spaces beside the room list: the darkest surface. */
+    val rail: Color,
     /** The room list. */
     val list: Color,
     /** The timeline, and every screen that is not the room list. */

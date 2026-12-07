@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -51,6 +52,13 @@ import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.filters.selection.FilterSelectionState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
+import io.element.android.features.home.impl.rail.ChannelCategory
+import io.element.android.features.home.impl.rail.ChannelCategoryHeader
+import io.element.android.features.home.impl.rail.ChannelListEntry
+import io.element.android.features.home.impl.rail.ChannelRow
+import io.element.android.features.home.impl.rail.VoiceChannelListRow
+import io.element.android.features.home.impl.rail.visibleChannelRoomsRange
+import io.element.android.features.home.impl.roomlist.LatticeChannelList
 import io.element.android.features.home.impl.roomlist.RoomListBanner
 import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContentStatePreviewParam
@@ -89,6 +97,7 @@ fun RoomListContentView(
     onCreateRoomClick: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onToggleCategory: (ChannelCategory) -> Unit = {},
 ) {
     when (contentState) {
         is RoomListContentState.Skeleton -> {
@@ -119,6 +128,7 @@ fun RoomListContentView(
                 onSetUpRecoveryClick = onSetUpRecoveryClick,
                 onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
                 onRoomClick = onRoomClick,
+                onToggleCategory = onToggleCategory,
                 lazyListState = lazyListState,
                 contentPadding = contentPadding,
             )
@@ -206,17 +216,42 @@ private fun RoomsView(
     onSetUpRecoveryClick: () -> Unit,
     onConfirmRecoveryKeyClick: () -> Unit,
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onToggleCategory: (ChannelCategory) -> Unit,
     contentPadding: PaddingValues,
     lazyListState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     val isSpaceFilterSelected = spaceFiltersState is SpaceFiltersState.Selected
     val hasAnyFilterSelected = filtersState.hasAnyFilterSelected || isSpaceFilterSelected
-    if (state.summaries.isEmpty() && hasAnyFilterSelected) {
+    val channelList = state.channelList
+    // Lattice: a space with none of its rooms joined yet.
+    val isEmptySpace = channelList?.isSpace == true && state.summaries.isEmpty()
+    if (isEmptySpace && !filtersState.hasAnyFilterSelected) {
+        EmptyScaffold(
+            title = stringResource(R.string.lattice_rail_empty_space_title),
+            subtitle = stringResource(R.string.lattice_rail_empty_space_subtitle),
+            modifier = modifier.fillMaxSize(),
+            bottomPart = { Spacer(modifier = Modifier.height(32.dp)) },
+        )
+    } else if (state.summaries.isEmpty() && hasAnyFilterSelected) {
         EmptyViewForFilterStates(
             selectedFilters = filtersState.selectedFilters(),
             isSpaceFilterSelected = isSpaceFilterSelected,
             modifier = modifier.fillMaxSize()
+        )
+    } else if (channelList != null) {
+        LatticeChannelsList(
+            state = state,
+            channelList = channelList,
+            hideInvitesAvatars = hideInvitesAvatars,
+            eventSink = eventSink,
+            onSetUpRecoveryClick = onSetUpRecoveryClick,
+            onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
+            onRoomClick = onRoomClick,
+            onToggleCategory = onToggleCategory,
+            contentPadding = contentPadding,
+            lazyListState = lazyListState,
+            modifier = modifier.fillMaxSize(),
         )
     } else {
         RoomsViewList(
@@ -342,6 +377,130 @@ private fun RoomsViewList(
                 }
             }
         }
+    }
+}
+
+/**
+ * Lattice: the channel list beside the rail of spaces: the banners first, as above, then each category's title and its
+ * rooms. Every item has a key, so that the list keeps its place when rooms move; the banner slot stays first, so a
+ * room that moves to the top shows when the list is at its top.
+ */
+@Composable
+private fun LatticeChannelsList(
+    state: RoomListContentState.Rooms,
+    channelList: LatticeChannelList,
+    hideInvitesAvatars: Boolean,
+    eventSink: (RoomListEvent) -> Unit,
+    onSetUpRecoveryClick: () -> Unit,
+    onConfirmRecoveryKeyClick: () -> Unit,
+    onRoomClick: (RoomListRoomSummary) -> Unit,
+    onToggleCategory: (ChannelCategory) -> Unit,
+    contentPadding: PaddingValues,
+    lazyListState: LazyListState,
+    modifier: Modifier = Modifier,
+) {
+    val banner = state.toRoomListBanner()
+    val bannerSlotMinHeight = with(LocalDensity.current) { 1.toDp() }
+    val voiceChannels = state.voiceChannels
+    val entries = channelList.entries
+    val currentEntries by rememberUpdatedState(entries)
+    val currentRoomCount by rememberUpdatedState(state.summaries.size)
+    OnVisibleRangeChangeEffect(lazyListState) { visibleRange ->
+        // The first item of the list is the banner slot
+        val entriesRange = (visibleRange.first - 1).coerceAtLeast(0)..<visibleRange.last
+        visibleChannelRoomsRange(currentEntries, entriesRange, currentRoomCount)?.let { roomsRange ->
+            eventSink(RoomListEvent.UpdateVisibleRange(roomsRange))
+        }
+    }
+    LazyColumn(
+        state = lazyListState,
+        modifier = modifier,
+        contentPadding = contentPadding,
+    ) {
+        item(key = "lattice_banner", contentType = CONTENT_TYPE_BANNER) {
+            RoomListBannerContainer(
+                banner = banner,
+                modifier = Modifier.heightIn(min = bannerSlotMinHeight),
+            ) { displayedBanner ->
+                RoomListBannerView(
+                    banner = displayedBanner,
+                    onActionClick = {
+                        when (displayedBanner) {
+                            RoomListBanner.SetUpRecovery -> onSetUpRecoveryClick()
+                            RoomListBanner.RecoveryKeyConfirmation -> onConfirmRecoveryKeyClick()
+                            RoomListBanner.FullScreenIntentPermission ->
+                                state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.OpenSettings)
+                            RoomListBanner.BatteryOptimization ->
+                                state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.RequestDisableOptimizations)
+                            RoomListBanner.NewNotificationSound,
+                            RoomListBanner.SwipeAvatar -> Unit
+                        }
+                    },
+                    onDismissClick = {
+                        when (displayedBanner) {
+                            RoomListBanner.SetUpRecovery,
+                            RoomListBanner.RecoveryKeyConfirmation -> eventSink(RoomListEvent.DismissBanner)
+                            RoomListBanner.FullScreenIntentPermission ->
+                                state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.Dismiss)
+                            RoomListBanner.BatteryOptimization -> state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
+                            RoomListBanner.NewNotificationSound -> eventSink(RoomListEvent.DismissNewNotificationSoundBanner)
+                            RoomListBanner.SwipeAvatar -> eventSink(RoomListEvent.DismissSwipeAvatarBanner)
+                        }
+                    },
+                )
+            }
+        }
+        items(
+            items = entries,
+            key = { it.key },
+            contentType = { entry -> entry.latticeContentType(voiceChannels.isEnabled) },
+        ) { entry ->
+            when (entry) {
+                is ChannelListEntry.Category -> ChannelCategoryHeader(
+                    entry = entry,
+                    onClick = { onToggleCategory(entry.category) },
+                )
+                is ChannelListEntry.Room -> {
+                    val room = entry.summary
+                    when {
+                        room.displayType != RoomSummaryDisplayType.ROOM -> RoomSummaryRow(
+                            room = room,
+                            hideInviteAvatars = hideInvitesAvatars,
+                            isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
+                                state.seenRoomInvites.contains(room.roomId),
+                            showUnreadCount = state.showUnreadCount,
+                            showAllActivity = state.showAllActivity,
+                            onClick = onRoomClick,
+                            eventSink = eventSink,
+                        )
+                        voiceChannels.isEnabled && room.isVoiceChannel -> VoiceChannelListRow(
+                            room = room,
+                            participants = voiceChannels.participantsOf(room.roomId),
+                            isConnected = voiceChannels.connectedRoomId == room.roomId,
+                            showAllActivity = state.showAllActivity,
+                            eventSink = eventSink,
+                        )
+                        else -> ChannelRow(
+                            room = room,
+                            showAllActivity = state.showAllActivity,
+                            onClick = onRoomClick,
+                            eventSink = eventSink,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Each kind of row is reused for its own kind. */
+private fun ChannelListEntry.latticeContentType(showVoiceChannels: Boolean): Int = when (this) {
+    is ChannelListEntry.Category -> CONTENT_TYPE_SECTION_HEADER
+    is ChannelListEntry.Room -> when {
+        summary.displayType != RoomSummaryDisplayType.ROOM -> summary.contentType()
+        showVoiceChannels && summary.isVoiceChannel -> CONTENT_TYPE_VOICE_CHANNEL
+        summary.isDm -> CONTENT_TYPE_PERSON
+        else -> CONTENT_TYPE_CHANNEL
     }
 }
 
@@ -519,3 +678,6 @@ private fun RoomListEntry.contentType(isVoiceChannelsEnabled: Boolean): Int = wh
 // Beyond the ordinals of RoomSummaryDisplayType.
 private const val CONTENT_TYPE_SECTION_HEADER = 100
 private const val CONTENT_TYPE_VOICE_CHANNEL = 101
+private const val CONTENT_TYPE_PERSON = 102
+private const val CONTENT_TYPE_CHANNEL = 103
+private const val CONTENT_TYPE_BANNER = 104

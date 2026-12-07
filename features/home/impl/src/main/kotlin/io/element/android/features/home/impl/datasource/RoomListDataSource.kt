@@ -96,6 +96,21 @@ class RoomListDataSource(
         roomList.updateFilter(filter)
     }
 
+    /**
+     * Lattice: the rows of [roomIds] in the order of the session's list of all its rooms, built at once from that list
+     * rather than given by this one's filter. The home screen shows them as soon as the rail selects a space, before
+     * this list's filter has given that space's rows. As many as this list has loaded, a page at least.
+     */
+    fun provisionalRooms(roomIds: Set<RoomId>): ImmutableList<RoomListRoomSummary> {
+        val count = maxOf(PAGE_SIZE, _roomSummariesFlow.replayCache.firstOrNull()?.size ?: 0)
+        return roomListService.allRooms.summaries.replayCache.firstOrNull().orEmpty()
+            .asSequence()
+            .filter { it.roomId in roomIds }
+            .take(count)
+            .map(roomListRoomSummaryFactory::create)
+            .toImmutableList()
+    }
+
     suspend fun updateVisibleRange(visibleRange: IntRange) = coroutineScope {
         launch {
             roomList.updateVisibleRange(visibleRange, PAGINATION_THRESHOLD)

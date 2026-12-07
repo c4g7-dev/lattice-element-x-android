@@ -48,6 +48,7 @@ internal fun aRoomsContentState(
     showAllActivity: Boolean = false,
     seenRoomInvites: Set<RoomId> = emptySet(),
     voiceChannels: VoiceChannelsState = VoiceChannelsState.Disabled,
+    channelList: LatticeChannelList? = null,
 ) = RoomListContentState.Rooms(
     securityBannerState = securityBannerState,
     showNewNotificationSoundBanner = showNewNotificationSoundBanner,
@@ -59,6 +60,7 @@ internal fun aRoomsContentState(
     showAllActivity = showAllActivity,
     seenRoomInvites = seenRoomInvites.toImmutableSet(),
     voiceChannels = voiceChannels,
+    channelList = channelList,
 )
 
 internal fun aSkeletonContentState() = RoomListContentState.Skeleton(16)

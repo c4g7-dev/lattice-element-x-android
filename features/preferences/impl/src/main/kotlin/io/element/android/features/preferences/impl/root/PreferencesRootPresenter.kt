@@ -39,6 +39,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.user.toMatrixUser
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.HomeLayout
 import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.sessionstorage.api.SessionData
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -108,6 +109,9 @@ class PreferencesRootPresenter(
         val messageLayout by remember {
             appPreferencesStore.getMessageLayoutFlow()
         }.collectAsState(initial = MessageLayout.Default)
+        val homeLayout by remember {
+            appPreferencesStore.getHomeLayoutFlow()
+        }.collectAsState(initial = HomeLayout.Default)
 
         val otherSessions by remember {
             sessionStore.sessionsFlow()
@@ -184,6 +188,14 @@ class PreferencesRootPresenter(
                         }
                     )
                 }
+                is PreferencesRootEvent.SetHomeLayout -> sessionCoroutineScope.launch {
+                    appPreferencesStore.setHomeLayout(
+                        when (event.homeLayout) {
+                            HomeLayoutOption.Lattice -> HomeLayout.Lattice
+                            HomeLayoutOption.Classic -> HomeLayout.Classic
+                        }
+                    )
+                }
             }
         }
 
@@ -200,6 +212,10 @@ class PreferencesRootPresenter(
             messageLayout = when (messageLayout) {
                 MessageLayout.Lattice -> MessageLayoutOption.Lattice
                 MessageLayout.Bubbles -> MessageLayoutOption.Bubbles
+            },
+            homeLayout = when (homeLayout) {
+                HomeLayout.Lattice -> HomeLayoutOption.Lattice
+                HomeLayout.Classic -> HomeLayoutOption.Classic
             },
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },

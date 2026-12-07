@@ -60,6 +60,12 @@ interface AppPreferencesStore {
     /** Lattice: the chosen message layout, [MessageLayout.Default] until the user picks one. */
     fun getMessageLayoutFlow(): Flow<MessageLayout>
 
+    /** Lattice: how the home screen is laid out. */
+    suspend fun setHomeLayout(layout: HomeLayout)
+
+    /** Lattice: the chosen home layout, [HomeLayout.Default] until the user picks one. */
+    fun getHomeLayoutFlow(): Flow<HomeLayout>
+
     /**
      * @param expanded true to expand the other accounts section.
      */

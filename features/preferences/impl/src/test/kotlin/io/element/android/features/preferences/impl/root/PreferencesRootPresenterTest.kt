@@ -41,6 +41,7 @@ import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.HomeLayout
 import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -165,6 +166,30 @@ class PreferencesRootPresenterTest {
             state.eventSink(PreferencesRootEvent.SetMessageLayout(MessageLayoutOption.Lattice))
             consumeItemsUntilPredicate { it.messageLayout == MessageLayoutOption.Lattice }
             assertThat(appPreferencesStore.getMessageLayoutFlow().first()).isEqualTo(MessageLayout.Lattice)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the home layout is Lattice's until another is chosen, and the choice is stored`() = runTest {
+        val appPreferencesStore = InMemoryAppPreferencesStore()
+        createPreferencesRootPresenter(appPreferencesStore = appPreferencesStore).test {
+            val state = consumeItemsUntilPredicate { it.theme == ThemeOption.System }.last()
+            assertThat(state.homeLayout).isEqualTo(HomeLayoutOption.Lattice)
+            state.eventSink(PreferencesRootEvent.SetHomeLayout(HomeLayoutOption.Classic))
+            consumeItemsUntilPredicate { it.homeLayout == HomeLayoutOption.Classic }
+            assertThat(appPreferencesStore.getHomeLayoutFlow().first()).isEqualTo(HomeLayout.Classic)
+            state.eventSink(PreferencesRootEvent.SetHomeLayout(HomeLayoutOption.Lattice))
+            consumeItemsUntilPredicate { it.homeLayout == HomeLayoutOption.Lattice }
+            assertThat(appPreferencesStore.getHomeLayoutFlow().first()).isEqualTo(HomeLayout.Lattice)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a stored home layout is shown`() = runTest {
+        createPreferencesRootPresenter(appPreferencesStore = InMemoryAppPreferencesStore(homeLayout = HomeLayout.Classic)).test {
+            consumeItemsUntilPredicate { it.homeLayout == HomeLayoutOption.Classic }
             cancelAndIgnoreRemainingEvents()
         }
     }

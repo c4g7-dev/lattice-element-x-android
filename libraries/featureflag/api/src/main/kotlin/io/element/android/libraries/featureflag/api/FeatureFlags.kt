@@ -152,10 +152,11 @@ enum class FeatureFlags(
     VoiceChannels(
         key = "feature.lattice_voice_channels",
         title = "Voice channels",
-        // Lattice: as on the desktop. Off by default until it has been tried on a phone against a real server.
+        // Lattice: on by default, as on the desktop, whose Voice channels section is always there. Kept in Labs as a way
+        // to turn them off: off, call rooms are listed with the other rooms and their calls ring as in Element.
         description = "Show call rooms as voice channels: who is in them under them, joined with one tap, " +
             "Text channels and Voice channels in a space, and New voice channel in a space's menu.",
-        defaultValue = { false },
+        defaultValue = { true },
         isFinished = false,
         isInLabs = true,
     ),
