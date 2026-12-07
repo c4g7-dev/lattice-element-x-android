@@ -17,8 +17,14 @@ sealed interface VideoEmbed {
     /** The page that plays it in a web view, or null for a file, which the app's own player plays. */
     val playerUrl: String?
 
-    /** A YouTube video, played from `youtube-nocookie.com`, from [startSeconds]. */
-    data class YouTube(val videoId: String, val startSeconds: Int) : VideoEmbed {
+    /** Whether it is made to be watched upright (YouTube's Shorts): its card's frame is 9:16. The mini player stays 16:9. */
+    val isPortrait: Boolean get() = this is YouTube && isShort
+
+    /**
+     * A YouTube video, played from `youtube-nocookie.com`, from [startSeconds]. [isShort] for a Short (`/shorts/ID`),
+     * made to be watched upright: see [isPortrait].
+     */
+    data class YouTube(val videoId: String, val startSeconds: Int, val isShort: Boolean = false) : VideoEmbed {
         override val playerUrl = "https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&start=$startSeconds&rel=0&playsinline=1"
     }
 
@@ -55,7 +61,7 @@ object VideoEmbeds {
         val query = queryOf(uri)
         return when {
             host == YOUTU_BE -> segments.singleOrNull()?.let { youTube(it, query) }
-            host in youTubeHosts -> youTubeId(segments, query)?.let { youTube(it, query) }
+            host in youTubeHosts -> youTubeId(segments, query)?.let { youTube(it, query, isShort = segments.first() == "shorts") }
             host == "vimeo.com" -> vimeo(segments, hashFromQuery = null)
             host == "player.vimeo.com" -> segments.takeIf { it.size == 2 && it[0] == "video" }
                 ?.let { vimeo(listOf(it[1]), hashFromQuery = query["h"]) }
@@ -85,10 +91,10 @@ object VideoEmbeds {
         else -> null
     }
 
-    private fun youTube(id: String, query: Map<String, String>): VideoEmbed.YouTube? {
+    private fun youTube(id: String, query: Map<String, String>, isShort: Boolean = false): VideoEmbed.YouTube? {
         if (!youTubeIdPattern.matches(id)) return null
         val start = parseStartTime(query["t"]) ?: parseStartTime(query["start"]) ?: 0
-        return VideoEmbed.YouTube(videoId = id, startSeconds = start)
+        return VideoEmbed.YouTube(videoId = id, startSeconds = start, isShort = isShort)
     }
 
     private fun vimeo(segments: List<String>, hashFromQuery: String?): VideoEmbed.Vimeo? {
