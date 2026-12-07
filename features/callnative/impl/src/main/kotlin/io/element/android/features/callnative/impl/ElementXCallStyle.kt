@@ -13,6 +13,7 @@ import io.element.android.call.ui.theme.ElementCallColors
 import io.element.android.call.ui.theme.ElementCallIcons
 import io.element.android.call.ui.theme.ElementCallStyle
 import io.element.android.call.ui.theme.ElementCallTypography
+import io.element.android.compound.theme.InterComPalette
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
@@ -21,21 +22,22 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarType
 /**
  * How Element X dresses the native call.
  *
- * Deliberately almost nothing. The component's own defaults are already Compound - its colours are
- * Compound's dark palette and its glyphs are Compound vectors - so re-deriving them from
- * `ElementTheme` would buy no visual change and a lot of mapping to keep in step. The call also stays
- * dark in a light-themed app on purpose: it is a video surface, as it is in Element Call on the web.
+ * Deliberately little. The component's own defaults are Compound - its colours are Compound's dark
+ * palette and its glyphs are Compound vectors. Lattice puts its own dark greys in place of Compound's
+ * bluish ones ([latticeCallColors]), so the call matches the rest of the app and the desktop's call. The
+ * call also stays dark in a light-themed app on purpose: it is a video surface, as it is in Element Call
+ * on the web.
  *
  * What the component genuinely cannot do is turn an `mxc://` URL into a picture, because that needs a
- * Matrix media loader. So the avatar is the one thing overridden here, and it is what makes faces
- * appear on the tiles rather than initials.
+ * Matrix media loader. So the avatar is overridden here too, and it is what makes faces appear on the
+ * tiles rather than initials.
  */
 @Composable
 fun rememberElementXCallStyle(): ElementCallStyle {
     val icons = ElementCallIcons.default()
     return remember(icons) {
         ElementCallStyle(
-            colors = ElementCallColors.Dark,
+            colors = latticeCallColors,
             typography = ElementCallTypography.Default,
             icons = icons,
             avatar = { data, size ->
@@ -54,4 +56,28 @@ fun rememberElementXCallStyle(): ElementCallStyle {
             },
         )
     }
+}
+
+/**
+ * Lattice: the call in the greys of Lattice's dark theme, as the desktop's call has them: the call on the dark
+ * surface, a tile one step up, the control bar's pill the step above that. No blue in the greys, so faces and shared
+ * screens keep their own colours. The accents (who speaks, hang up, sharing) stay the component's.
+ */
+internal val latticeCallColors: ElementCallColors = with(InterComPalette) {
+    ElementCallColors.Dark.copy(
+        textPrimary = darkText,
+        textSecondary = darkTextSecondary,
+        iconPrimary = darkText,
+        iconSecondary = darkTextSecondary,
+        bgCanvas = darkSurface,
+        bgSubtlePrimary = darkRaised,
+        bgSubtleSecondary = darkSelected,
+        borderThumbnail = darkBorder,
+        borderControl = darkBorder,
+        overlayScrim = darkSurface.copy(alpha = 0.8f),
+        controlsScrim = darkSurface.copy(alpha = 0.7f),
+        barBackground = darkRaised,
+        borderInteractiveSecondary = darkBorder,
+        iconOnSolidPrimary = darkSurface,
+    )
 }

@@ -61,6 +61,8 @@ object LatticeRenderPreviews : TestParameterValuesProvider() {
         "JoinInviteLinkViewPreview",
         "HomeTopBarPreview",
         "HomeTopBarSpacesPreview",
+        "CallScreenInLatticeColorsPreview",
+        "CallScreenInLatticeColorsLandscapePreview",
     )
 
     private val ownPreviews by lazy { AndroidComposablePreviewScanner().scanPackageTrees("ui.lattice").getPreviews() }
