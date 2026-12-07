@@ -60,7 +60,7 @@ class LinkCardArrivalTest : RobolectricTest() {
             override fun cached(link: TimelineItemLinkPreview, settings: LinkPreviewSettings): LinkPreview? = null
             override suspend fun load(link: TimelineItemLinkPreview, settings: LinkPreviewSettings) = fromHomeserver.await()
             override fun hide(eventId: EventId) = Unit
-            override fun play(video: VideoEmbed, title: String?, eventId: EventId?) = Unit
+            override fun play(video: VideoEmbed, title: String?, eventId: EventId?, isFullScreen: Boolean) = Unit
         }
         // A different sender for each message: a message's row is named after its sender, which tells where it is
         val newest = aTimelineItemEvent(

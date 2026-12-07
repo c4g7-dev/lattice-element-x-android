@@ -56,6 +56,7 @@ internal fun TimelineItemLinkPreviewsView(
                         preview = preview,
                         onOpen = { uriHandler.openUri(preview.url) },
                         onPlay = video?.let { { linkPreviews.play(it, preview.title, eventId) } },
+                        onFullScreen = video?.let { { linkPreviews.play(it, preview.title, eventId, isFullScreen = true) } },
                         onHide = if (event.isMine && eventId != null) {
                             { linkPreviews.hide(eventId) }
                         } else {

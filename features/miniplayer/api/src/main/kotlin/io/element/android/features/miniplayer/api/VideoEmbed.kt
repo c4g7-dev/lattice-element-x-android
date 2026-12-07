@@ -17,7 +17,7 @@ sealed interface VideoEmbed {
     /** The page that plays it in a web view, or null for a file, which the app's own player plays. */
     val playerUrl: String?
 
-    /** Whether it is made to be watched upright (YouTube's Shorts): its card's frame is 9:16. The mini player stays 16:9. */
+    /** Whether it is made to be watched upright (YouTube's Shorts): its card's frame is 9:16, and the mini player is upright. */
     val isPortrait: Boolean get() = this is YouTube && isShort
 
     /**

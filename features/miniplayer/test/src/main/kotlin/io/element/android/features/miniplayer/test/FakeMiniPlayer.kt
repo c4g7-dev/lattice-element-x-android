@@ -19,9 +19,9 @@ class FakeMiniPlayer : MiniPlayer {
 
     val played = mutableListOf<MiniPlayerVideo>()
 
-    override fun play(video: MiniPlayerVideo) {
+    override fun play(video: MiniPlayerVideo, isFullScreen: Boolean) {
         played += video
-        mutableState.value = MiniPlayerState.Playing(video, isFullScreen = false)
+        mutableState.value = MiniPlayerState.Playing(video, isFullScreen = isFullScreen)
     }
 
     override fun setFullScreen(isFullScreen: Boolean) {

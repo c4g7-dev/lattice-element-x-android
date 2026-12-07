@@ -45,8 +45,8 @@ class DefaultMiniPlayer(
             .launchIn(sessionCoroutineScope)
     }
 
-    override fun play(video: MiniPlayerVideo) {
-        mutableState.value = MiniPlayerState.Playing(video = video, isFullScreen = false)
+    override fun play(video: MiniPlayerVideo, isFullScreen: Boolean) {
+        mutableState.value = MiniPlayerState.Playing(video = video, isFullScreen = isFullScreen)
     }
 
     override fun setFullScreen(isFullScreen: Boolean) {

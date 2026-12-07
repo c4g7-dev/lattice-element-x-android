@@ -49,4 +49,5 @@
     <!-- Lattice: link preview cards. -->
     <string name="screen_room_link_preview_hide">Hide the preview</string>
     <string name="screen_room_link_preview_play">Play the video</string>
+    <string name="screen_room_link_preview_full_screen">Watch full screen</string>
 </resources>

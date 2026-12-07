@@ -63,6 +63,8 @@ private fun PreviewCard(preview: LinkPreview, onPlay: (() -> Unit)? = null, onHi
         onOpen = {},
         onPlay = onPlay,
         onHide = onHide,
+        // A video's card has the full screen button too
+        onFullScreen = onPlay,
         image = { _, modifier -> PlaceholderPicture(modifier) },
     )
 }
