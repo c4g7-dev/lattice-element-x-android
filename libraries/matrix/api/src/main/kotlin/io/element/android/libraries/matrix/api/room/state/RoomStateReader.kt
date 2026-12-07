@@ -51,4 +51,10 @@ interface RoomStateReader {
      * Nothing for an unknown room.
      */
     fun localStateEventsFlow(roomId: RoomId, eventType: String): Flow<List<RawStateEvent>>
+
+    /**
+     * Sends a state event of any type, [contentJson] a JSON object, to [roomId] with [stateKey], through the SDK, and returns
+     * once the homeserver has it. Whether the user may is for the room's power levels: the homeserver refuses it otherwise.
+     */
+    suspend fun sendStateEvent(roomId: RoomId, eventType: String, stateKey: String, contentJson: String): Result<Unit>
 }

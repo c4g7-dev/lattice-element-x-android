@@ -23,12 +23,16 @@ class FakeRoomStateReader(
     remoteState: Map<RoomId, List<RawStateEvent>> = emptyMap(),
     localState: Map<RoomId, List<RawStateEvent>> = emptyMap(),
     private val fetchFailure: (RoomId) -> Throwable? = { null },
+    private val sendFailure: (RoomId, RawStateEvent) -> Throwable? = { _, _ -> null },
 ) : RoomStateReader {
     private val remote = MutableStateFlow(remoteState)
     private val local = MutableStateFlow(localState)
 
     /** The requests made, in order: `"<room id> <type>/<state key>"` for one event, `"<room id> state"` for the whole state. */
     val requests = mutableListOf<String>()
+
+    /** The state events sent, in order, as [RawStateEvent]s of the room they were sent to. */
+    val sentEvents = mutableListOf<Pair<RoomId, RawStateEvent>>()
 
     fun setRemoteState(roomId: RoomId, events: List<RawStateEvent>) {
         remote.value += roomId to events
@@ -62,5 +66,15 @@ class FakeRoomStateReader(
 
     override fun localStateEventsFlow(roomId: RoomId, eventType: String): Flow<List<RawStateEvent>> {
         return local.map { state -> state[roomId].orEmpty().filter { it.type == eventType } }.distinctUntilChanged()
+    }
+
+    /** Records the event and, unless [sendFailure] fails it, puts it in the server's state in place of the one it replaces. */
+    override suspend fun sendStateEvent(roomId: RoomId, eventType: String, stateKey: String, contentJson: String): Result<Unit> {
+        val event = RawStateEvent(type = eventType, stateKey = stateKey, contentJson = contentJson)
+        sendFailure(roomId, event)?.let { return Result.failure(it) }
+        sentEvents += roomId to event
+        val others = remote.value[roomId].orEmpty().filterNot { it.type == eventType && it.stateKey == stateKey }
+        remote.value += roomId to others + event
+        return Result.success(Unit)
     }
 }

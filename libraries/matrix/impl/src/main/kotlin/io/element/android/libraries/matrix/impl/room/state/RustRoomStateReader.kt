@@ -39,7 +39,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Lattice: [RoomStateReader] on the Rust SDK. The local side reads the SDK's store; the fetches are requests of their own
+ * Lattice: [RoomStateReader] on the Rust SDK. The local side reads the SDK's store, and state is sent through it; the fetches are requests of their own
  * to the homeserver's client-server API, on the session's access token, as [TypedRoomCreator][io.element.android.libraries.matrix.impl.createroom.TypedRoomCreator]
  * creates rooms: the SDK has no call that reads a room's state from the server.
  *
@@ -120,6 +120,15 @@ internal class RustRoomStateReader(
     }
         .buffer(Channel.CONFLATED)
         .flowOn(dispatcher)
+
+    override suspend fun sendStateEvent(roomId: RoomId, eventType: String, stateKey: String, contentJson: String): Result<Unit> =
+        withContext(dispatcher) {
+            runCatchingExceptions {
+                val room = client.getRoom(roomId.value) ?: throw StateRequestException("Sending $eventType in $roomId: the room is not known")
+                room.use { it.sendStateEventRaw(eventType, stateKey, contentJson, null) }
+                Unit
+            }
+        }
 
     private suspend fun <T> authenticatedGet(path: String, read: (code: Int, body: InputStream?) -> T): T {
         return try {
