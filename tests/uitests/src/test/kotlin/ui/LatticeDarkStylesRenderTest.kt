@@ -46,7 +46,7 @@ object LatticeDarkStylesPreviews : TestParameterValuesProvider() {
             .filter { preview -> names.any { preview.methodName == it } }
             .filter { preview -> preview.previewInfo.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES }
             // The room of MessagesView: its first state only
-            .filter { preview -> preview.methodName != "MessagesViewPreview" || (preview.previewIndex ?: 0) == 0 }
+            .filter { preview -> preview.methodName != "MessagesViewPreview" || preview.previewIndex in setOf(null, 0) }
 }
 
 @RunWith(TestParameterInjector::class)

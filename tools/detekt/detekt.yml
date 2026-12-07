@@ -247,6 +247,10 @@ Compose:
       - LocalLatticeRoles
       # Lattice: the link preview cards of the room open: which preview a link shows, by the privacy rules.
       - LocalTimelineLinkPreviews
+      # Lattice: the dark style chosen in the settings (Midnight or Dark), and the greys it draws the screen with, given
+      # by ElementTheme beside LocalCompoundColors.
+      - LocalDarkStyle
+      - LocalLatticeGreys
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:
