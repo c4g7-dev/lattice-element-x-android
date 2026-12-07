@@ -61,6 +61,22 @@ class CallLiveStateTest {
     }
 
     @Test
+    fun `someone sharing only a second or third screen shares`() {
+        val aliceTile = aTile("alice", userId = alice)
+        val aliceSecond = aTile("alice", kind = MatrixRtcTileKind.SCREEN_SHARE_2, userId = alice)
+        val bobTile = aTile("bob", userId = bob)
+        val bobThird = aTile("bob", kind = MatrixRtcTileKind.SCREEN_SHARE_3, userId = bob)
+        val carolTile = aTile("carol", userId = carol)
+        val snapshot = aSnapshot().copy(
+            roster = aWindowedRoster(aliceSecond, bobThird, aliceTile, bobTile, carolTile, detailFor = setOf(aliceTile.id, bobTile.id, carolTile.id)),
+        )
+
+        val sharing = snapshot.toCallLiveState().participants.mapValues { it.value.isSharingScreen }
+
+        assertThat(sharing).containsExactly(UserId(alice.value), true, UserId(bob.value), true, UserId(carol.value), false)
+    }
+
+    @Test
     fun `the session's call state follows its controller, nothing without a call`() = runTest {
         val controller = FakeElementCallController()
         val provider = DefaultCallLiveStateProvider(FakeElementCallControllers(controller))

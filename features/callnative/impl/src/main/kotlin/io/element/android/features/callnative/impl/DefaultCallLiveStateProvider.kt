@@ -47,7 +47,8 @@ class DefaultCallLiveStateProvider(
  */
 internal fun ElementCallSnapshot.toCallLiveState(): CallLiveState {
     val participants = mutableMapOf<UserId, CallParticipantLiveState>()
-    val sharing = roster.order.filter { it.id.kind == MatrixRtcTileKind.SCREEN_SHARE }.map { it.userId.value }.toSet()
+    // Any of a person's screen shares, the second or third alone included.
+    val sharing = roster.order.filter { it.id.kind.isScreenShare }.map { it.userId.value }.toSet()
     roster.order.filter { it.id.kind == MatrixRtcTileKind.PERSON }.forEach { ref ->
         val detail = roster.detail[ref.id]
         val userId = UserId(ref.userId.value)
