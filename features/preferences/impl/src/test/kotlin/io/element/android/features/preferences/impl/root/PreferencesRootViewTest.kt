@@ -285,6 +285,21 @@ class PreferencesRootViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `Lattice - click on Voice in Calls invokes the expected callback`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
+        ensureCalledOnce { callback ->
+            setView(
+                aPreferencesRootState(
+                    eventSink = eventsRecorder,
+                ),
+                onOpenCallVoiceSettings = callback,
+            )
+            val text = activity!!.getString(R.string.screen_preferences_calls_voice)
+            onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        }
+    }
+
+    @Test
     fun `click on Screen lock invokes the expected callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
         ensureCalledOnce { callback ->
@@ -454,6 +469,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onOpenChatSettings: () -> Unit = EnsureNeverCalled(),
     onOpenLocationSettings: () -> Unit = EnsureNeverCalled(),
     onOpenLabs: () -> Unit = EnsureNeverCalled(),
+    onOpenCallVoiceSettings: () -> Unit = EnsureNeverCalled(),
     onEditProfileClick: (MatrixUser) -> Unit = EnsureNeverCalledWithParam(),
     onSecureBackupClick: () -> Unit = EnsureNeverCalled(),
     onManageAccountClick: (url: String) -> Unit = EnsureNeverCalledWithParam(),
@@ -480,6 +496,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
             onOpenChatSettings = onOpenChatSettings,
             onOpenLocationSettings = onOpenLocationSettings,
             onOpenLabs = onOpenLabs,
+            onOpenCallVoiceSettings = onOpenCallVoiceSettings,
             onEditProfileClick = onEditProfileClick,
             onSecureBackupClick = onSecureBackupClick,
             onManageAccountClick = onManageAccountClick,

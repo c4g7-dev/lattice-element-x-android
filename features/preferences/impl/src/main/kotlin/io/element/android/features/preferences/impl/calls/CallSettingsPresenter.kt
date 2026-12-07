@@ -41,7 +41,12 @@ class CallSettingsPresenter(
         return CallSettingsState(
             voice = settings?.voice?.let { CallVoiceState(isMicrophoneMuted = it.isMicrophoneMuted, isDeafened = it.isDeafened) },
             preferences = settings?.preferences?.let {
-                CallPreferencesState(stageLayout = it.stageLayout, aloneTimeout = it.aloneTimeout, cameraResolution = it.cameraResolution)
+                CallPreferencesState(
+                    stageLayout = it.stageLayout,
+                    aloneTimeout = it.aloneTimeout,
+                    cameraResolution = it.cameraResolution,
+                    voiceInput = it.voiceInput,
+                )
             },
             eventSink = ::handleEvent,
         )

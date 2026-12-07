@@ -29,6 +29,7 @@ import io.element.android.features.preferences.api.PreferencesEntryPoint
 import io.element.android.features.preferences.impl.about.AboutNode
 import io.element.android.features.preferences.impl.analytics.AnalyticsSettingsNode
 import io.element.android.features.preferences.impl.blockedusers.BlockedUsersNode
+import io.element.android.features.preferences.impl.calls.CallVoiceInputNode
 import io.element.android.features.preferences.impl.chat.ChatSettingsNode
 import io.element.android.features.preferences.impl.developer.DeveloperSettingsNode
 import io.element.android.features.preferences.impl.labs.LabsNode
@@ -92,6 +93,9 @@ class PreferencesFlowNode(
 
         @Parcelize
         data object ChatSettings : NavTarget
+
+        @Parcelize
+        data object CallVoiceSettings : NavTarget
 
         @Parcelize
         data object LocationSettings : NavTarget
@@ -185,6 +189,10 @@ class PreferencesFlowNode(
 
                     override fun navigateToChatSettings() {
                         backstack.push(NavTarget.ChatSettings)
+                    }
+
+                    override fun navigateToCallVoiceSettings() {
+                        backstack.push(NavTarget.CallVoiceSettings)
                     }
 
                     override fun navigateToLocationSettings() {
@@ -360,6 +368,9 @@ class PreferencesFlowNode(
             }
             NavTarget.ChatSettings -> {
                 createNode<ChatSettingsNode>(buildContext)
+            }
+            NavTarget.CallVoiceSettings -> {
+                createNode<CallVoiceInputNode>(buildContext)
             }
             NavTarget.MediaSettings -> {
                 createNode<MediaSettingsNode>(buildContext)

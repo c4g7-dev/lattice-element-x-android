@@ -59,6 +59,7 @@ object LatticeRenderPreviews : TestParameterValuesProvider() {
         "HomeViewUnderCallBarPreview",
         "CallVoiceSectionPreview",
         "CallPreferencesSectionPreview",
+        "CallVoiceInputViewPreview",
         "SpaceInviteViewPreview",
         "JoinInviteLinkViewPreview",
         "HomeTopBarPreview",

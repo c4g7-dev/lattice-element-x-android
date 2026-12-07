@@ -49,4 +49,32 @@
     <string name="screen_preferences_calls_camera_description">1080p is sharper, and uses more data and battery: phones run warm at it. From the next call.</string>
     <string name="screen_preferences_calls_camera_720p">720p</string>
     <string name="screen_preferences_calls_camera_1080p">1080p</string>
+    <!-- Lattice: Settings, Calls, Voice: the desktop's voice settings (settings.voice in its call's app.json). -->
+    <string name="screen_preferences_calls_voice">Voice</string>
+    <string name="screen_preferences_calls_voice_activity">Voice activity</string>
+    <string name="screen_preferences_calls_push_to_talk">Push to talk</string>
+    <string name="screen_preferences_calls_input_mode">Input mode</string>
+    <string name="screen_preferences_calls_input_mode_description">Voice activity sends your voice whenever you speak. Push to talk sends it only while you hold Talk on the call screen, or the volume key you choose below.</string>
+    <string name="screen_preferences_calls_input_sensitivity">Input sensitivity</string>
+    <string name="screen_preferences_calls_auto_sensitivity">Automatically determine input sensitivity</string>
+    <string name="screen_preferences_calls_auto_sensitivity_description">The microphone opens when you speak louder than the noise around you.</string>
+    <string name="screen_preferences_calls_manual_sensitivity_description">Your voice goes through while the level is right of the line, which the slider sets. Speak normally: the bar turns green while you are heard.</string>
+    <string name="screen_preferences_calls_meter_description">The bar turns green while your voice goes through. The line is where the microphone opens.</string>
+    <string name="screen_preferences_calls_meter_unavailable">The level shows once Lattice may use the microphone.</string>
+    <string name="screen_preferences_calls_allow_microphone">Allow the microphone</string>
+    <string name="screen_preferences_calls_level">Microphone level</string>
+    <string name="screen_preferences_calls_decibels">%1$d dB</string>
+    <string name="screen_preferences_calls_push_to_talk_key">Volume key</string>
+    <string name="screen_preferences_calls_push_to_talk_key_none">None</string>
+    <string name="screen_preferences_calls_push_to_talk_key_volume_up">Volume up</string>
+    <string name="screen_preferences_calls_push_to_talk_key_volume_down">Volume down</string>
+    <string name="screen_preferences_calls_push_to_talk_key_description">Hold it to talk while the call screen is in front. Everywhere else, and with None, it changes the volume as usual.</string>
+    <string name="screen_preferences_calls_release_delay">Release delay</string>
+    <string name="screen_preferences_calls_milliseconds">%1$d ms</string>
+    <string name="screen_preferences_calls_release_delay_description">How long the microphone stays open after you let go, so that the end of a word is not cut off.</string>
+    <string name="screen_preferences_calls_push_to_talk_sounds">Play a sound when the microphone opens and closes</string>
+    <string name="screen_preferences_calls_noise_suppression">Noise suppression</string>
+    <string name="screen_preferences_calls_noise_suppression_off">Off</string>
+    <string name="screen_preferences_calls_noise_suppression_standard">Standard</string>
+    <string name="screen_preferences_calls_noise_suppression_description">Standard is this phone\'s own noise suppression for calls. Off sends your microphone as the phone captures it: some phones keep theirs on whatever this says.</string>
 </resources>

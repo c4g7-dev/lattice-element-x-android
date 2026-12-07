@@ -16,11 +16,15 @@ import io.element.android.call.api.ElementCallStageLayout
 import io.element.android.call.api.rtc.MatrixRtcCameraResolution
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
+import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.DropdownOption
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
 import io.element.android.libraries.designsystem.components.preferences.PreferenceDropdown
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.IconSource
+import io.element.android.libraries.designsystem.theme.components.ListItem
+import io.element.android.libraries.designsystem.theme.components.Text
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -31,6 +35,7 @@ import kotlinx.collections.immutable.toImmutableList
 @Composable
 fun CallPreferencesSection(
     state: CallSettingsState,
+    onOpenVoiceSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val preferences = state.preferences ?: return
@@ -38,6 +43,13 @@ fun CallPreferencesSection(
         title = stringResource(R.string.screen_preferences_calls_title),
         modifier = modifier,
     ) {
+        // Lattice: voice activity or push to talk, on a page of its own: its level meter opens the microphone while shown.
+        ListItem(
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.MicOn())),
+            content = { Text(stringResource(R.string.screen_preferences_calls_voice)) },
+            supportingContent = { Text(preferences.voiceInput.summary()) },
+            onClick = onOpenVoiceSettings,
+        )
         PreferenceDropdown(
             icon = CompoundIcons.Grid(),
             dropDownIcon = CompoundIcons.ChevronUpDown(),
@@ -100,5 +112,5 @@ internal data class CameraResolutionOption(val resolution: MatrixRtcCameraResolu
 @PreviewsDayNight
 @Composable
 internal fun CallPreferencesSectionPreview(@PreviewParameter(PreferencesCallSettingsStatePreviewParam::class) state: CallSettingsState) = ElementPreview {
-    CallPreferencesSection(state = state)
+    CallPreferencesSection(state = state, onOpenVoiceSettings = {})
 }

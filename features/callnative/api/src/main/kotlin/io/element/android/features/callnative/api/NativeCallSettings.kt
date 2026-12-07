@@ -10,8 +10,10 @@ package io.element.android.features.callnative.api
 import io.element.android.call.api.ElementCallAloneTimeout
 import io.element.android.call.api.ElementCallPreferences
 import io.element.android.call.api.ElementCallStageLayout
+import io.element.android.call.api.ElementCallVoiceInput
 import io.element.android.call.api.ElementCallVoiceSettings
 import io.element.android.call.api.rtc.MatrixRtcCameraResolution
+import io.element.android.call.api.rtc.MatrixRtcVoiceMeter
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -26,6 +28,12 @@ interface NativeCallSettings {
 
     /** Changes one setting. */
     fun change(change: NativeCallSettingsChange)
+
+    /**
+     * The microphone's level as the voice gate hears it: the running call's, or outside a call a capture of its own, open
+     * while this is collected. Null while native calls are off, or where the microphone may not be used.
+     */
+    fun voiceMeter(): Flow<MatrixRtcVoiceMeter?>
 }
 
 /** What [NativeCallSettings.state] says. */
@@ -51,4 +59,7 @@ sealed interface NativeCallSettingsChange {
 
     /** The size the camera is sent at, from the next call. */
     data class CameraResolution(val resolution: MatrixRtcCameraResolution) : NativeCallSettingsChange
+
+    /** Voice activity or push to talk, the sensitivity and noise suppression; a running call takes them at once. */
+    data class VoiceInput(val input: ElementCallVoiceInput) : NativeCallSettingsChange
 }

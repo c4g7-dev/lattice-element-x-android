@@ -46,6 +46,9 @@ class PreferencesRootNode(
         fun navigateToChatSettings()
         fun navigateToLocationSettings()
         fun navigateToLabs()
+
+        /** Lattice: Settings, Calls, Voice. */
+        fun navigateToCallVoiceSettings()
     }
 
     private val callback: Callback = callback()
@@ -85,6 +88,7 @@ class PreferencesRootNode(
             onOpenChatSettings = callback::navigateToChatSettings,
             onOpenLocationSettings = callback::navigateToLocationSettings,
             onOpenLabs = callback::navigateToLabs,
+            onOpenCallVoiceSettings = callback::navigateToCallVoiceSettings,
             onOpenLockScreenSettings = callback::navigateToLockScreenSettings,
             onOpenRageShake = callback::navigateToBugReport,
             onSecureBackupClick = callback::navigateToSecureBackup,

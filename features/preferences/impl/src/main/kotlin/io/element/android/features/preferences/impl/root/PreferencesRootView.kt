@@ -76,6 +76,7 @@ fun PreferencesRootView(
     onOpenChatSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenLabs: () -> Unit,
+    onOpenCallVoiceSettings: () -> Unit,
     onEditProfileClick: (MatrixUser) -> Unit,
     onSecureBackupClick: () -> Unit,
     onManageAccountClick: (url: String) -> Unit,
@@ -155,7 +156,7 @@ fun PreferencesRootView(
                 onOpenLocationSettings = onOpenLocationSettings,
             )
             // Lattice: the call's own preferences, outside calls.
-            CallPreferencesSection(state = state.callSettingsState)
+            CallPreferencesSection(state = state.callSettingsState, onOpenVoiceSettings = onOpenCallVoiceSettings)
             // General section
             GeneralSection(
                 state = state,
@@ -390,6 +391,7 @@ private fun ContentToPreview(state: PreferencesRootState) {
         onOpenMediaSettings = {},
         onOpenChatSettings = {},
         onOpenLabs = {},
+        onOpenCallVoiceSettings = {},
         onOpenAbout = {},
         onOpenInterComUpdate = {},
         onOpenLockScreenSettings = {},
