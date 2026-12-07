@@ -72,6 +72,15 @@ object ElementTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalCompoundColors.current.isLight
+
+    /**
+     * Lattice: the dark style chosen in the settings, whether the app is dark at the moment or not (the call is always
+     * dark, and takes it).
+     */
+    val darkStyle: DarkStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalDarkStyle.current
 }
 
 // Global variables (application level)
@@ -90,6 +99,8 @@ internal val LocalCompoundColors = staticCompositionLocalOf { interComColorsLigh
  * @param materialColorsLight the Material 3 [ColorScheme] to use in light theme.
  * @param materialColorsDark the Material 3 [ColorScheme] to use in dark theme.
  * @param typography the Material 3 [Typography] tokens to use. It'll use [compoundTypography] by default.
+ * @param darkStyle Lattice: the greys of the dark theme, when [compoundDark] is Lattice's own palette. By default the
+ * style of the [ElementTheme] around this one, Midnight at the top.
  * @param content the content to apply the theme to.
  */
 @Composable
@@ -105,27 +116,32 @@ fun ElementTheme(
     materialColorsLight: ColorScheme = compoundLight.toMaterialColorScheme(),
     materialColorsDark: ColorScheme = compoundDark.toMaterialColorScheme(),
     typography: Typography = compoundTypography,
+    darkStyle: DarkStyle = LocalDarkStyle.current,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = theme.isDark()
+    // Lattice: its own dark palette in the style chosen in the settings
+    val isLatticeDark = compoundDark == interComColorsDark
+    val styledDark = if (isLatticeDark) darkStyle.colors else compoundDark
     val currentCompoundColor = when {
         darkTheme -> if (theme == Theme.Black) {
-            compoundDark.copy(
+            styledDark.copy(
                 bgCanvasDefault = Color.Black,
                 separatorSecondary = InterComPalette.darkSelected,
             )
         } else {
-            compoundDark
+            styledDark
         }
         else -> compoundLight
     }
+    val latticeGreys = darkStyle.greys.takeIf { darkTheme && theme != Theme.Black && isLatticeDark }
 
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> if (theme == Theme.Black) {
+        darkTheme -> if (theme == Theme.Black || styledDark !== compoundDark) {
             currentCompoundColor.toMaterialColorScheme()
         } else {
             materialColorsDark
@@ -165,6 +181,8 @@ fun ElementTheme(
     }
     CompositionLocalProvider(
         LocalCompoundColors provides currentCompoundColor,
+        LocalDarkStyle provides darkStyle,
+        LocalLatticeGreys provides latticeGreys,
         LocalContentColor provides colorScheme.onSurface,
         // Configure the keyboard focus style: Draw a blue inset ring around the focused component.
         // Ref: https://www.figma.com/design/hlbsmSekQorGRN1t2R9JEy/Accessibility-checks?node-id=271-42066

@@ -25,14 +25,43 @@ import io.element.android.compound.tokens.generated.compoundColorsLight
  * reads the theme follows, and whatever Compound adds later keeps its own value until it is given one here.
  */
 object InterComPalette {
-    // Dark, with the values of the desktop's Lattice Dark: one surface for the whole screen (the list of rooms and the
-    // timeline alike), one step raised for what sits on it (the composer, link cards, bars, other people's messages,
-    // what is pointed at), one more for what is selected, and the hairlines between surfaces in that colour. The greys
-    // have no blue in them, so pictures and shared screens keep their own colours next to them.
-    val darkSurface = Color(0xff0e0e11)
-    val darkRaised = Color(0xff17171b)
-    val darkSelected = Color(0xff212126)
-    val darkHairline = darkSelected
+    /**
+     * The desktop's Lattice Midnight, the default dark style: near-black, the room list and the timeline one surface,
+     * what sits on it a step up (other people's messages and link cards the quieter card step, the composer's field and
+     * the bars the raised one), what is selected a step more, the hairlines between surfaces under that.
+     */
+    val midnight = LatticeDarkGreys(
+        list = Color(0xff070708),
+        chat = Color(0xff070708),
+        hairline = Color(0xff1d1d21),
+        card = Color(0xff0d0d10),
+        raised = Color(0xff131316),
+        listRaised = Color(0xff111114),
+        float = Color(0xff141417),
+        selected = Color(0xff222227),
+    )
+
+    /**
+     * The desktop's Lattice Dark, chosen in the settings (Dark style): stepped greys, the room list a step brighter than
+     * the timeline, the composer's field, link cards and other people's messages a step up from the timeline.
+     */
+    val stepped = LatticeDarkGreys(
+        list = Color(0xff141417),
+        chat = Color(0xff0a0a0c),
+        hairline = Color(0xff202025),
+        card = Color(0xff121215),
+        raised = Color(0xff121215),
+        listRaised = Color(0xff1b1b1f),
+        float = Color(0xff1d1d22),
+        selected = Color(0xff232328),
+    )
+
+    // Dark: the default style's greys, by the names the rest of the app reads. The greys have no blue in them, so
+    // pictures and shared screens keep their own colours next to them.
+    val darkSurface = midnight.chat
+    val darkRaised = midnight.raised
+    val darkSelected = midnight.selected
+    val darkHairline = midnight.hairline
     val darkBorder = Color(0xff3a3a41)
     val darkBorderStrong = Color(0xff6f6f79)
     val darkTextDisabled = Color(0xff73737d)
@@ -59,32 +88,62 @@ object InterComPalette {
     val lightAccent = Color(0xff4f5bd5)
 }
 
-val interComColorsDark: SemanticColors = with(InterComPalette) {
+/**
+ * Lattice's greys of one dark style, by what they paint, with the names the desktop's config.json gives them (docs/DESIGN.md).
+ * Android has no rail of spaces and no user panel, so it has no use for those two.
+ */
+data class LatticeDarkGreys(
+    /** The room list. */
+    val list: Color,
+    /** The timeline, and every screen that is not the room list. */
+    val chat: Color,
+    /** The line between two surfaces. */
+    val hairline: Color,
+    /** On the timeline: other people's messages, link cards, reactions. */
+    val card: Color,
+    /** On the timeline: the composer's field, the jump bars; elsewhere a field, a card, what is pressed. */
+    val raised: Color,
+    /** On the room list: a field, a filter, a row that is pressed. */
+    val listRaised: Color,
+    /** What floats over the room list: menus. */
+    val float: Color,
+    /** What is selected, your own messages, the button of a bar. */
+    val selected: Color,
+)
+
+/** The default dark style, Lattice Midnight. */
+val interComColorsDark: SemanticColors = interComDarkColors(InterComPalette.midnight)
+
+/** The stepped dark style, Lattice Dark. */
+val interComColorsDarkStepped: SemanticColors = interComDarkColors(InterComPalette.stepped)
+
+/** The palette of one dark style: the colours of every screen but the room list's, whose own are [forList]. */
+private fun interComDarkColors(greys: LatticeDarkGreys): SemanticColors = with(InterComPalette) {
     compoundColorsDark.copy(
         // Surfaces
-        bgCanvasDefault = darkSurface,
-        bgCanvasDefaultLevel1 = darkRaised,
-        bgCanvasDisabled = darkRaised,
-        bgSubtlePrimary = darkSelected,
-        bgSubtleSecondary = darkRaised,
-        bgSubtleSecondaryLevel0 = darkSurface,
-        bgSubtleTertiary = darkRaised,
-        bgBadgeDefault = darkSurface,
-        bgBadgeSecondary = darkSelected,
+        bgCanvasDefault = greys.chat,
+        bgCanvasDefaultLevel1 = greys.raised,
+        bgCanvasDisabled = greys.raised,
+        bgSubtlePrimary = greys.selected,
+        bgSubtleSecondary = greys.raised,
+        bgSubtleSecondaryLevel0 = greys.chat,
+        bgSubtleTertiary = greys.raised,
+        bgBadgeDefault = greys.chat,
+        bgBadgeSecondary = greys.selected,
         bgBadgePrimary = darkText,
-        separatorPrimary = darkSelected,
-        separatorSecondary = darkHairline,
+        separatorPrimary = greys.hairline,
+        separatorSecondary = greys.hairline,
         // Neutral actions
         bgActionPrimaryRest = darkText,
         bgActionPrimaryHovered = Color(0xffd6d6dc),
         bgActionPrimaryPressed = Color(0xffbcbcc4),
         bgActionPrimaryDisabled = Color(0xff4c4c54),
-        bgActionSecondaryRest = darkSurface,
+        bgActionSecondaryRest = greys.chat,
         bgActionSecondaryHovered = Color(0x14f0f0f3),
         bgActionSecondaryPressed = Color(0x24f0f0f3),
-        bgActionTertiaryRest = darkSurface,
-        bgActionTertiaryHovered = darkRaised,
-        bgActionTertiarySelected = darkSelected,
+        bgActionTertiaryRest = greys.chat,
+        bgActionTertiaryHovered = greys.raised,
+        bgActionTertiarySelected = greys.selected,
         borderDisabled = Color(0xff323237),
         borderInteractiveSecondary = darkBorder,
         borderInteractivePrimary = darkBorderStrong,
@@ -94,7 +153,7 @@ val interComColorsDark: SemanticColors = with(InterComPalette) {
         textActionPrimary = darkText,
         textSecondary = darkTextSecondary,
         textDisabled = darkTextDisabled,
-        textOnSolidPrimary = darkSurface,
+        textOnSolidPrimary = greys.chat,
         iconPrimary = darkText,
         iconPrimaryAlpha = darkText.copy(alpha = 0.96f),
         iconSecondary = darkTextSecondary,
@@ -104,7 +163,7 @@ val interComColorsDark: SemanticColors = with(InterComPalette) {
         iconQuaternary = Color(0xff4c4c54),
         iconQuaternaryAlpha = darkText.copy(alpha = 0.28f),
         iconDisabled = Color(0xff4c4c54),
-        iconOnSolidPrimary = darkSurface,
+        iconOnSolidPrimary = greys.chat,
         // The one accent
         bgAccentRest = darkAccent,
         bgAccentHovered = Color(0xff7a86f7),
@@ -128,8 +187,8 @@ val interComColorsDark: SemanticColors = with(InterComPalette) {
         gradientSubtleStop3 = darkAccent.copy(alpha = 0.15f),
         gradientSubtleStop4 = darkAccent.copy(alpha = 0.09f),
         gradientSubtleStop5 = darkAccent.copy(alpha = 0.04f),
-        gradientCriticalStop2 = darkSurface,
-        gradientInfoStop2 = darkSurface,
+        gradientCriticalStop2 = greys.chat,
+        gradientInfoStop2 = greys.chat,
         // Warning, muted, leave
         textCriticalPrimary = darkCritical,
         iconCriticalPrimary = darkCritical,
