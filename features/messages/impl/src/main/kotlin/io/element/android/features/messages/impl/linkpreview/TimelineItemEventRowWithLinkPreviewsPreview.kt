@@ -64,3 +64,20 @@ internal fun TimelineItemEventRowWithLinkPreviewsPreview() = ElementPreview {
         }
     }
 }
+
+/** A link whose page says nothing a plain link does not (TikTok's, for the homeserver): no card, the message alone. */
+@PreviewsDayNight
+@Composable
+internal fun TimelineItemEventRowWithGenericLinkPreview() = ElementPreview {
+    CompositionLocalProvider(LocalTimelineLinkPreviews provides PreviewTimelineLinkPreviews) {
+        val tiktok = "https://vm.tiktok.com/ZTabc1234/"
+        val generic = LinkPreviewParser.fromOpenGraph(tiktok, """{"og:title":"TikTok - Make Your Day"}""")
+        ATimelineItemEventRow(
+            event = aTimelineItemEvent(
+                isMine = false,
+                content = aTimelineItemTextContent(body = "Look at this: $tiktok"),
+                groupPosition = TimelineItemGroupPosition.None,
+            ).copy(linkPreviews = persistentListOf(TimelineItemLinkPreview(tiktok, generic))),
+        )
+    }
+}

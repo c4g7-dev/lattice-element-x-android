@@ -8,6 +8,7 @@
 package io.element.android.features.messages.impl.linkpreview
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,6 @@ import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
-import io.element.android.features.miniplayer.api.VideoEmbed
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
@@ -47,12 +47,21 @@ import io.element.android.libraries.matrixmedia.api.MediaRequestData
 val LINK_PREVIEW_CARD_MAX_WIDTH = 400.dp
 private val THUMBNAIL_SIZE = 72.dp
 private val ACCENT_BAR_WIDTH = 4.dp
+private val CARD_SHAPE = RoundedCornerShape(8.dp)
 private const val VIDEO_ASPECT_RATIO = 16f / 9f
 
+/** An upright video's frame (YouTube's Shorts): 9:16, this high, as the desktop app's. */
+private const val PORTRAIT_VIDEO_ASPECT_RATIO = 9f / 16f
+internal val PORTRAIT_VIDEO_HEIGHT = 340.dp
+
 /**
- * Lattice: a link's preview card, as Discord's: on a subtle surface, with a bar on the left in the site's colour; the
- * site's name, a title and a description; a small picture on the right, or a wide one under the text. A video's
- * picture has a ▶, which plays it in the mini player. Nothing is loaded from a video site until then.
+ * Lattice: a link's preview card, as Discord's: a surface a step above the chat with a hairline all round and rounded
+ * corners, and a bar on the left only in a site's own colour (`theme-color`); the site's name, a title and a
+ * description; a small picture on the right, or a wide one under the text. A video's picture has one ▶ and nothing
+ * else, which plays it in the mini player; an upright one (a Short) has an upright frame. Nothing is loaded from a video
+ * site until then.
+ *
+ * Its colours are the theme's: the raised surface ([linkCardSurface]) and the hairline ([linkCardBorder]).
  *
  * @param preview what the card shows.
  * @param onOpen opens the link.
@@ -70,17 +79,24 @@ fun LinkPreviewCard(
     modifier: Modifier = Modifier,
     image: @Composable (LinkPreviewImage, Modifier) -> Unit = { picture, pictureModifier -> LinkPreviewPicture(picture, pictureModifier) },
 ) {
-    val accent = preview.themeColor?.let(::Color) ?: ElementTheme.colors.bgAccentRest
+    val accent = preview.accentBarColor
     val layout = preview.layout
     Column(
         modifier = modifier
             .widthIn(max = LINK_PREVIEW_CARD_MAX_WIDTH)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(ElementTheme.colors.bgSubtleSecondary)
-            .drawBehind { drawRect(accent, size = Size(ACCENT_BAR_WIDTH.toPx(), size.height)) }
+            .clip(CARD_SHAPE)
+            .background(linkCardSurface)
+            .border(1.dp, linkCardBorder, CARD_SHAPE)
+            .then(
+                if (accent != null) {
+                    Modifier.drawBehind { drawRect(accent, size = Size(ACCENT_BAR_WIDTH.toPx(), size.height)) }
+                } else {
+                    Modifier
+                }
+            )
             .clickable(onClick = onOpen)
-            .padding(start = ACCENT_BAR_WIDTH + 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
+            .padding(start = if (accent != null) ACCENT_BAR_WIDTH + 12.dp else 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LinkPreviewText(preview = preview, modifier = Modifier.weight(1f))
@@ -117,7 +133,7 @@ fun LinkPreviewCard(
 @Composable
 private fun LinkPreviewText(preview: LinkPreview, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        preview.displaySiteName?.let {
+        preview.siteLabel?.let {
             Text(
                 text = it,
                 style = ElementTheme.typography.fontBodyXsRegular,
@@ -135,7 +151,7 @@ private fun LinkPreviewText(preview: LinkPreview, modifier: Modifier = Modifier)
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        preview.description?.let {
+        preview.cardDescription?.let {
             Text(
                 text = it,
                 style = ElementTheme.typography.fontBodySmRegular,
@@ -154,10 +170,12 @@ private fun LargePicture(
     image: @Composable (LinkPreviewImage, Modifier) -> Unit,
 ) {
     val picture = preview.image
+    val isPortrait = preview.video?.isPortrait == true
+    // An upright frame is at the card's start, rather than across it with the clip in a narrow band in its middle
+    val frame = if (isPortrait) Modifier.height(PORTRAIT_VIDEO_HEIGHT) else Modifier.fillMaxWidth()
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(aspectRatioOf(preview))
+        modifier = frame
+            .aspectRatio(pictureAspectRatio(preview), matchHeightConstraintsFirst = isPortrait)
             .clip(RoundedCornerShape(6.dp))
             .background(if (preview.video != null) Color.Black else ElementTheme.colors.bgSubtlePrimary),
         contentAlignment = Alignment.Center,
@@ -165,8 +183,8 @@ private fun LargePicture(
         if (picture != null) {
             image(picture, Modifier.fillMaxSize())
         }
-        val video = preview.video
-        if (video != null && onPlay != null) {
+        // Before it plays: the thumbnail and one ▶, nothing of the site's own player
+        if (preview.video != null && onPlay != null) {
             Box(
                 modifier = Modifier
                     .size(56.dp)
@@ -182,36 +200,33 @@ private fun LargePicture(
                     modifier = Modifier.size(28.dp),
                 )
             }
-            providerName(video, preview)?.let { provider ->
-                Text(
-                    text = provider,
-                    style = ElementTheme.typography.fontBodyXsMedium,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color.Black.copy(alpha = 0.65f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
         }
     }
 }
 
-/** The height is known from the picture's size before it is loaded: the timeline does not move when it comes. */
-private fun aspectRatioOf(preview: LinkPreview): Float {
-    if (preview.video != null) return VIDEO_ASPECT_RATIO
+/**
+ * The wide picture's or the video's frame. The height is known from the picture's size before it is loaded: the
+ * timeline does not move when it comes. A video's frame is 16:9, or 9:16 for an upright one (a Short).
+ */
+internal fun pictureAspectRatio(preview: LinkPreview): Float {
+    val video = preview.video
+    if (video != null) return if (video.isPortrait) PORTRAIT_VIDEO_ASPECT_RATIO else VIDEO_ASPECT_RATIO
     val width = preview.image?.width ?: return VIDEO_ASPECT_RATIO
     val height = preview.image.height?.takeIf { it > 0 } ?: return VIDEO_ASPECT_RATIO
     return (width.toFloat() / height).coerceIn(1f, 3f)
 }
 
-private fun providerName(video: VideoEmbed, preview: LinkPreview): String? = when (video) {
-    is VideoEmbed.YouTube -> "YouTube"
-    is VideoEmbed.Vimeo -> "Vimeo"
-    is VideoEmbed.File -> preview.displaySiteName
-}
+/** The bar down the card's left side: only in a site's own colour (`theme-color`), none otherwise. */
+internal val LinkPreview.accentBarColor: Color?
+    get() = themeColor?.let(::Color)
+
+/** The card's surface: the theme's raised step, a step above the chat (InterComPalette's in Lattice's themes). */
+private val linkCardSurface: Color
+    @Composable get() = ElementTheme.colors.bgSubtleSecondary
+
+/** The hairline round the card: the theme's line between surfaces. */
+private val linkCardBorder: Color
+    @Composable get() = ElementTheme.colors.separatorPrimary
 
 /** The preview's picture, from the homeserver's media: decrypted for a bundled one of an encrypted room. */
 @Composable

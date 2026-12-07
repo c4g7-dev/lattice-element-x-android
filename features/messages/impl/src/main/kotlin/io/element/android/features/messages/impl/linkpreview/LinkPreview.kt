@@ -59,6 +59,17 @@ data class LinkPreview(
     val displaySiteName: String?
         get() = siteName?.takeIf { it.isNotBlank() } ?: hostOf(url)
 
+    /** The site's name as the card shows it, small above the title: none when it only repeats the title. */
+    val siteLabel: String?
+        get() = displaySiteName?.takeUnless { GenericLinkPreviews.repeatsTitle(it, title) }
+
+    /**
+     * The description as the card shows it: none on a video site's card, which shows its title and its video, as
+     * Discord's does (a video's description is long and says little), nor when it only repeats the title.
+     */
+    val cardDescription: String?
+        get() = description?.takeUnless { video is VideoEmbed.YouTube || video is VideoEmbed.Vimeo || it == title }
+
     /** Whether there is something to show: a title, a description, a picture, or a video to play. */
     val hasContent: Boolean
         get() = !title.isNullOrBlank() || !description.isNullOrBlank() || image != null || video != null

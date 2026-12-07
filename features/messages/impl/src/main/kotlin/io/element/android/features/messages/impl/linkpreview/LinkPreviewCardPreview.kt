@@ -67,6 +67,7 @@ private fun PreviewCard(preview: LinkPreview, onPlay: (() -> Unit)? = null, onHi
     )
 }
 
+/** A card as most are: no bar; and one whose site gives its own colour, with a bar in it. */
 @PreviewsDayNight
 @Composable
 internal fun LinkPreviewCardLargePreview() = ElementPreview {
@@ -112,9 +113,9 @@ internal fun LinkPreviewCardVideoPreview() = ElementPreview {
                 url = "https://www.youtube.com/watch?v=aBc_12-xYz9",
                 siteName = "YouTube",
                 title = "Making bread at home: a slow sourdough, step by step",
+                // Not shown: a video site's card shows its title and its video
                 description = "An invented channel's video, with a placeholder picture.",
                 image = aLinkPreviewImage(width = 1280, height = 720),
-                themeColor = 0xFFFF0000.toInt(),
                 video = VideoEmbed.YouTube("aBc_12-xYz9", 0),
             ),
             onPlay = {},
@@ -127,6 +128,25 @@ internal fun LinkPreviewCardVideoPreview() = ElementPreview {
                 description = null,
                 image = null,
                 video = VideoEmbed.File("https://example.org/clips/harbour.mp4"),
+            ),
+            onPlay = {},
+        )
+    }
+}
+
+/** A YouTube Short: an upright frame, its picture's upright middle. */
+@PreviewsDayNight
+@Composable
+internal fun LinkPreviewCardShortPreview() = ElementPreview {
+    Column(Modifier.padding(16.dp)) {
+        PreviewCard(
+            aLinkPreview(
+                url = "https://youtube.com/shorts/aBc_12-xYz9",
+                siteName = "YouTube",
+                title = "Three knots every sailor should know, in one minute",
+                description = null,
+                image = aLinkPreviewImage(width = 480, height = 360),
+                video = VideoEmbed.YouTube("aBc_12-xYz9", 0, isShort = true),
             ),
             onPlay = {},
         )
