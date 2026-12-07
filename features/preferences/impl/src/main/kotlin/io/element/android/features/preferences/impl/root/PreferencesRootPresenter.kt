@@ -39,6 +39,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.user.toMatrixUser
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.sessionstorage.api.SessionData
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.services.analytics.api.AnalyticsService
@@ -104,6 +105,9 @@ class PreferencesRootPresenter(
         val darkStyle by remember {
             appPreferencesStore.getDarkStyleFlow().mapToDarkStyle()
         }.collectAsState(initial = DarkStyle.Midnight)
+        val messageLayout by remember {
+            appPreferencesStore.getMessageLayoutFlow()
+        }.collectAsState(initial = MessageLayout.Default)
 
         val otherSessions by remember {
             sessionStore.sessionsFlow()
@@ -172,6 +176,14 @@ class PreferencesRootPresenter(
                         DarkStyleOption.Dark -> appPreferencesStore.setDarkStyle(DarkStyle.Dark.name)
                     }
                 }
+                is PreferencesRootEvent.SetMessageLayout -> sessionCoroutineScope.launch {
+                    appPreferencesStore.setMessageLayout(
+                        when (event.messageLayout) {
+                            MessageLayoutOption.Lattice -> MessageLayout.Lattice
+                            MessageLayoutOption.Bubbles -> MessageLayout.Bubbles
+                        }
+                    )
+                }
             }
         }
 
@@ -184,6 +196,10 @@ class PreferencesRootPresenter(
             darkStyle = when (darkStyle) {
                 DarkStyle.Midnight -> DarkStyleOption.Midnight
                 DarkStyle.Dark -> DarkStyleOption.Dark
+            },
+            messageLayout = when (messageLayout) {
+                MessageLayout.Lattice -> MessageLayoutOption.Lattice
+                MessageLayout.Bubbles -> MessageLayoutOption.Bubbles
             },
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },

@@ -10,6 +10,7 @@ package io.element.android.libraries.preferences.impl.store
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.core.meta.BuildType
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.preferences.test.FakePreferenceDataStoreFactory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -147,6 +148,24 @@ class DefaultAppPreferencesStoreTest {
         assertThat(store.getDarkStyleFlow().first()).isEqualTo("Dark")
         store.setDarkStyle("Midnight")
         assertThat(store.getDarkStyleFlow().first()).isEqualTo("Midnight")
+    }
+
+    @Test
+    fun `the message layout is Lattice's until another is chosen, and a chosen one persists`() = runTest {
+        val store = createStore()
+
+        assertThat(store.getMessageLayoutFlow().first()).isEqualTo(MessageLayout.Lattice)
+        store.setMessageLayout(MessageLayout.Bubbles)
+        assertThat(store.getMessageLayoutFlow().first()).isEqualTo(MessageLayout.Bubbles)
+        store.setMessageLayout(MessageLayout.Lattice)
+        assertThat(store.getMessageLayoutFlow().first()).isEqualTo(MessageLayout.Lattice)
+    }
+
+    @Test
+    fun `a stored message layout this version does not know is read as the default`() {
+        assertThat(MessageLayout.fromStoredName(null)).isEqualTo(MessageLayout.Lattice)
+        assertThat(MessageLayout.fromStoredName("Irc")).isEqualTo(MessageLayout.Lattice)
+        assertThat(MessageLayout.fromStoredName("Bubbles")).isEqualTo(MessageLayout.Bubbles)
     }
 
     private fun createStore() = DefaultAppPreferencesStore(

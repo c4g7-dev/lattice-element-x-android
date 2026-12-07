@@ -26,6 +26,8 @@ data class PreferencesRootState(
     val theme: ThemeOption,
     /** Lattice: the greys of the dark theme, Midnight or Dark. */
     val darkStyle: DarkStyleOption,
+    /** Lattice: how the timeline draws messages, Lattice's or Element's bubbles. */
+    val messageLayout: MessageLayoutOption,
     val preferencesAccountState: PreferencesAccountState,
     val availableThemeOptions: ImmutableList<ThemeOption>,
     val userStatusState: UserStatusState?,
@@ -96,6 +98,34 @@ enum class DarkStyleOption : DropdownOption {
     };
 
     /** What the style looks like, in a line under the setting. */
+    @Composable
+    @ReadOnlyComposable
+    abstract fun getDescription(): String
+}
+
+/** Lattice: how the timeline draws messages, as the desktop's Appearance → Message layout. */
+enum class MessageLayoutOption : DropdownOption {
+    Lattice {
+        @Composable
+        @ReadOnlyComposable
+        override fun getText(): String = stringResource(R.string.lattice_message_layout_lattice)
+
+        @Composable
+        @ReadOnlyComposable
+        override fun getDescription(): String = stringResource(R.string.lattice_message_layout_lattice_description)
+    },
+
+    Bubbles {
+        @Composable
+        @ReadOnlyComposable
+        override fun getText(): String = stringResource(R.string.lattice_message_layout_bubbles)
+
+        @Composable
+        @ReadOnlyComposable
+        override fun getDescription(): String = stringResource(R.string.lattice_message_layout_bubbles_description)
+    };
+
+    /** What the layout looks like, in a line under the setting. */
     @Composable
     @ReadOnlyComposable
     abstract fun getDescription(): String

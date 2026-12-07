@@ -30,6 +30,12 @@
     <string name="lattice_dark_style_midnight_description">Near-black, one surface.</string>
     <string name="lattice_dark_style_dark">Dark</string>
     <string name="lattice_dark_style_dark_description">Stepped greys: the chat list a step brighter than the chat.</string>
+    <!-- Lattice: how the timeline draws messages, as the desktop's Appearance → Message layout. English only; these strings are not part of Element's Localazy project. -->
+    <string name="lattice_message_layout_title">Message layout</string>
+    <string name="lattice_message_layout_lattice">Lattice</string>
+    <string name="lattice_message_layout_lattice_description">Everyone on the left: avatar, name and time above the text, no bubbles.</string>
+    <string name="lattice_message_layout_bubbles">Bubbles</string>
+    <string name="lattice_message_layout_bubbles_description">Element\'s bubbles: your messages on the right.</string>
     <!-- Lattice: the user's own microphone and deafen, outside calls, as in the desktop's user panel. English only; these strings are not part of Element's Localazy project. -->
     <string name="screen_preferences_call_voice_mute">Mute microphone</string>
     <string name="screen_preferences_call_voice_mute_description">Calls you join start muted.</string>

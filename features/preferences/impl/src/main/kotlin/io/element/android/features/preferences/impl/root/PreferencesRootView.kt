@@ -262,6 +262,18 @@ private fun AppSettingsSection(
                 state.eventSink(PreferencesRootEvent.SetDarkStyle(darkStyle))
             }
         )
+        // Lattice: the messages as the desktop's (Discord's), or Element's bubbles.
+        PreferenceDropdown(
+            dropDownIcon = CompoundIcons.ChevronUpDown(),
+            showIconAreaIfNoIcon = true,
+            title = stringResource(id = R.string.lattice_message_layout_title),
+            supportingText = state.messageLayout.getDescription(),
+            selectedOption = state.messageLayout,
+            options = MessageLayoutOption.entries.toImmutableList(),
+            onSelectOption = { messageLayout ->
+                state.eventSink(PreferencesRootEvent.SetMessageLayout(messageLayout))
+            }
+        )
         // Lattice: the link previews, as on the desktop.
         ListItem(
             content = { Text(stringResource(id = R.string.screen_chat_settings_title)) },
