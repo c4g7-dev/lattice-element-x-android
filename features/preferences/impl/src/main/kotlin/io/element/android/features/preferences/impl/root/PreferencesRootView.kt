@@ -58,6 +58,7 @@ import io.element.android.libraries.matrix.ui.components.switchaccount.AccountSw
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.toImmutableList
 
 @Composable
 fun PreferencesRootView(
@@ -247,6 +248,18 @@ private fun AppSettingsSection(
             options = state.availableThemeOptions,
             onSelectOption = { themeOption ->
                 state.eventSink(PreferencesRootEvent.SetTheme(themeOption))
+            }
+        )
+        // Lattice: the greys of the dark theme, as the desktop's two dark themes have them.
+        PreferenceDropdown(
+            dropDownIcon = CompoundIcons.ChevronUpDown(),
+            showIconAreaIfNoIcon = true,
+            title = stringResource(id = R.string.lattice_dark_style_title),
+            supportingText = state.darkStyle.getDescription(),
+            selectedOption = state.darkStyle,
+            options = DarkStyleOption.entries.toImmutableList(),
+            onSelectOption = { darkStyle ->
+                state.eventSink(PreferencesRootEvent.SetDarkStyle(darkStyle))
             }
         )
         // Lattice: the link previews, as on the desktop.

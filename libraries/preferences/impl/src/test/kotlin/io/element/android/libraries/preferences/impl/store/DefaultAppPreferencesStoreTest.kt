@@ -138,6 +138,17 @@ class DefaultAppPreferencesStoreTest {
         assertThat(store.isOtherAccountsExpandedFlow().first()).isTrue()
     }
 
+    @Test
+    fun `no dark style is stored by default, and a chosen one persists`() = runTest {
+        val store = createStore()
+
+        assertThat(store.getDarkStyleFlow().first()).isNull()
+        store.setDarkStyle("Dark")
+        assertThat(store.getDarkStyleFlow().first()).isEqualTo("Dark")
+        store.setDarkStyle("Midnight")
+        assertThat(store.getDarkStyleFlow().first()).isEqualTo("Midnight")
+    }
+
     private fun createStore() = DefaultAppPreferencesStore(
         buildMeta = buildMeta,
         preferenceDataStoreFactory = FakePreferenceDataStoreFactory(),

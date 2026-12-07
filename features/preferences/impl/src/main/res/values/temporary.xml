@@ -24,6 +24,12 @@
     <string name="lattice_screen_notification_settings_builtin_push_background_subtitle">Some phones, such as Xiaomi ones, stop Lattice in the background, and with it notifications.</string>
     <string name="lattice_screen_notification_settings_builtin_push_hide_title">Hide the connection notification</string>
     <string name="lattice_screen_notification_settings_builtin_push_hide_subtitle">Lattice shows a quiet notification while it keeps its connection for notifications. You can turn it off: notifications keep arriving.</string>
+    <!-- Lattice: the greys of the dark theme, as the desktop's two dark themes. English only; these strings are not part of Element's Localazy project. -->
+    <string name="lattice_dark_style_title">Dark style</string>
+    <string name="lattice_dark_style_midnight">Midnight</string>
+    <string name="lattice_dark_style_midnight_description">Near-black, one surface.</string>
+    <string name="lattice_dark_style_dark">Dark</string>
+    <string name="lattice_dark_style_dark_description">Stepped greys: the chat list a step brighter than the chat.</string>
     <!-- Lattice: the user's own microphone and deafen, outside calls, as in the desktop's user panel. English only; these strings are not part of Element's Localazy project. -->
     <string name="screen_preferences_call_voice_mute">Mute microphone</string>
     <string name="screen_preferences_call_voice_mute_description">Calls you join start muted.</string>

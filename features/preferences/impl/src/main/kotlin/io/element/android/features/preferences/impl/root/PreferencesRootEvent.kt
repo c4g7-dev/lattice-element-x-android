@@ -12,4 +12,7 @@ sealed interface PreferencesRootEvent {
     data object OnVersionInfoClick : PreferencesRootEvent
     data object ToggleOtherAccountsExpanded : PreferencesRootEvent
     data class SetTheme(val theme: ThemeOption) : PreferencesRootEvent
+
+    /** Lattice: the greys of the dark theme. */
+    data class SetDarkStyle(val darkStyle: DarkStyleOption) : PreferencesRootEvent
 }

@@ -140,6 +140,27 @@ class PreferencesRootPresenterTest {
     }
 
     @Test
+    fun `present - the dark style is Midnight until another is chosen, and the choice is stored`() = runTest {
+        val appPreferencesStore = InMemoryAppPreferencesStore()
+        createPreferencesRootPresenter(appPreferencesStore = appPreferencesStore).test {
+            val state = consumeItemsUntilPredicate { it.theme == ThemeOption.System }.last()
+            assertThat(state.darkStyle).isEqualTo(DarkStyleOption.Midnight)
+            state.eventSink(PreferencesRootEvent.SetDarkStyle(DarkStyleOption.Dark))
+            consumeItemsUntilPredicate { it.darkStyle == DarkStyleOption.Dark }
+            assertThat(appPreferencesStore.getDarkStyleFlow().first()).isEqualTo("Dark")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a stored dark style is shown`() = runTest {
+        createPreferencesRootPresenter(appPreferencesStore = InMemoryAppPreferencesStore(darkStyle = "Dark")).test {
+            consumeItemsUntilPredicate { it.darkStyle == DarkStyleOption.Dark }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - black theme option shown when feature flag enabled`() = runTest {
         createPreferencesRootPresenter(
             featureFlagService = FakeFeatureFlagService().apply {

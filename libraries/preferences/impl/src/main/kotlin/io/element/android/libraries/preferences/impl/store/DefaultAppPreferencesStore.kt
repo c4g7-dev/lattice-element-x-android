@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.map
 private val developerModeKey = booleanPreferencesKey("developerMode")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
+private val darkStyleKey = stringPreferencesKey("latticeDarkStyle")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
 private val timelineMediaPreviewValueKey = stringPreferencesKey("timelineMediaPreviewValue")
@@ -95,6 +96,18 @@ class DefaultAppPreferencesStore(
     override fun getThemeFlow(): Flow<String?> {
         return store.data.map { prefs ->
             prefs[themeKey]
+        }
+    }
+
+    override suspend fun setDarkStyle(darkStyle: String) {
+        store.edit { prefs ->
+            prefs[darkStyleKey] = darkStyle
+        }
+    }
+
+    override fun getDarkStyleFlow(): Flow<String?> {
+        return store.data.map { prefs ->
+            prefs[darkStyleKey]
         }
     }
 

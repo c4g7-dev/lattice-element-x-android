@@ -17,7 +17,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.zacsweers.metro.Inject
+import io.element.android.compound.theme.DarkStyle
 import io.element.android.compound.theme.Theme
+import io.element.android.compound.theme.mapToDarkStyle
 import io.element.android.compound.theme.mapToTheme
 import io.element.android.features.intercomupdate.api.InterComUpdateIndicator
 import io.element.android.features.location.api.LocationService
@@ -99,6 +101,9 @@ class PreferencesRootPresenter(
         val theme = remember(isBlackThemeAllowed) {
             appPreferencesStore.getThemeFlow().mapToTheme(isBlackThemeAllowed)
         }.collectAsState(initial = Theme.System)
+        val darkStyle by remember {
+            appPreferencesStore.getDarkStyleFlow().mapToDarkStyle()
+        }.collectAsState(initial = DarkStyle.Midnight)
 
         val otherSessions by remember {
             sessionStore.sessionsFlow()
@@ -161,6 +166,12 @@ class PreferencesRootPresenter(
                         ThemeOption.Light -> appPreferencesStore.setTheme(Theme.Light.name)
                     }
                 }
+                is PreferencesRootEvent.SetDarkStyle -> sessionCoroutineScope.launch {
+                    when (event.darkStyle) {
+                        DarkStyleOption.Midnight -> appPreferencesStore.setDarkStyle(DarkStyle.Midnight.name)
+                        DarkStyleOption.Dark -> appPreferencesStore.setDarkStyle(DarkStyle.Dark.name)
+                    }
+                }
             }
         }
 
@@ -170,6 +181,10 @@ class PreferencesRootPresenter(
             callSettingsState = callSettingsState,
             preferencesAccountState = preferencesAccountState,
             theme = themeOption,
+            darkStyle = when (darkStyle) {
+                DarkStyle.Midnight -> DarkStyleOption.Midnight
+                DarkStyle.Dark -> DarkStyleOption.Dark
+            },
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },
             isMultiAccountEnabled = isMultiAccountEnabled,

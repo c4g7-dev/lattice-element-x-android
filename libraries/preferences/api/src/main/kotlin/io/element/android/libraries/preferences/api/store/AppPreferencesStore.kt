@@ -45,6 +45,16 @@ interface AppPreferencesStore {
     fun getThemeFlow(): Flow<String?>
 
     /**
+     * Lattice: the greys of the dark theme.
+     *
+     * @param darkStyle the name of the style: Midnight or Dark.
+     */
+    suspend fun setDarkStyle(darkStyle: String)
+
+    /** Lattice: the name of the chosen dark style, or `null` when the user has not picked one (Midnight). */
+    fun getDarkStyleFlow(): Flow<String?>
+
+    /**
      * @param expanded true to expand the other accounts section.
      */
     suspend fun setOtherAccountsExpanded(expanded: Boolean)
