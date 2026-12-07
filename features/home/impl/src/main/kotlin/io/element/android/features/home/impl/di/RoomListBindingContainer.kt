@@ -13,6 +13,8 @@ import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import io.element.android.features.home.impl.filters.RoomListFiltersPresenter
 import io.element.android.features.home.impl.filters.RoomListFiltersState
+import io.element.android.features.home.impl.rail.SpaceRailPresenter
+import io.element.android.features.home.impl.rail.SpaceRailState
 import io.element.android.features.home.impl.roomlist.RoomListPresenter
 import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.search.GlobalSearchPresenter
@@ -38,6 +40,9 @@ interface RoomListBindingContainer {
 
     @Binds
     fun bindSpaceFiltersPresenter(presenter: SpaceFiltersPresenter): Presenter<SpaceFiltersState>
+
+    @Binds
+    fun bindSpaceRailPresenter(presenter: SpaceRailPresenter): Presenter<SpaceRailState>
 
     @Binds
     fun bindGlobalSearchPresenter(presenter: GlobalSearchPresenter): Presenter<GlobalSearchState>

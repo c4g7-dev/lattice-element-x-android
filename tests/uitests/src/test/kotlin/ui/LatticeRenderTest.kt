@@ -74,6 +74,8 @@ object LatticeRenderPreviews : TestParameterValuesProvider() {
         "MemberRolesSectionPreview",
         "SpaceSettingsViewPreview",
         "RoomDetailsPreview",
+        "HomeViewLatticePreview",
+        "SpaceRailPreview",
     )
 
     private val ownPreviews by lazy { AndroidComposablePreviewScanner().scanPackageTrees("ui.lattice").getPreviews() }

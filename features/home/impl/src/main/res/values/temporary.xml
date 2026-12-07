@@ -2,4 +2,20 @@
 <resources>
     <!-- Lattice: the home screen's menu item to join a space with an invite link, as on the desktop. Not part of Element's Localazy project. -->
     <string name="lattice_home_join_invite_link">Join with an invite link</string>
+    <!-- Lattice: the rail of spaces and the channel list beside it, as on the desktop. English only; not part of Element's Localazy project. -->
+    <string name="lattice_rail_home">Home</string>
+    <string name="lattice_rail_add">Add a space</string>
+    <string name="lattice_rail_create_space">Create a space</string>
+    <string name="lattice_rail_open_space">Open %1$s</string>
+    <plurals name="lattice_rail_a11y_new_messages">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+    <string name="lattice_rail_a11y_unread">new messages</string>
+    <string name="lattice_rail_a11y_mentioned">you were mentioned or invited</string>
+    <string name="lattice_rail_category_low_priority">Low priority</string>
+    <string name="lattice_rail_category_a11y_collapsed">Folded</string>
+    <string name="lattice_rail_category_a11y_expanded">Unfolded</string>
+    <string name="lattice_rail_empty_space_title">No channels yet</string>
+    <string name="lattice_rail_empty_space_subtitle">You are in none of this space\'s rooms. Tap its name above to see its channels and join them.</string>
 </resources>

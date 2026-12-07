@@ -23,6 +23,12 @@ import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFact
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.model.createRoomListRoomSummary
+import io.element.android.features.home.impl.rail.ChannelCategory
+import io.element.android.features.home.impl.rail.ChannelListEntry
+import io.element.android.features.home.impl.rail.RailSelection
+import io.element.android.features.home.impl.rail.SpaceRailState
+import io.element.android.features.home.impl.rail.aRailSpace
+import io.element.android.features.home.impl.rail.aSpaceRailState
 import io.element.android.features.home.impl.search.RoomListSearchEvent
 import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.search.aGlobalSearchState
@@ -57,6 +63,7 @@ import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.roomlist.RoomList
+import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.sync.SyncState
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.test.A_ROOM_ID
@@ -814,6 +821,93 @@ class RoomListPresenterTest {
         }
     }
 
+    @Test
+    fun `present - Lattice layout, the rooms of what the rail selects, in categories, voice channels with their own`() = runTest {
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(
+                listOf(
+                    aRoomSummary(roomId = A_ROOM_ID),
+                    aRoomSummary(roomId = A_ROOM_ID_2, roomType = RoomType.Other(RoomType.CALL)),
+                )
+            ),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(2)),
+        )
+        val presenter = createRoomListPresenter(
+            client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList })),
+            featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.VoiceChannels.key to true)),
+            spaceRailPresenter = Presenter {
+                aSpaceRailState(
+                    selection = RailSelection.Space(RoomId("!harbour:example.org")),
+                    spaces = listOf(aRailSpace(id = "!harbour:example.org")),
+                    selectedRoomIds = listOf(A_ROOM_ID, A_ROOM_ID_2),
+                )
+            },
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { state ->
+                state.contentState is RoomListContentState.Rooms &&
+                    state.contentAsRooms().voiceChannels.isEnabled &&
+                    state.contentAsRooms().channelList?.entries?.isNotEmpty() == true
+            }.last()
+            assertThat(roomList.currentFilter.value).isEqualTo(RoomListFilter.All(listOf(RoomListFilter.Identifiers(listOf(A_ROOM_ID, A_ROOM_ID_2)))))
+            val channelList = state.contentAsRooms().channelList!!
+            assertThat(channelList.isSpace).isTrue()
+            assertThat(
+                channelList.entries.map { entry ->
+                    when (entry) {
+                        is ChannelListEntry.Category -> entry.category.name
+                        is ChannelListEntry.Room -> entry.summary.roomId.value
+                    }
+                }
+            ).containsExactly(
+                ChannelCategory.TextChannels.name,
+                A_ROOM_ID.value,
+                ChannelCategory.VoiceChannels.name,
+                A_ROOM_ID_2.value,
+            ).inOrder()
+            // The categories are the titles: the voice channels of Labs keep their rows, without their own titles
+            assertThat(state.contentAsRooms().voiceChannels.isEnabled).isTrue()
+            assertThat(state.contentAsRooms().voiceChannels.showSections).isFalse()
+            assertThat(state.railState.isEnabled).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - Lattice layout, until the rail knows the rooms of what it selects, no room is listed`() = runTest {
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID))),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(1)),
+        )
+        val presenter = createRoomListPresenter(
+            client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList })),
+            spaceRailPresenter = Presenter { aSpaceRailState(selectedRoomIds = null) },
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { roomList.currentFilter.value == RoomListFilter.All(listOf(RoomListFilter.None)) }.last()
+            assertThat(state.contentState).isInstanceOf(RoomListContentState.Skeleton::class.java)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - Classic layout, no channel list and Element X's space filter`() = runTest {
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID))),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(1)),
+        )
+        val presenter = createRoomListPresenter(
+            client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList })),
+            spaceRailPresenter = Presenter { aSpaceRailState(isEnabled = false, selectedRoomIds = null) },
+        )
+        presenter.test {
+            val state = consumeItemsUntilPredicate { state -> state.contentState is RoomListContentState.Rooms }.last()
+            assertThat(state.contentAsRooms().channelList).isNull()
+            assertThat(roomList.currentFilter.value).isEqualTo(RoomListFilter.All(emptyList()))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createTestMarkRoomAsRead(
         client: MatrixClient,
         notificationCleaner: NotificationCleaner,
@@ -852,6 +946,7 @@ class RoomListPresenterTest {
         elementCallEntryPoint: FakeElementCallEntryPoint = FakeElementCallEntryPoint(),
         callLiveStateProvider: FakeCallLiveStateProvider = FakeCallLiveStateProvider(),
         currentCallService: FakeCurrentCallService = FakeCurrentCallService(),
+        spaceRailPresenter: Presenter<SpaceRailState> = Presenter { aSpaceRailState(isEnabled = false) },
     ) = RoomListPresenter(
         client = client,
         leaveRoomPresenter = { leaveRoomState },
@@ -892,5 +987,6 @@ class RoomListPresenterTest {
             currentCallService = currentCallService,
         ),
         elementCallEntryPoint = elementCallEntryPoint,
+        spaceRailPresenter = spaceRailPresenter,
     )
 }

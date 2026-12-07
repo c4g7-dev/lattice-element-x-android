@@ -49,6 +49,8 @@ data class RoomListRoomSummary(
     val isVoiceChannel: Boolean,
     /** Lattice: who is in the room's call, for the people listed under a voice channel. */
     val callParticipantIds: ImmutableList<UserId>,
+    /** Lattice: a room the user put in Low priority, which the rail's layout lists in its own category. */
+    val isLowPriority: Boolean = false,
 ) {
     val isHighlighted = userDefinedNotificationMode != RoomNotificationMode.MUTE &&
         (numberOfUnreadNotifications > 0 || numberOfUnreadMentions > 0) ||

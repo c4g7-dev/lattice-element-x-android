@@ -11,6 +11,8 @@ package io.element.android.features.home.impl.roomlist
 import androidx.compose.runtime.Immutable
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.rail.ChannelListEntry
+import io.element.android.features.home.impl.rail.SpaceRailState
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
@@ -35,6 +37,8 @@ data class RoomListState(
     val acceptDeclineInviteState: AcceptDeclineInviteState,
     val hideInvitesAvatars: Boolean,
     val canReportRoom: Boolean,
+    /** Lattice: the rail of spaces of the Lattice home layout. */
+    val railState: SpaceRailState,
     val eventSink: (RoomListEvent) -> Unit,
 ) {
     val displayFilters = contentState is RoomListContentState.Rooms
@@ -82,5 +86,19 @@ sealed interface RoomListContentState {
         val seenRoomInvites: ImmutableSet<RoomId>,
         val showAllActivity: Boolean,
         val voiceChannels: VoiceChannelsState,
+        /** Lattice: in the Lattice home layout, the rooms in their categories, as the channel list beside the rail. */
+        val channelList: LatticeChannelList? = null,
     ) : RoomListContentState
 }
+
+/**
+ * Lattice: the channel list beside the rail of spaces.
+ *
+ * @property entries the categories and their rooms.
+ * @property isSpace a space is selected, rather than Home.
+ */
+@Immutable
+data class LatticeChannelList(
+    val entries: ImmutableList<ChannelListEntry>,
+    val isSpace: Boolean,
+)

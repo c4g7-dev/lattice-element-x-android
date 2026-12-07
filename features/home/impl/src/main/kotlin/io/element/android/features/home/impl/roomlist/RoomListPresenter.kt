@@ -32,6 +32,9 @@ import io.element.android.features.call.api.ElementCallEntryPoint
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
+import io.element.android.features.home.impl.rail.RailSelection
+import io.element.android.features.home.impl.rail.SpaceRailState
+import io.element.android.features.home.impl.rail.channelListEntries
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchEvent
 import io.element.android.features.home.impl.search.RoomListSearchState
@@ -98,6 +101,7 @@ class RoomListPresenter(
     private val sessionStore: SessionStore,
     private val voiceChannelsDataSource: VoiceChannelsDataSource,
     private val elementCallEntryPoint: ElementCallEntryPoint,
+    private val spaceRailPresenter: Presenter<SpaceRailState>,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
 
@@ -110,6 +114,7 @@ class RoomListPresenter(
         val spaceFiltersState = spaceFiltersPresenter.present()
         val acceptDeclineInviteState = acceptDeclineInvitePresenter.present()
         val globalSearchState = globalSearchPresenter.present()
+        val railState = spaceRailPresenter.present()
 
         LaunchedEffect(Unit) {
             roomListDataSource.launchIn(this)
@@ -190,9 +195,15 @@ class RoomListPresenter(
             }
         }
 
-        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter()) {
+        // Lattice: in the Lattice home layout the rail, not Element X's space filter, says which rooms are listed.
+        val railRoomIds = railState.selectedRoomIds.takeIf { railState.isEnabled }
+        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), railState.isEnabled, railRoomIds) {
             val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
-            val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
+            val selectedSpaceFilter = if (railState.isEnabled) {
+                railRoomIds?.let { RoomListFilter.Identifiers(it) } ?: RoomListFilter.None
+            } else {
+                spaceFiltersState.selectedFilter().into()
+            }
             val allFilters = RoomListFilter.All(selectedFilters + listOfNotNull(selectedSpaceFilter))
             roomListDataSource.updateFilter(allFilters)
         }
@@ -209,6 +220,7 @@ class RoomListPresenter(
             showUnreadCount,
             showAllActivity,
             isSpaceSelected = spaceFiltersState.selectedFilter() != null,
+            railState = railState,
         )
 
         return RoomListState(
@@ -223,6 +235,7 @@ class RoomListPresenter(
             acceptDeclineInviteState = acceptDeclineInviteState,
             hideInvitesAvatars = hideInvitesAvatar,
             canReportRoom = canReportRoom,
+            railState = railState,
             eventSink = ::handleEvent,
         )
     }
@@ -270,6 +283,7 @@ class RoomListPresenter(
         showUnreadCount: Boolean,
         showAllActivity: Boolean,
         isSpaceSelected: Boolean,
+        railState: SpaceRailState,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
@@ -295,10 +309,23 @@ class RoomListPresenter(
                 securityBannerState = securityBannerState,
             )
             showSkeleton -> RoomListContentState.Skeleton(count = 16)
+            // Lattice: until the rail knows the rooms of what it has selected, the list is not narrowed down to them yet.
+            railState.isEnabled && railState.selectedRoomIds == null -> RoomListContentState.Skeleton(count = 16)
             else -> {
                 coldStartWatcher.onRoomListVisible()
 
                 val summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList()
+                val showVoiceChannels = voiceChannelsState.isEnabled
+                val channelList = remember(railState.isEnabled, summaries, showVoiceChannels, railState.collapsedCategories, railState.selection) {
+                    if (railState.isEnabled) {
+                        LatticeChannelList(
+                            entries = channelListEntries(summaries, showVoiceChannels, railState.collapsedCategories),
+                            isSpace = railState.selection is RailSelection.Space,
+                        )
+                    } else {
+                        null
+                    }
+                }
                 RoomListContentState.Rooms(
                     securityBannerState = securityBannerState,
                     showNewNotificationSoundBanner = showNewNotificationSoundBanner,
@@ -311,8 +338,9 @@ class RoomListPresenter(
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                     // Lattice: inside a space, its text channels and its voice channels apart, as on the desktop.
                     voiceChannels = voiceChannelsState.copy(
-                        showSections = voiceChannelsState.isEnabled && isSpaceSelected && summaries.any { it.isVoiceChannel },
+                        showSections = !railState.isEnabled && voiceChannelsState.isEnabled && isSpaceSelected && summaries.any { it.isVoiceChannel },
                     ),
+                    channelList = channelList,
                 )
             }
         }

@@ -31,6 +31,8 @@ object LatticeDarkStylesPreviews : TestParameterValuesProvider() {
     private val names = listOf(
         // The chat list, the settings with the choice
         "HomeViewInDarkStylePreview",
+        // The rail of spaces beside the channel list
+        "HomeViewLatticePreview",
         "PreferencesRootInDarkStylePreview",
         // The timeline with a link card, and a room with its composer
         "TimelineViewWithLinkCardsPreview",

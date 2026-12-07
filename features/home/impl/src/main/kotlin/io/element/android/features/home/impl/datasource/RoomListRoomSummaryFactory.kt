@@ -81,6 +81,7 @@ class RoomListRoomSummaryFactory(
             dmUserStatus = roomInfo.dmUserStatus(),
             isVoiceChannel = roomSummary.isVoiceChannel,
             callParticipantIds = roomInfo.activeRoomCallParticipants.distinct().toImmutableList(),
+            isLowPriority = roomInfo.isLowPriority,
         )
     }
 
