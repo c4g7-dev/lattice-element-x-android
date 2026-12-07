@@ -12,6 +12,7 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.HomeLayout
 import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.preferences.api.store.NotificationSoundChannelConfig
@@ -29,6 +30,7 @@ class InMemoryAppPreferencesStore(
     theme: String? = null,
     darkStyle: String? = null,
     messageLayout: MessageLayout = MessageLayout.Default,
+    homeLayout: HomeLayout = HomeLayout.Default,
     liveLocationMinimumDistanceUpdate: Int = 10,
     logLevel: LogLevel = LogLevel.INFO,
     traceLogPacks: Set<TraceLogPack> = emptySet(),
@@ -46,6 +48,7 @@ class InMemoryAppPreferencesStore(
     private val theme = MutableStateFlow(theme)
     private val darkStyle = MutableStateFlow(darkStyle)
     private val messageLayout = MutableStateFlow(messageLayout)
+    private val homeLayout = MutableStateFlow(homeLayout)
     private val liveLocationMinimumDistanceUpdate = MutableStateFlow(liveLocationMinimumDistanceUpdate)
     private val logLevel = MutableStateFlow(logLevel)
     private val tracingLogPacks = MutableStateFlow(traceLogPacks)
@@ -105,6 +108,14 @@ class InMemoryAppPreferencesStore(
 
     override fun getMessageLayoutFlow(): Flow<MessageLayout> {
         return messageLayout
+    }
+
+    override suspend fun setHomeLayout(layout: HomeLayout) {
+        homeLayout.value = layout
+    }
+
+    override fun getHomeLayoutFlow(): Flow<HomeLayout> {
+        return homeLayout
     }
 
     override suspend fun setLiveLocationMinimumDistanceInMetersUpdate(value: Int) {

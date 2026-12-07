@@ -21,6 +21,7 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.HomeLayout
 import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.preferences.api.store.NotificationSound.Companion.toStored
@@ -35,6 +36,7 @@ private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseU
 private val themeKey = stringPreferencesKey("theme")
 private val darkStyleKey = stringPreferencesKey("latticeDarkStyle")
 private val messageLayoutKey = stringPreferencesKey("latticeMessageLayout")
+private val homeLayoutKey = stringPreferencesKey("latticeHomeLayout")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
 private val timelineMediaPreviewValueKey = stringPreferencesKey("timelineMediaPreviewValue")
@@ -122,6 +124,18 @@ class DefaultAppPreferencesStore(
     override fun getMessageLayoutFlow(): Flow<MessageLayout> {
         return store.data.map { prefs ->
             MessageLayout.fromStoredName(prefs[messageLayoutKey])
+        }
+    }
+
+    override suspend fun setHomeLayout(layout: HomeLayout) {
+        store.edit { prefs ->
+            prefs[homeLayoutKey] = layout.name
+        }
+    }
+
+    override fun getHomeLayoutFlow(): Flow<HomeLayout> {
+        return store.data.map { prefs ->
+            HomeLayout.fromStoredName(prefs[homeLayoutKey])
         }
     }
 

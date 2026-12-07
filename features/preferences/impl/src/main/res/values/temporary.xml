@@ -36,6 +36,12 @@
     <string name="lattice_message_layout_lattice_description">Everyone on the left: avatar, name and time above the text, no bubbles.</string>
     <string name="lattice_message_layout_bubbles">Bubbles</string>
     <string name="lattice_message_layout_bubbles_description">Element\'s bubbles: your messages on the right.</string>
+    <!-- Lattice: how the home screen is laid out. English only; these strings are not part of Element's Localazy project. -->
+    <string name="lattice_home_layout_title">Home layout</string>
+    <string name="lattice_home_layout_lattice">Lattice</string>
+    <string name="lattice_home_layout_lattice_description">Your spaces down the side, their channels beside them, as on the desktop.</string>
+    <string name="lattice_home_layout_classic">Classic</string>
+    <string name="lattice_home_layout_classic_description">Element\'s list of all your chats, with spaces in their own tab.</string>
     <!-- Lattice: the user's own microphone and deafen, outside calls, as in the desktop's user panel. English only; these strings are not part of Element's Localazy project. -->
     <string name="screen_preferences_call_voice_mute">Mute microphone</string>
     <string name="screen_preferences_call_voice_mute_description">Calls you join start muted.</string>

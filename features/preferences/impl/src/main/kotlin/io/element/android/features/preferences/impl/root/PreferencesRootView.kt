@@ -275,6 +275,18 @@ private fun AppSettingsSection(
                 state.eventSink(PreferencesRootEvent.SetMessageLayout(messageLayout))
             }
         )
+        // Lattice: the home screen as the desktop's, a rail of spaces beside their channels, or Element's list.
+        PreferenceDropdown(
+            dropDownIcon = CompoundIcons.ChevronUpDown(),
+            showIconAreaIfNoIcon = true,
+            title = stringResource(id = R.string.lattice_home_layout_title),
+            supportingText = state.homeLayout.getDescription(),
+            selectedOption = state.homeLayout,
+            options = HomeLayoutOption.entries.toImmutableList(),
+            onSelectOption = { homeLayout ->
+                state.eventSink(PreferencesRootEvent.SetHomeLayout(homeLayout))
+            }
+        )
         // Lattice: the link previews, as on the desktop.
         ListItem(
             content = { Text(stringResource(id = R.string.screen_chat_settings_title)) },

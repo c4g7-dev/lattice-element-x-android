@@ -10,6 +10,7 @@ package io.element.android.libraries.preferences.impl.store
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.core.meta.BuildType
+import io.element.android.libraries.preferences.api.store.HomeLayout
 import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.preferences.test.FakePreferenceDataStoreFactory
 import kotlinx.coroutines.flow.first
@@ -166,6 +167,24 @@ class DefaultAppPreferencesStoreTest {
         assertThat(MessageLayout.fromStoredName(null)).isEqualTo(MessageLayout.Lattice)
         assertThat(MessageLayout.fromStoredName("Irc")).isEqualTo(MessageLayout.Lattice)
         assertThat(MessageLayout.fromStoredName("Bubbles")).isEqualTo(MessageLayout.Bubbles)
+    }
+
+    @Test
+    fun `the home layout is Lattice's until another is chosen, and a chosen one persists`() = runTest {
+        val store = createStore()
+
+        assertThat(store.getHomeLayoutFlow().first()).isEqualTo(HomeLayout.Lattice)
+        store.setHomeLayout(HomeLayout.Classic)
+        assertThat(store.getHomeLayoutFlow().first()).isEqualTo(HomeLayout.Classic)
+        store.setHomeLayout(HomeLayout.Lattice)
+        assertThat(store.getHomeLayoutFlow().first()).isEqualTo(HomeLayout.Lattice)
+    }
+
+    @Test
+    fun `a stored home layout this version does not know is read as the default`() {
+        assertThat(HomeLayout.fromStoredName(null)).isEqualTo(HomeLayout.Lattice)
+        assertThat(HomeLayout.fromStoredName("Tabs")).isEqualTo(HomeLayout.Lattice)
+        assertThat(HomeLayout.fromStoredName("Classic")).isEqualTo(HomeLayout.Classic)
     }
 
     private fun createStore() = DefaultAppPreferencesStore(
