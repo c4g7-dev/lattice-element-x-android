@@ -8,6 +8,7 @@
 
 package io.element.android.features.home.impl.roomlist
 
+import androidx.compose.runtime.collectAsState
 import com.google.common.truth.Truth.assertThat
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
@@ -64,6 +65,7 @@ import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.RoomType
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
+import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.sync.SyncState
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.test.A_ROOM_ID
@@ -96,14 +98,18 @@ import io.element.android.services.analytics.test.watchers.FakeAnalyticsColdStar
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
+import io.element.android.tests.testutils.consumeItemsUntilTimeout
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -891,6 +897,63 @@ class RoomListPresenterTest {
     }
 
     @Test
+    fun `present - Lattice layout, after another space is selected, never a row of the space before`() = runTest {
+        val harbourRooms = listOf(A_ROOM_ID, A_ROOM_ID_2)
+        val bookClubRooms = listOf(A_ROOM_ID_3)
+        val everyRoom = (harbourRooms + bookClubRooms).map { aRoomSummary(roomId = it) }
+        val allRooms = FakeDynamicRoomList(
+            summaries = MutableStateFlow(everyRoom),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(everyRoom.size)),
+        )
+        val roomListRows = MutableStateFlow<List<RoomSummary>>(emptyList())
+        val roomList = FakeDynamicRoomList(
+            summaries = roomListRows,
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(everyRoom.size)),
+            // As the SDK's: the filter's rows come a moment after the filter
+            updateFilterLambda = { filter ->
+                backgroundScope.launch {
+                    delay(50)
+                    roomListRows.value = everyRoom.filter { it.roomId in filter.identifiers() }
+                }
+            },
+        )
+        val harbour = RoomId("!harbour:example.org")
+        val bookClub = RoomId("!bookclub:example.org")
+        val railState = MutableStateFlow(
+            aSpaceRailState(
+                selection = RailSelection.Space(harbour),
+                spaces = listOf(aRailSpace(id = harbour.value), aRailSpace(id = bookClub.value, name = "Book club")),
+                selectedRoomIds = harbourRooms,
+            )
+        )
+        val presenter = createRoomListPresenter(
+            client = FakeMatrixClient(
+                roomListService = FakeRoomListService(
+                    createRoomListLambda = { pageSize -> if (pageSize == Int.MAX_VALUE) allRooms else roomList },
+                ),
+            ),
+            spaceRailPresenter = Presenter { railState.collectAsState().value },
+        )
+        presenter.test {
+            consumeItemsUntilPredicate { it.listedRoomIds() == harbourRooms && roomListRows.value.size == harbourRooms.size }
+            railState.value = railState.value.copy(
+                selection = RailSelection.Space(bookClub),
+                selectedRoomIds = bookClubRooms.toImmutableList(),
+            )
+            val inBookClub = consumeItemsUntilPredicate { state ->
+                state.railState.selection == RailSelection.Space(bookClub) && roomListRows.value.map { it.roomId } == bookClubRooms
+            } + consumeItemsUntilTimeout()
+            val states = inBookClub.filter { it.railState.selection == RailSelection.Space(bookClub) }
+            assertThat(states).isNotEmpty()
+            states.forEach { state -> assertThat(state.listedRoomIds()).containsNoneIn(harbourRooms) }
+            // The tap's own frame already has the Book club's room, from the session's list of all its rooms
+            assertThat(states.first().listedRoomIds()).isEqualTo(bookClubRooms)
+            assertThat(states.last().listedRoomIds()).isEqualTo(bookClubRooms)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - Classic layout, no channel list and Element X's space filter`() = runTest {
         val roomList = FakeDynamicRoomList(
             summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID))),
@@ -907,6 +970,17 @@ class RoomListPresenterTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    /** The rooms a state lists: its rows and its channel list's, which must be the same. */
+    private fun RoomListState.listedRoomIds(): List<RoomId> {
+        val rooms = contentState as? RoomListContentState.Rooms ?: return emptyList()
+        val channelRoomIds = rooms.channelList?.entries.orEmpty().filterIsInstance<ChannelListEntry.Room>().map { it.summary.roomId }
+        assertThat(channelRoomIds).containsExactlyElementsIn(rooms.summaries.map { it.roomId })
+        return rooms.summaries.map { it.roomId }
+    }
+
+    private fun RoomListFilter.identifiers(): List<RoomId> =
+        ((this as? RoomListFilter.All)?.filters?.firstOrNull() as? RoomListFilter.Identifiers)?.values.orEmpty()
 
     private fun createTestMarkRoomAsRead(
         client: MatrixClient,
