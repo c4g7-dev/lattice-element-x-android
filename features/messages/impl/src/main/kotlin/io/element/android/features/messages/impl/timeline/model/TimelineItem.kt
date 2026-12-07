@@ -112,6 +112,8 @@ sealed interface TimelineItem {
         val forwarderProfile: ProfileDetails?,
         /** Lattice: the links of the message that may show a preview card under it, at most three. */
         val linkPreviews: ImmutableList<TimelineItemLinkPreview> = persistentListOf(),
+        /** Lattice: whether the message starts a group in the Lattice layout, by the desktop's rules. Computed for the whole list. */
+        val latticeContinuation: LatticeContinuation = LatticeContinuation.StartsGroup,
     ) : TimelineItem {
         val showSenderInformation = groupPosition.isNew() && !isMine
 

@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.timeline.factories
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.impl.fixtures.aTimelineItemsFactory
+import io.element.android.features.messages.impl.timeline.model.LatticeContinuation
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemGroupPosition
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
@@ -360,6 +361,54 @@ class TimelineItemsFactoryTest {
 
     private fun TimelineItem.isReadMarker(): Boolean {
         return (this as? TimelineItem.Virtual)?.model is TimelineItemReadMarkerModel
+    }
+
+    @Test
+    fun `the Lattice layout's groups are decided on the rows as shown, across the new messages line but not a day`() = runTest {
+        val factory = aTimelineItemsFactory(
+            config = TimelineItemsFactoryConfig(
+                computeReadReceipts = false,
+                computeReactions = false,
+            )
+        )
+        val items = listOf(
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-0"),
+                event = anEventTimelineItem(sender = A_USER_ID, timestamp = 0L, content = aMessageContent(body = "Message 0")),
+            ),
+            MatrixTimelineItem.Virtual(
+                uniqueId = UniqueId("read-marker"),
+                virtual = VirtualTimelineItem.ReadMarker,
+            ),
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-1"),
+                event = anEventTimelineItem(sender = A_USER_ID, timestamp = ONE_MINUTE, content = aMessageContent(body = "Message 1")),
+            ),
+            MatrixTimelineItem.Virtual(
+                uniqueId = UniqueId("day-divider"),
+                virtual = VirtualTimelineItem.DayDivider(timestamp = 2 * ONE_MINUTE),
+            ),
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-2"),
+                event = anEventTimelineItem(sender = A_USER_ID, timestamp = 2 * ONE_MINUTE, content = aMessageContent(body = "Message 2")),
+            ),
+        )
+        factory.timelineItems.test {
+            factory.replaceWith(timelineItems = items)
+            val events = awaitItem().filterIsInstance<TimelineItem.Event>().reversed()
+            assertThat(events.map { it.latticeContinuation }).containsExactly(
+                LatticeContinuation.StartsGroup,
+                LatticeContinuation.Continues,
+                LatticeContinuation.StartsGroup,
+            ).inOrder()
+            // Element's bubbles keep their own grouping: the new messages line parts them
+            assertThat(events.map { it.groupPosition }).containsExactly(
+                TimelineItemGroupPosition.None,
+                TimelineItemGroupPosition.None,
+                TimelineItemGroupPosition.None,
+            ).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private suspend fun TestScope.groupPositionsOf(timestamps: List<Long>): List<TimelineItemGroupPosition> {
