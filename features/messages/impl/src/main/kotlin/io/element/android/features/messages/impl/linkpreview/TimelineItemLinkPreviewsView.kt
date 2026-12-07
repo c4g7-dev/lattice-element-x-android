@@ -30,6 +30,8 @@ import io.element.android.libraries.preferences.api.store.LinkPreviewSettings
 internal fun TimelineItemLinkPreviewsView(
     event: TimelineItem.Event,
     modifier: Modifier = Modifier,
+    // Lattice: on the start side in the Lattice layout, where everyone's messages are
+    horizontalAlignment: Alignment.Horizontal = if (event.isMine) Alignment.End else Alignment.Start,
 ) {
     val linkPreviews = LocalTimelineLinkPreviews.current ?: return
     if (event.linkPreviews.isEmpty()) return
@@ -41,7 +43,7 @@ internal fun TimelineItemLinkPreviewsView(
     val uriHandler = LocalUriHandler.current
     Column(
         modifier = modifier,
-        horizontalAlignment = if (event.isMine) Alignment.End else Alignment.Start,
+        horizontalAlignment = horizontalAlignment,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (link in event.linkPreviews) {

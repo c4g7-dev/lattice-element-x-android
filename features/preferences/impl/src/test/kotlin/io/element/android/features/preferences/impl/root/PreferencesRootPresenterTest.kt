@@ -41,6 +41,7 @@ import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
@@ -148,6 +149,30 @@ class PreferencesRootPresenterTest {
             state.eventSink(PreferencesRootEvent.SetDarkStyle(DarkStyleOption.Dark))
             consumeItemsUntilPredicate { it.darkStyle == DarkStyleOption.Dark }
             assertThat(appPreferencesStore.getDarkStyleFlow().first()).isEqualTo("Dark")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the message layout is Lattice's until another is chosen, and the choice is stored`() = runTest {
+        val appPreferencesStore = InMemoryAppPreferencesStore()
+        createPreferencesRootPresenter(appPreferencesStore = appPreferencesStore).test {
+            val state = consumeItemsUntilPredicate { it.theme == ThemeOption.System }.last()
+            assertThat(state.messageLayout).isEqualTo(MessageLayoutOption.Lattice)
+            state.eventSink(PreferencesRootEvent.SetMessageLayout(MessageLayoutOption.Bubbles))
+            consumeItemsUntilPredicate { it.messageLayout == MessageLayoutOption.Bubbles }
+            assertThat(appPreferencesStore.getMessageLayoutFlow().first()).isEqualTo(MessageLayout.Bubbles)
+            state.eventSink(PreferencesRootEvent.SetMessageLayout(MessageLayoutOption.Lattice))
+            consumeItemsUntilPredicate { it.messageLayout == MessageLayoutOption.Lattice }
+            assertThat(appPreferencesStore.getMessageLayoutFlow().first()).isEqualTo(MessageLayout.Lattice)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a stored message layout is shown`() = runTest {
+        createPreferencesRootPresenter(appPreferencesStore = InMemoryAppPreferencesStore(messageLayout = MessageLayout.Bubbles)).test {
+            consumeItemsUntilPredicate { it.messageLayout == MessageLayoutOption.Bubbles }
             cancelAndIgnoreRemainingEvents()
         }
     }

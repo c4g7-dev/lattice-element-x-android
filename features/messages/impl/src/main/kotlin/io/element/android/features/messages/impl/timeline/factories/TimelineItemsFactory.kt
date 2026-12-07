@@ -16,6 +16,7 @@ import io.element.android.features.messages.impl.timeline.diff.TimelineItemsCach
 import io.element.android.features.messages.impl.timeline.factories.event.TimelineItemEventFactory
 import io.element.android.features.messages.impl.timeline.factories.virtual.TimelineItemVirtualFactory
 import io.element.android.features.messages.impl.timeline.groups.TimelineItemGrouper
+import io.element.android.features.messages.impl.timeline.groups.withLatticeContinuations
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemReadMarkerModel
 import io.element.android.libraries.androidutils.diff.DiffCacheUpdater
@@ -91,6 +92,8 @@ class TimelineItemsFactory(
         val withCalls = callHistory.process(timelineItems, newTimelineItemStates)
         val result = timelineItemGrouper.group(withCalls)
             .withoutReadMarkerAtTheBottom()
+            // Lattice: which messages start a group in the Lattice layout, from the rows as they are shown.
+            .withLatticeContinuations()
             .toImmutableList()
         this._timelineItems.emit(result)
     }

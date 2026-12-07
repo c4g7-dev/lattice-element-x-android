@@ -147,6 +147,7 @@ import io.element.android.libraries.matrix.ui.messages.reply.eventId
 import io.element.android.libraries.matrix.ui.messages.sender.SenderName
 import io.element.android.libraries.matrix.ui.messages.sender.SenderNameMode
 import io.element.android.libraries.matrix.ui.roles.latticeRoleColorOf
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayout
@@ -215,6 +216,31 @@ fun TimelineItemEventRow(
         )
     },
 ) {
+    // Lattice: the layout chosen in the settings, Lattice's by default; Element's bubbles below.
+    if (timelineRoomInfo.messageLayout == MessageLayout.Lattice) {
+        LatticeTimelineItemEventRow(
+            event = event,
+            timelineMode = timelineMode,
+            timelineRoomInfo = timelineRoomInfo,
+            timelineProtectionState = timelineProtectionState,
+            isLastOutgoingMessage = isLastOutgoingMessage,
+            displayThreadSummaries = displayThreadSummaries,
+            onEventClick = onEventClick,
+            onLongClick = onLongClick,
+            onUserDataClick = onUserDataClick,
+            inReplyToClick = inReplyToClick,
+            onReactionClick = onReactionClick,
+            onReactionLongClick = onReactionLongClick,
+            onMoreReactionsClick = onMoreReactionsClick,
+            onReadReceiptClick = onReadReceiptClick,
+            onSwipeToReply = onSwipeToReply,
+            eventSink = eventSink,
+            modifier = modifier,
+            selectionData = selectionData,
+            eventContentView = eventContentView,
+        )
+        return
+    }
     val coroutineScope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -387,7 +413,7 @@ fun TimelineItemEventRow(
  * A clickable descendant stays an accessibility node of its own even though the row merges its descendants, so while the row acts as a selection toggle
  * it would otherwise still be reachable and activatable by a screen reader. Reactions already hide themselves this way at all times.
  */
-private fun Modifier.hiddenFromAccessibilityWhile(hidden: Boolean): Modifier = if (hidden) {
+internal fun Modifier.hiddenFromAccessibilityWhile(hidden: Boolean): Modifier = if (hidden) {
     semantics { hideFromAccessibility() }
 } else {
     this
@@ -398,7 +424,7 @@ private fun Modifier.hiddenFromAccessibilityWhile(hidden: Boolean): Modifier = i
  * with a screen reader enabled.
  */
 @Composable
-private fun rememberTimelineItemAccessibilityActions(
+internal fun rememberTimelineItemAccessibilityActions(
     isEnabled: Boolean,
     canReply: Boolean,
     onLongClick: () -> Unit,
@@ -430,7 +456,7 @@ private fun rememberTimelineItemAccessibilityActions(
 }
 
 @Composable
-private fun ThreadSummaryView(
+internal fun ThreadSummaryView(
     threadSummary: ThreadSummary,
     latestEventText: String?,
     isOutgoing: Boolean,
@@ -512,7 +538,7 @@ private fun ThreadSummaryView(
  * @param content the content to display.
  */
 @Composable
-private fun SwipeSensitivity(
+internal fun SwipeSensitivity(
     sensitivityFactor: Float,
     content: @Composable () -> Unit,
 ) {

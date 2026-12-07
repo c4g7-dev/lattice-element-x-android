@@ -15,4 +15,7 @@ sealed interface PreferencesRootEvent {
 
     /** Lattice: the greys of the dark theme. */
     data class SetDarkStyle(val darkStyle: DarkStyleOption) : PreferencesRootEvent
+
+    /** Lattice: how the timeline draws messages. */
+    data class SetMessageLayout(val messageLayout: MessageLayoutOption) : PreferencesRootEvent
 }

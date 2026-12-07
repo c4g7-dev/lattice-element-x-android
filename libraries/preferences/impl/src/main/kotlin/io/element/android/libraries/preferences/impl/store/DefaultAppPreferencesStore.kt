@@ -21,6 +21,7 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.preferences.api.store.NotificationSound.Companion.toStored
 import io.element.android.libraries.preferences.api.store.NotificationSoundChannelConfig
@@ -33,6 +34,7 @@ private val developerModeKey = booleanPreferencesKey("developerMode")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
 private val darkStyleKey = stringPreferencesKey("latticeDarkStyle")
+private val messageLayoutKey = stringPreferencesKey("latticeMessageLayout")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
 private val timelineMediaPreviewValueKey = stringPreferencesKey("timelineMediaPreviewValue")
@@ -108,6 +110,18 @@ class DefaultAppPreferencesStore(
     override fun getDarkStyleFlow(): Flow<String?> {
         return store.data.map { prefs ->
             prefs[darkStyleKey]
+        }
+    }
+
+    override suspend fun setMessageLayout(layout: MessageLayout) {
+        store.edit { prefs ->
+            prefs[messageLayoutKey] = layout.name
+        }
+    }
+
+    override fun getMessageLayoutFlow(): Flow<MessageLayout> {
+        return store.data.map { prefs ->
+            MessageLayout.fromStoredName(prefs[messageLayoutKey])
         }
     }
 

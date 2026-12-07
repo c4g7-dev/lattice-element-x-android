@@ -54,6 +54,12 @@ interface AppPreferencesStore {
     /** Lattice: the name of the chosen dark style, or `null` when the user has not picked one (Midnight). */
     fun getDarkStyleFlow(): Flow<String?>
 
+    /** Lattice: how the timeline draws messages. */
+    suspend fun setMessageLayout(layout: MessageLayout)
+
+    /** Lattice: the chosen message layout, [MessageLayout.Default] until the user picks one. */
+    fun getMessageLayoutFlow(): Flow<MessageLayout>
+
     /**
      * @param expanded true to expand the other accounts section.
      */

@@ -10,11 +10,15 @@ package io.element.android.features.messages.impl.timeline.components
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.dp
+import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
@@ -35,6 +39,7 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayoutData
 import io.element.android.wysiwyg.link.Link
 
@@ -159,11 +164,16 @@ private fun TimelineItemGroupedEventsRowContent(
         } else {
             pluralStringResource(R.plurals.screen_room_timeline_state_changes, count, count)
         }
+        // Lattice: in the Lattice layout, in the text column, as its state events
+        val isLatticeLayout = timelineRoomInfo.messageLayout == MessageLayout.Lattice
         GroupHeaderView(
             text = headerText,
             isExpanded = isExpanded,
             isHighlighted = !isExpanded && timelineItem.events.any { it.isEvent(focusedEventId) },
             onClick = onExpandGroupClick,
+            modifier = if (isLatticeLayout) Modifier.padding(start = LatticeGutter - 8.dp, top = 2.dp) else Modifier,
+            contentAlignment = if (isLatticeLayout) Alignment.CenterStart else Alignment.Center,
+            textStyle = if (isLatticeLayout) ElementTheme.typography.fontBodySmRegular else ElementTheme.typography.fontBodyMdRegular,
         )
         if (isExpanded) {
             Column {

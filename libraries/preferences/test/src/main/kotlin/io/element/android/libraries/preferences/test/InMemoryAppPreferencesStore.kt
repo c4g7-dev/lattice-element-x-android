@@ -12,6 +12,7 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.preferences.api.store.NotificationSoundChannelConfig
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,7 @@ class InMemoryAppPreferencesStore(
     timelineMediaPreviewValue: MediaPreviewValue? = null,
     theme: String? = null,
     darkStyle: String? = null,
+    messageLayout: MessageLayout = MessageLayout.Default,
     liveLocationMinimumDistanceUpdate: Int = 10,
     logLevel: LogLevel = LogLevel.INFO,
     traceLogPacks: Set<TraceLogPack> = emptySet(),
@@ -43,6 +45,7 @@ class InMemoryAppPreferencesStore(
     private val customElementCallBaseUrl = MutableStateFlow(customElementCallBaseUrl)
     private val theme = MutableStateFlow(theme)
     private val darkStyle = MutableStateFlow(darkStyle)
+    private val messageLayout = MutableStateFlow(messageLayout)
     private val liveLocationMinimumDistanceUpdate = MutableStateFlow(liveLocationMinimumDistanceUpdate)
     private val logLevel = MutableStateFlow(logLevel)
     private val tracingLogPacks = MutableStateFlow(traceLogPacks)
@@ -94,6 +97,14 @@ class InMemoryAppPreferencesStore(
 
     override fun getDarkStyleFlow(): Flow<String?> {
         return darkStyle
+    }
+
+    override suspend fun setMessageLayout(layout: MessageLayout) {
+        messageLayout.value = layout
+    }
+
+    override fun getMessageLayoutFlow(): Flow<MessageLayout> {
+        return messageLayout
     }
 
     override suspend fun setLiveLocationMinimumDistanceInMetersUpdate(value: Int) {

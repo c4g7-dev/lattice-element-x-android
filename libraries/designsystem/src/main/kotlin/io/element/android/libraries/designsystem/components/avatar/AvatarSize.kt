@@ -90,4 +90,8 @@ enum class AvatarSize(val dp: Dp) {
 
     // Lattice: a space's welcome screen
     SpaceWelcome(56.dp),
+
+    // Lattice: the sender of a group of messages in the Lattice layout, as the desktop's, and of a state event there
+    LatticeTimelineSender(40.dp),
+    LatticeTimelineStateSender(16.dp),
 }
