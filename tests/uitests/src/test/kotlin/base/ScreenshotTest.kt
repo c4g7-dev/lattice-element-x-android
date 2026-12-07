@@ -25,6 +25,7 @@ import app.cash.paparazzi.TestName
 import com.android.resources.Density.DEFAULT_DENSITY
 import com.android.resources.NightMode
 import com.android.resources.ScreenOrientation
+import io.element.android.compound.theme.DarkStyle
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopEventContentValidationCache
@@ -39,12 +40,14 @@ object ScreenshotTest {
         paparazzi: Paparazzi,
         preview: ComposablePreview<AndroidPreviewInfo>,
         localeStr: String,
+        // Lattice: the greys of the dark theme, said in the picture's name when they are given
+        darkStyle: DarkStyle? = null,
     ) {
         val locale = localeStr.toLocale()
         // Needed for regional settings, as first day of week
         Locale.setDefault(locale)
 
-        paparazzi.fixScreenshotName(preview, localeStr)
+        paparazzi.fixScreenshotName(preview, listOfNotNull(localeStr, darkStyle).joinToString("_"))
 
         paparazzi.snapshot {
             CompositionLocalProvider(
@@ -59,7 +62,7 @@ object ScreenshotTest {
                 },
                 LocalEventContentValidationState provides NoopEventContentValidationCache(),
             ) {
-                ElementTheme {
+                ElementTheme(darkStyle = darkStyle ?: DarkStyle.Midnight) {
                     Box(
                         modifier = Modifier
                             .background(ElementTheme.colors.bgCanvasDefault)
