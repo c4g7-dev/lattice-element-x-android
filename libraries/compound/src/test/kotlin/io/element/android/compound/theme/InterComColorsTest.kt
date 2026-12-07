@@ -89,6 +89,9 @@ class InterComColorsTest {
             assertThat(bgCanvasDefaultLevel1).isEqualTo(Color(0xff1d1d22))
         }
         assertThat(interComColorsDarkStepped.forTimeline(InterComPalette.stepped).bgSubtleSecondary).isEqualTo(Color(0xff121215))
+        // The rail: the desktop's in either style.
+        assertThat(InterComPalette.midnight.rail).isEqualTo(Color(0xff040405))
+        assertThat(InterComPalette.stepped.rail).isEqualTo(Color(0xff060608))
         // The default style is Midnight's, and a style that is stored but unknown is Midnight too.
         assertThat(DarkStyle.Midnight.colors).isEqualTo(interComColorsDark)
         assertThat(DarkStyle.Dark.colors).isEqualTo(interComColorsDarkStepped)
@@ -173,7 +176,10 @@ class InterComColorsTest {
                 assertThat(float.luminance()).isGreaterThan(list.luminance())
                 assertThat(card.luminance()).isGreaterThan(chat.luminance())
                 assertThat(card.luminance()).isAtMost(raised.luminance())
-                for (grey in listOf(list, chat, hairline, card, raised, listRaised, float, selected)) {
+                // The rail of spaces is the darkest surface, as on the desktop.
+                assertThat(rail.luminance()).isLessThan(list.luminance())
+                assertThat(rail.luminance()).isLessThan(chat.luminance())
+                for (grey in listOf(rail, list, chat, hairline, card, raised, listRaised, float, selected)) {
                     assertThat(grey.blue - grey.red).isLessThan(0.03f)
                 }
             }

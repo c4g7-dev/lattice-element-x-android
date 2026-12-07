@@ -94,4 +94,8 @@ enum class AvatarSize(val dp: Dp) {
     // Lattice: the sender of a group of messages in the Lattice layout, as the desktop's, and of a state event there
     LatticeTimelineSender(40.dp),
     LatticeTimelineStateSender(16.dp),
+
+    // Lattice: a space in the rail of spaces, and a person in the channel list beside it, as the desktop's
+    LatticeRailSpace(48.dp),
+    LatticeChannelPerson(32.dp),
 }
