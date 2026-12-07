@@ -44,6 +44,21 @@ class InterComColorsTest {
     }
 
     @Test
+    fun `a link card in the timeline is the style's card, with its hairline`() {
+        // LinkPreviewCard is drawn with bgSubtleSecondary and separatorPrimary, in the timeline's colours
+        with(interComColorsDark.forTimeline(InterComPalette.midnight)) {
+            assertThat(bgCanvasDefault).isEqualTo(Color(0xff070708))
+            assertThat(bgSubtleSecondary).isEqualTo(Color(0xff0d0d10))
+            assertThat(separatorPrimary).isEqualTo(Color(0xff1d1d21))
+        }
+        with(interComColorsDarkStepped.forTimeline(InterComPalette.stepped)) {
+            assertThat(bgCanvasDefault).isEqualTo(Color(0xff0a0a0c))
+            assertThat(bgSubtleSecondary).isEqualTo(Color(0xff121215))
+            assertThat(separatorPrimary).isEqualTo(Color(0xff202025))
+        }
+    }
+
+    @Test
     fun `the dark styles have the desktop's surfaces, hairline and accent`() {
         // Lattice Midnight, the default: the screen, what is raised from it, what is selected, the hairline.
         with(interComColorsDark) {
