@@ -50,7 +50,8 @@ fun MemberRolesSection(
         ListSectionHeader(title = stringResource(MatrixUiR.string.lattice_roles_title), hasDivider = true)
         state.options.forEach { option ->
             ListItem(
-                leadingContent = ListItemContent.Checkbox(checked = option.isAssigned),
+                // Dimmed while the homeserver does not have the change yet
+                leadingContent = ListItemContent.Checkbox(checked = option.isAssigned, enabled = !option.isPending),
                 content = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(

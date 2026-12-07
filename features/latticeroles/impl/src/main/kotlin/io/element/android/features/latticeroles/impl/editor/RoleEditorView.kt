@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -210,7 +211,10 @@ private fun ColourSection(state: RoleEditorState) {
             placeholder = "#6875f5",
             supportingText = if (state.customHexInvalid) stringResource(R.string.screen_lattice_roles_custom_invalid) else null,
             validity = if (state.customHexInvalid) TextFieldValidity.Invalid else TextFieldValidity.None,
-            leadingIcon = { RoleDot(color = state.color) },
+            // The field's row puts its icon at the top: the dot is centred on the line of text
+            leadingIcon = {
+                Box(modifier = Modifier.height(22.dp), contentAlignment = Alignment.Center) { RoleDot(color = state.color) }
+            },
             enabled = state.canEdit,
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
