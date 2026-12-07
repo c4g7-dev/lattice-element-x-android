@@ -237,22 +237,22 @@ class DefaultLatticeRolesEditorTest {
     }
 
     @Test
-    fun `a space and a room in no space have roles of their own, a room in a space only once it has some`() = runTest {
+    fun `Roles are offered in a space and a room in no space, as on the desktop, not in a room in a space`() = runTest {
         val noSpace = FakeRoomStateReader()
-        assertThat(createEditor(noSpace).hasRolesOfItsOwn(room)).isTrue()
-        assertThat(createEditor(noSpace, spaces = setOf(space)).hasRolesOfItsOwn(space)).isTrue()
+        assertThat(createEditor(noSpace).offersRolesSettings(room)).isTrue()
+        assertThat(createEditor(noSpace, spaces = setOf(space)).offersRolesSettings(space)).isTrue()
 
         // A room that names its space in an m.space.parent
         val named = FakeRoomStateReader(localState = mapOf(room to listOf(RawStateEvent(SPACE_PARENT_EVENT_TYPE, space.value, """{"via": ["example.org"]}"""))))
-        assertThat(createEditor(named).hasRolesOfItsOwn(room)).isFalse()
+        assertThat(createEditor(named).offersRolesSettings(room)).isFalse()
 
         // A room a joined space lists in an m.space.child
         val listed = FakeRoomStateReader(localState = mapOf(space to listOf(RawStateEvent(SPACE_CHILD_EVENT_TYPE, room.value, """{"via": ["example.org"]}"""))))
-        assertThat(createEditor(listed, joinedParents = listOf(space)).hasRolesOfItsOwn(room)).isFalse()
+        assertThat(createEditor(listed, joinedParents = listOf(space)).offersRolesSettings(room)).isFalse()
 
-        // A room in a space that has roles of its own anyway
+        // Not even a room in a space that has roles of its own: the desktop has no Roles tab there
         listed.setRemoteState(room, listOf(rolesEvent))
-        assertThat(createEditor(listed, joinedParents = listOf(space)).hasRolesOfItsOwn(room)).isTrue()
+        assertThat(createEditor(listed, joinedParents = listOf(space)).offersRolesSettings(room)).isFalse()
     }
 
     @Test

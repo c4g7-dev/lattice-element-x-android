@@ -90,14 +90,9 @@ class DefaultLatticeRolesEditor(
         }
     }.distinctUntilChanged()
 
-    override suspend fun hasRolesOfItsOwn(roomId: RoomId): Boolean {
+    override suspend fun offersRolesSettings(roomId: RoomId): Boolean {
         if (client.getRoomInfo(roomId).getOrNull()?.isSpace == true) return true
-        if (!belongsToSpace(roomId)) return true
-        return client.roomStateReader
-            .fetchStateEvent(roomId, LatticeRolesParser.ROLES_EVENT_TYPE, LatticeRolesParser.ROLES_STATE_KEY)
-            .map { LatticeRolesParser.parseRoles(it).isNotEmpty() }
-            .onFailure { Timber.w(it, "Roles: could not tell whether $roomId has roles of its own") }
-            .getOrDefault(false)
+        return !belongsToSpace(roomId)
     }
 
     override suspend fun changeRoles(roomId: RoomId, change: (List<LatticeRole>) -> List<LatticeRole>): Result<Unit> = runCatchingExceptions {

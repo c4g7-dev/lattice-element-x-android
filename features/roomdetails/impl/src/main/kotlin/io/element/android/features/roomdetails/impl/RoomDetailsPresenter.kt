@@ -196,8 +196,8 @@ class RoomDetailsPresenter(
         }
 
         val canReportRoom by produceState(false) { value = client.canReportRoom() }
-        // Lattice: a room in a space takes its roles from the space, so it has no Roles entry of its own
-        val hasLatticeRolesOfItsOwn by produceState(false) { value = latticeRolesEditor.hasRolesOfItsOwn(room.roomId) }
+        // Lattice: Roles only where the desktop has its Roles tab, a room in no space; a room in a space has the space's roles
+        val offersLatticeRoles by produceState(false) { value = latticeRolesEditor.offersRolesSettings(room.roomId) }
 
         return RoomDetailsState(
             roomId = room.roomId,
@@ -216,7 +216,7 @@ class RoomDetailsPresenter(
             roomNotificationSettings = roomNotificationSettingsState.roomNotificationSettings(),
             isFavorite = isFavorite,
             displayRolesAndPermissionsSettings = !isDm && permissions.canEditRolesAndPermissions,
-            displayLatticeRoles = !isDm && permissions.canEditLatticeRoles && hasLatticeRolesOfItsOwn,
+            displayLatticeRoles = !isDm && permissions.canEditLatticeRoles && offersLatticeRoles,
             isPublic = joinRule == JoinRule.Public,
             heroes = roomInfo.heroes,
             pinnedMessagesCount = pinnedMessagesCount,

@@ -27,12 +27,15 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.roles.LatticeRoles
+import io.element.android.libraries.matrix.api.roles.LatticeRolesParser.ROLES_EVENT_TYPE
+import io.element.android.libraries.matrix.api.roles.LatticeRolesResolution.SPACE_PARENT_EVENT_TYPE
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.StateEventType
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPermissions
+import io.element.android.libraries.matrix.api.room.state.RawStateEvent
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.test.AN_AVATAR_URL
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
@@ -46,6 +49,9 @@ import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
+import io.element.android.libraries.matrix.test.room.state.FakeRoomStateReader
+import io.element.android.libraries.matrix.test.spaces.FakeSpaceService
+import io.element.android.libraries.matrix.ui.roles.DefaultLatticeRolesEditor
 import io.element.android.libraries.matrix.ui.roles.LatticeRolesEditor
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
@@ -220,15 +226,31 @@ class RoomDetailsPresenterTest {
     }
 
     @Test
-    fun `present - Roles is offered where roles may be edited and the room has roles of its own`() = runTest {
-        // May edit the roles, the room has roles of its own, whether Roles is shown
+    fun `present - Roles is offered only where the desktop has its Roles tab, a room in no space, to those who may edit roles`() = runTest {
+        val spaceId = RoomId("!space:example.org")
+        val ownRoles = RawStateEvent(ROLES_EVENT_TYPE, "", """{"roles": [{"id": "mod", "name": "Moderator", "hoist": true}]}""")
+        val inSpace = listOf(RawStateEvent(SPACE_PARENT_EVENT_TYPE, spaceId.value, """{"via": ["example.org"]}"""))
+        // May edit the roles, what the sync stored of the room, whether Roles is shown
         listOf(
-            Triple(true, true, true),
-            Triple(false, true, false),
-            Triple(true, false, false),
-        ).forEach { (canEdit, ownRoles, expected) ->
+            Triple(true, emptyList<RawStateEvent>(), true),
+            Triple(false, emptyList(), false),
+            // In a space the roles are the space's, even where the room has roles of its own
+            Triple(true, inSpace, false),
+        ).forEach { (canEdit, localState, expected) ->
             val room = aJoinedRoom(roomPermissions = roomPermissions(canEditLatticeRoles = canEdit))
-            val presenter = createRoomDetailsPresenter(room, latticeRolesEditor = FakeLatticeRolesEditor(hasRolesOfItsOwnResult = { ownRoles }))
+            val reader = FakeRoomStateReader(
+                remoteState = mapOf(room.roomId to listOf(ownRoles)),
+                localState = mapOf(room.roomId to localState),
+            )
+            val editor = DefaultLatticeRolesEditor(
+                client = FakeMatrixClient(
+                    roomStateReader = reader,
+                    spaceService = FakeSpaceService(joinedParentsResult = { Result.success(emptyList()) }),
+                ),
+                rolesSource = { flowOf(LatticeRoles.NONE) },
+                timeSource = testScheduler.timeSource,
+            )
+            val presenter = createRoomDetailsPresenter(room, latticeRolesEditor = editor)
             presenter.testWithLifecycleOwner(lifecycleOwner = fakeLifecycleOwner) {
                 assertThat(consumeItemsUntilTimeout().last().displayLatticeRoles).isEqualTo(expected)
                 cancelAndIgnoreRemainingEvents()

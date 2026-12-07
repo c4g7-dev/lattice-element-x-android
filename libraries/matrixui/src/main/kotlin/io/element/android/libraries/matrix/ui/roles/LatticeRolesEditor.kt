@@ -32,10 +32,10 @@ interface LatticeRolesEditor {
     fun permissionsFlow(roomId: RoomId): Flow<LatticeRolesPermissions>
 
     /**
-     * Whether [roomId]'s settings have a Roles entry of its own, as on the desktop: a space has one, and so has a room that
-     * belongs to no space or that already has roles of its own. Who may edit them is for [permissionsFlow].
+     * Whether [roomId]'s settings offer Roles, where the desktop offers its Roles tab: a space, or a room that belongs to no
+     * space. A room in a space takes its roles from the space, so it offers none. Who may edit them is for [permissionsFlow].
      */
-    suspend fun hasRolesOfItsOwn(roomId: RoomId): Boolean
+    suspend fun offersRolesSettings(roomId: RoomId): Boolean
 
     /** Changes the roles of [roomId]: [change] is applied to the roles the homeserver has now, and the result sent. */
     suspend fun changeRoles(roomId: RoomId, change: (List<LatticeRole>) -> List<LatticeRole>): Result<Unit>

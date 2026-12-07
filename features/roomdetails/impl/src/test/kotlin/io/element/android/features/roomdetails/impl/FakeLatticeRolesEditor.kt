@@ -19,14 +19,14 @@ import kotlinx.coroutines.flow.flowOf
 
 /** A [LatticeRolesEditor] for the screens that only ask whether roles can be edited. */
 class FakeLatticeRolesEditor(
-    private val hasRolesOfItsOwnResult: (RoomId) -> Boolean = { false },
+    private val offersRolesSettingsResult: (RoomId) -> Boolean = { false },
     private val permissions: LatticeRolesPermissions = LatticeRolesPermissions.NONE,
 ) : LatticeRolesEditor {
     override fun ownRolesFlow(roomId: RoomId): Flow<Result<LatticeRoles>> = lambdaError()
 
     override fun permissionsFlow(roomId: RoomId): Flow<LatticeRolesPermissions> = flowOf(permissions)
 
-    override suspend fun hasRolesOfItsOwn(roomId: RoomId): Boolean = hasRolesOfItsOwnResult(roomId)
+    override suspend fun offersRolesSettings(roomId: RoomId): Boolean = offersRolesSettingsResult(roomId)
 
     override suspend fun changeRoles(roomId: RoomId, change: (List<LatticeRole>) -> List<LatticeRole>): Result<Unit> = lambdaError()
 
