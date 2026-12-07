@@ -17,6 +17,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
+import io.element.android.features.messages.impl.timeline.components.virtual.LatticeTimelineItemDaySeparatorView
+import io.element.android.features.messages.impl.timeline.components.virtual.LatticeTimelineItemReadMarkerView
 import io.element.android.features.messages.impl.timeline.components.virtual.TimelineItemDaySeparatorView
 import io.element.android.features.messages.impl.timeline.components.virtual.TimelineItemReadMarkerView
 import io.element.android.features.messages.impl.timeline.components.virtual.TimelineItemRoomBeginningView
@@ -29,6 +31,7 @@ import io.element.android.features.messages.impl.timeline.model.virtual.Timeline
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemRoomBeginningModel
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemTypingNotificationModel
 import io.element.android.features.messages.impl.typing.TypingNotificationView
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import timber.log.Timber
 
 @Composable
@@ -38,10 +41,16 @@ fun TimelineItemVirtualRow(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Lattice: the date and the new messages line as the desktop's, in the Lattice layout
+    val isLatticeLayout = timelineRoomInfo.messageLayout == MessageLayout.Lattice
     Box(modifier = modifier) {
         when (virtual.model) {
-            is TimelineItemDaySeparatorModel -> TimelineItemDaySeparatorView(virtual.model)
-            TimelineItemReadMarkerModel -> TimelineItemReadMarkerView()
+            is TimelineItemDaySeparatorModel -> if (isLatticeLayout) {
+                LatticeTimelineItemDaySeparatorView(virtual.model)
+            } else {
+                TimelineItemDaySeparatorView(virtual.model)
+            }
+            TimelineItemReadMarkerModel -> if (isLatticeLayout) LatticeTimelineItemReadMarkerView() else TimelineItemReadMarkerView()
             TimelineItemRoomBeginningModel -> {
                 TimelineItemRoomBeginningView(
                     predecessorRoom = timelineRoomInfo.predecessorRoom,

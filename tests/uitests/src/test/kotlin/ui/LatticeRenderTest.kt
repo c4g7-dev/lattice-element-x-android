@@ -31,6 +31,8 @@ import sergio.sastre.composable.preview.scanner.core.preview.ComposablePreview
 object LatticeRenderPreviews : TestParameterValuesProvider() {
     private val names = listOf(
         "CallTilePreview",
+        "TimelineViewLatticeLayoutPreview",
+        "TimelineViewBubblesLayoutPreview",
         "ComposerAttachmentTrayStatesPreview",
         "ComposerAttachmentTrayPreview",
         "MediaUploadPicturesPreview",

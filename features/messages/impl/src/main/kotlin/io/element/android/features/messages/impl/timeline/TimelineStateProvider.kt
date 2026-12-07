@@ -44,6 +44,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSen
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageShield
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
 import io.element.android.libraries.matrix.ui.messages.reply.aProfileDetailsReady
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -296,6 +297,7 @@ internal fun aTimelineRoomInfo(
     pinnedEventIds: List<EventId> = emptyList(),
     typingNotificationState: TypingNotificationState = aTypingNotificationState(),
     predecessorRoom: PredecessorRoom? = null,
+    messageLayout: MessageLayout = MessageLayout.Bubbles,
 ) = TimelineRoomInfo(
     currentUserId = currentUserId,
     isDm = isDm,
@@ -307,4 +309,5 @@ internal fun aTimelineRoomInfo(
     pinnedEventIds = pinnedEventIds.toImmutableList(),
     typingNotificationState = typingNotificationState,
     predecessorRoom = predecessorRoom,
+    messageLayout = messageLayout,
 )

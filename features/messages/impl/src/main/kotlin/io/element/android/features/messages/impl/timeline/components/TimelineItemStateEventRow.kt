@@ -38,6 +38,7 @@ import io.element.android.features.messages.impl.timeline.protection.aTimelinePr
 import io.element.android.features.messages.impl.timeline.util.defaultTimelineContentPadding
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -52,6 +53,21 @@ fun TimelineItemStateEventRow(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Lattice: the layout chosen in the settings, Lattice's by default; Element's centred lines below.
+    if (timelineRoomInfo.messageLayout == MessageLayout.Lattice) {
+        LatticeTimelineItemStateEventRow(
+            event = event,
+            isLastOutgoingMessage = isLastOutgoingMessage,
+            timelineRoomInfo = timelineRoomInfo,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onReadReceiptsClick = onReadReceiptsClick,
+            timelineProtectionState = timelineProtectionState,
+            eventSink = eventSink,
+            modifier = modifier,
+        )
+        return
+    }
     val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier

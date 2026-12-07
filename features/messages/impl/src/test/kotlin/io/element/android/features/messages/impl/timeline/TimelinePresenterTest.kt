@@ -75,6 +75,8 @@ import io.element.android.libraries.matrix.test.timeline.aRedactedContent
 import io.element.android.libraries.matrix.test.timeline.anEventTimelineItem
 import io.element.android.libraries.matrix.test.timeline.item.event.aRoomMembershipContent
 import io.element.android.libraries.matrix.ui.components.aMatrixUserList
+import io.element.android.libraries.preferences.api.store.MessageLayout
+import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.analytics.test.FakeAnalyticsService
@@ -124,6 +126,27 @@ class TimelinePresenterTest {
             assertThat(initialState.newEventState).isEqualTo(NewEventState.None)
             assertThat(initialState.focusedEventId).isNull()
             assertThat(initialState.focusRequestState).isEqualTo(FocusRequestState.None)
+        }
+    }
+
+    @Test
+    fun `present - the messages are drawn in Lattice's layout until another is chosen`() = runTest {
+        val appPreferencesStore = InMemoryAppPreferencesStore()
+        val presenter = createTimelinePresenter(appPreferencesStore = appPreferencesStore)
+        presenter.test {
+            assertThat(awaitFirstItem().timelineRoomInfo.messageLayout).isEqualTo(MessageLayout.Lattice)
+            appPreferencesStore.setMessageLayout(MessageLayout.Bubbles)
+            consumeItemsUntilPredicate { it.timelineRoomInfo.messageLayout == MessageLayout.Bubbles }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a stored message layout is used`() = runTest {
+        val presenter = createTimelinePresenter(appPreferencesStore = InMemoryAppPreferencesStore(messageLayout = MessageLayout.Bubbles))
+        presenter.test {
+            consumeItemsUntilPredicate { it.timelineRoomInfo.messageLayout == MessageLayout.Bubbles }
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -2118,6 +2141,7 @@ class TimelinePresenterTest {
         endPollAction: EndPollAction = FakeEndPollAction(),
         sendPollResponseAction: SendPollResponseAction = FakeSendPollResponseAction(),
         sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
+        appPreferencesStore: InMemoryAppPreferencesStore = InMemoryAppPreferencesStore(),
         timelineItemIndexer: TimelineItemIndexer = TimelineItemIndexer(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
@@ -2137,6 +2161,7 @@ class TimelinePresenterTest {
             endPollAction = endPollAction,
             sendPollResponseAction = sendPollResponseAction,
             sessionPreferencesStore = sessionPreferencesStore,
+            appPreferencesStore = appPreferencesStore,
             timelineItemIndexer = timelineItemIndexer,
             timelineController = TimelineController(
                 room = room,

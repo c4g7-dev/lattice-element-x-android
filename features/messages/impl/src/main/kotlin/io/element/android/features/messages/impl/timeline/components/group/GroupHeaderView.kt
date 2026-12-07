@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -50,7 +51,10 @@ fun GroupHeaderView(
     isExpanded: Boolean,
     @Suppress("UNUSED_PARAMETER") isHighlighted: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Lattice: start-aligned, in the text column, as the Lattice layout's state events
+    contentAlignment: Alignment = Alignment.Center,
+    textStyle: TextStyle = ElementTheme.typography.fontBodyMdRegular,
 ) {
     // Ignore isHighlighted for now, we need a design decision on it.
     val backgroundColor = Color.Transparent
@@ -70,7 +74,7 @@ fun GroupHeaderView(
                 contentDescription = text
                 stateDescription = if (isExpanded) expandedStateDescription else collapsedStateDescription
             },
-        contentAlignment = Alignment.Center
+        contentAlignment = contentAlignment,
     ) {
         Surface(
             modifier = Modifier
@@ -91,7 +95,7 @@ fun GroupHeaderView(
                 Text(
                     text = text,
                     color = ElementTheme.colors.textSecondary,
-                    style = ElementTheme.typography.fontBodyMdRegular,
+                    style = textStyle,
                 )
                 val rotation: Float by animateFloatAsState(
                     targetValue = if (isExpanded) 90f else 0f,

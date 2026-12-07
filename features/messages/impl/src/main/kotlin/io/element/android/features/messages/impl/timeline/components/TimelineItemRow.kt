@@ -51,6 +51,7 @@ import io.element.android.libraries.designsystem.text.toPx
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayoutData
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
@@ -103,12 +104,14 @@ internal fun TimelineItemRow(
     val isSelected = selectionData.isSelected
     val backgroundModifier = when {
         timelineItem.isEvent(focusedEventId) && !isSelectionModeActive -> {
-            val focusedEventOffset =
-                if ((timelineItem as? TimelineItem.Event)?.showSenderInformation == true) {
-                    14.dp
-                } else {
-                    2.dp
-                }
+            val event = timelineItem as? TimelineItem.Event
+            val focusedEventOffset = when {
+                // Lattice: the line above the sender's name, or above the message in a group
+                event != null && timelineRoomInfo.messageLayout == MessageLayout.Lattice ->
+                    if (event.latticeStartsGroup(timelineMode, displayThreadSummaries)) LatticeGroupSpacing else 0.dp
+                event?.showSenderInformation == true -> 14.dp
+                else -> 2.dp
+            }
             Modifier.focusedEvent(focusedEventOffset)
         }
         else -> {

@@ -49,6 +49,8 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
+import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.MessageLayout
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
@@ -79,6 +81,7 @@ class PinnedMessagesListPresenter(
     private val analyticsService: AnalyticsService,
     private val featureFlagService: FeatureFlagService,
     private val htmlConverterProvider: HtmlConverterProvider,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : Presenter<PinnedMessagesListState> {
     @AssistedFactory
     interface Factory {
@@ -102,6 +105,8 @@ class PinnedMessagesListPresenter(
         val userEventPermissions by room.permissionsAsState(UserEventPermissions.DEFAULT) { perms ->
             perms.userEventPermissions()
         }
+        // Lattice: the pinned messages drawn as the timeline draws them.
+        val messageLayout by remember { appPreferencesStore.getMessageLayoutFlow() }.collectAsState(initial = MessageLayout.Default)
         val timelineRoomInfo by remember {
             derivedStateOf {
                 TimelineRoomInfo(
@@ -123,6 +128,7 @@ class PinnedMessagesListPresenter(
                         reserveSpace = false,
                     ),
                     predecessorRoom = room.predecessorRoom(),
+                    messageLayout = messageLayout,
                 )
             }
         }

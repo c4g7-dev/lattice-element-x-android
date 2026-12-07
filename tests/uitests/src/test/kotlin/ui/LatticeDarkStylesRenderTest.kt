@@ -35,6 +35,9 @@ object LatticeDarkStylesPreviews : TestParameterValuesProvider() {
         // The timeline with a link card, and a room with its composer
         "TimelineViewWithLinkCardsPreview",
         "MessagesViewPreview",
+        // The timeline in either message layout
+        "TimelineViewLatticeLayoutPreview",
+        "TimelineViewBubblesLayoutPreview",
         // The call
         "CallScreenInLatticeColorsPreview",
     )
