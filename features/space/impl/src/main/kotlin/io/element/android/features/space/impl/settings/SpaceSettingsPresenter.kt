@@ -41,6 +41,7 @@ class SpaceSettingsPresenter(
             canEditDetails = permissions.editDetailsPermissions.hasAny,
             showRolesAndPermissions = permissions.canEditRolesAndPermissions,
             showSecurityAndPrivacy = showSecurityAndPrivacy,
+            showLatticeRoles = permissions.canEditLatticeRoles,
             eventSink = {},
         )
     }

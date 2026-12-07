@@ -11,6 +11,7 @@ import io.element.android.features.roomdetailsedit.api.RoomDetailsEditPermission
 import io.element.android.features.roomdetailsedit.api.roomDetailsEditPermissions
 import io.element.android.features.securityandprivacy.api.SecurityAndPrivacyPermissions
 import io.element.android.features.securityandprivacy.api.securityAndPrivacyPermissions
+import io.element.android.libraries.matrix.api.roles.latticeRolesPermissions
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPermissions
 import io.element.android.libraries.matrix.api.room.powerlevels.canEditRolesAndPermissions
@@ -19,10 +20,13 @@ data class SpaceSettingsPermissions(
     val editDetailsPermissions: RoomDetailsEditPermissions,
     val canEditRolesAndPermissions: Boolean,
     val securityAndPrivacyPermissions: SecurityAndPrivacyPermissions,
+    // Lattice: may send `io.lattice.roles`, so the space's settings have a Roles entry.
+    val canEditLatticeRoles: Boolean,
 ) {
     fun hasAny(joinRule: JoinRule?): Boolean {
         return editDetailsPermissions.hasAny ||
             canEditRolesAndPermissions ||
+            canEditLatticeRoles ||
             securityAndPrivacyPermissions.hasAny(isSpace = true, joinRule = joinRule)
     }
 
@@ -31,6 +35,7 @@ data class SpaceSettingsPermissions(
             editDetailsPermissions = RoomDetailsEditPermissions.DEFAULT,
             canEditRolesAndPermissions = false,
             securityAndPrivacyPermissions = SecurityAndPrivacyPermissions.DEFAULT,
+            canEditLatticeRoles = false,
         )
     }
 }
@@ -40,5 +45,6 @@ fun RoomPermissions.spaceSettingsPermissions(): SpaceSettingsPermissions {
         editDetailsPermissions = roomDetailsEditPermissions(),
         canEditRolesAndPermissions = canEditRolesAndPermissions(),
         securityAndPrivacyPermissions = securityAndPrivacyPermissions(),
+        canEditLatticeRoles = latticeRolesPermissions().canEditRoles,
     )
 }

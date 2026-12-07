@@ -56,6 +56,7 @@ dependencies {
     implementation(projects.features.securityandprivacy.api)
     implementation(projects.features.roomdetailsedit.api)
     implementation(projects.features.invitepeople.api)
+    implementation(projects.features.latticeroles.api)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)

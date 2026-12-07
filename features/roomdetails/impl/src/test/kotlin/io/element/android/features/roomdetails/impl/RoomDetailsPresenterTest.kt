@@ -46,6 +46,7 @@ import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
+import io.element.android.libraries.matrix.ui.roles.LatticeRolesEditor
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
@@ -59,6 +60,7 @@ import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.FakeLifecycleOwner
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
+import io.element.android.tests.testutils.consumeItemsUntilTimeout
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
@@ -95,6 +97,7 @@ class RoomDetailsPresenterTest {
         navigator: RoomDetailsNavigator = FakeRoomDetailsNavigator(),
         notificationCleaner: NotificationCleaner = FakeNotificationCleaner(),
         sessionPreferencesStore: SessionPreferencesStore = InMemorySessionPreferencesStore(),
+        latticeRolesEditor: LatticeRolesEditor = FakeLatticeRolesEditor(),
     ): RoomDetailsPresenter {
         val matrixClient = FakeMatrixClient(notificationSettingsService = notificationSettingsService)
         val roomMemberDetailsPresenterFactory = object : RoomMemberDetailsPresenter.Factory {
@@ -126,6 +129,7 @@ class RoomDetailsPresenterTest {
             appPreferencesStore = appPreferencesStore,
             notificationCleaner = notificationCleaner,
             sessionPreferencesStore = sessionPreferencesStore,
+            latticeRolesEditor = latticeRolesEditor,
         )
     }
 
@@ -212,6 +216,23 @@ class RoomDetailsPresenterTest {
             assertThat(updatedState.roomTopic).isEqualTo(RoomTopicState.ExistingTopic(roomInfo.topic!!))
             assertThat(updatedState.pinnedMessagesCount).isEqualTo(roomInfo.pinnedEventIds.size)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - Roles is offered where roles may be edited and the room has roles of its own`() = runTest {
+        // May edit the roles, the room has roles of its own, whether Roles is shown
+        listOf(
+            Triple(true, true, true),
+            Triple(false, true, false),
+            Triple(true, false, false),
+        ).forEach { (canEdit, ownRoles, expected) ->
+            val room = aJoinedRoom(roomPermissions = roomPermissions(canEditLatticeRoles = canEdit))
+            val presenter = createRoomDetailsPresenter(room, latticeRolesEditor = FakeLatticeRolesEditor(hasRolesOfItsOwnResult = { ownRoles }))
+            presenter.testWithLifecycleOwner(lifecycleOwner = fakeLifecycleOwner) {
+                assertThat(consumeItemsUntilTimeout().last().displayLatticeRoles).isEqualTo(expected)
+                cancelAndIgnoreRemainingEvents()
+            }
         }
     }
 
@@ -755,6 +776,7 @@ class RoomDetailsPresenterTest {
         canChangeTopic: Boolean = true,
         canChangeAvatar: Boolean = true,
         canChangePowerLevels: Boolean = true,
+        canEditLatticeRoles: Boolean = false,
     ): RoomPermissions {
         return FakeRoomPermissions(
             canInvite = canInvite,
@@ -772,6 +794,7 @@ class RoomDetailsPresenterTest {
                     StateEventType.RoomName -> canChangeName
                     StateEventType.RoomTopic -> canChangeTopic
                     StateEventType.RoomPowerLevels -> canChangePowerLevels
+                    is StateEventType.Custom -> canEditLatticeRoles
                     else -> lambdaError()
                 }
             }

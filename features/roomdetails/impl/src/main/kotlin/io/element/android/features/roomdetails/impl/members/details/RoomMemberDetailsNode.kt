@@ -19,6 +19,8 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import im.vector.app.features.analytics.plan.MobileScreen
 import io.element.android.annotations.ContributesNode
+import io.element.android.features.roomdetails.impl.members.details.roles.MemberRolesPresenter
+import io.element.android.features.roomdetails.impl.members.details.roles.MemberRolesSection
 import io.element.android.features.userprofile.shared.UserProfileNodeHelper
 import io.element.android.features.userprofile.shared.UserProfileView
 import io.element.android.libraries.architecture.NodeInputs
@@ -38,6 +40,7 @@ class RoomMemberDetailsNode(
     private val analyticsService: AnalyticsService,
     private val permalinkBuilder: PermalinkBuilder,
     presenterFactory: RoomMemberDetailsPresenter.Factory,
+    memberRolesPresenterFactory: MemberRolesPresenter.Factory,
 ) : Node(buildContext, plugins = plugins) {
     data class RoomMemberDetailsInput(
         val roomMemberId: UserId,
@@ -46,6 +49,7 @@ class RoomMemberDetailsNode(
     private val inputs = inputs<RoomMemberDetailsInput>()
     private val callback = inputs<UserProfileNodeHelper.Callback>()
     private val presenter = presenterFactory.create(inputs.roomMemberId)
+    private val memberRolesPresenter = memberRolesPresenterFactory.create(inputs.roomMemberId)
     private val userProfileNodeHelper = UserProfileNodeHelper(inputs.roomMemberId)
 
     init {
@@ -73,6 +77,7 @@ class RoomMemberDetailsNode(
         }
 
         val state = presenter.present()
+        val memberRolesState = memberRolesPresenter.present()
 
         UserProfileView(
             state = state,
@@ -83,6 +88,7 @@ class RoomMemberDetailsNode(
             onStartCall = ::onStartCall,
             openAvatarPreview = callback::navigateToAvatarPreview,
             onVerifyClick = callback::startVerifyUserFlow,
+            latticeRolesSection = { MemberRolesSection(memberRolesState) },
         )
     }
 }

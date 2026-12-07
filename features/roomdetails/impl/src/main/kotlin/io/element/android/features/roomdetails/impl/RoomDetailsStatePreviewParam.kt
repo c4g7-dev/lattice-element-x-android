@@ -34,7 +34,7 @@ import kotlinx.collections.immutable.toImmutableList
 open class RoomDetailsStatePreviewParam : PreviewParameterProvider<RoomDetailsState> {
     override val values: Sequence<RoomDetailsState>
         get() = sequenceOf(
-            aRoomDetailsState(displayAdminSettings = true),
+            aRoomDetailsState(displayAdminSettings = true, displayLatticeRoles = true),
             aRoomDetailsState(roomTopic = RoomTopicState.Hidden, showDebugInfo = true, hasNewContent = true),
             aRoomDetailsState(roomTopic = RoomTopicState.CanAddTopic),
             aRoomDetailsState(isEncrypted = false),
@@ -114,6 +114,7 @@ fun aRoomDetailsState(
     roomNotificationSettings: RoomNotificationSettings = aRoomNotificationSettings(),
     isFavorite: Boolean = false,
     displayAdminSettings: Boolean = false,
+    displayLatticeRoles: Boolean = false,
     isPublic: Boolean = true,
     heroes: List<MatrixUser> = emptyList(),
     pinnedMessagesCount: Int? = null,
@@ -145,6 +146,7 @@ fun aRoomDetailsState(
     roomNotificationSettings = roomNotificationSettings,
     isFavorite = isFavorite,
     displayRolesAndPermissionsSettings = displayAdminSettings,
+    displayLatticeRoles = displayLatticeRoles,
     isPublic = isPublic,
     heroes = heroes.toImmutableList(),
     pinnedMessagesCount = pinnedMessagesCount,

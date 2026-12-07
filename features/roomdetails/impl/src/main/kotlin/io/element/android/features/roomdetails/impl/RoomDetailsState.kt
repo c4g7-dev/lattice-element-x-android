@@ -39,6 +39,8 @@ data class RoomDetailsState(
     val roomNotificationSettings: RoomNotificationSettings?,
     val isFavorite: Boolean,
     val displayRolesAndPermissionsSettings: Boolean,
+    // Lattice: Room settings → Roles, as on the desktop: for a room that belongs to no space, to those who may send `io.lattice.roles`.
+    val displayLatticeRoles: Boolean,
     val isPublic: Boolean,
     val heroes: ImmutableList<MatrixUser>,
     val pinnedMessagesCount: Int?,

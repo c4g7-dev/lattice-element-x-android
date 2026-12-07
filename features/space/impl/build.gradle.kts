@@ -43,6 +43,7 @@ dependencies {
     implementation(projects.libraries.previewutils)
     implementation(projects.features.securityandprivacy.api)
     implementation(projects.features.rolesandpermissions.api)
+    implementation(projects.features.latticeroles.api)
     implementation(projects.features.roomdetailsedit.api)
     // Lattice: a space's welcome screen waits while a call is ringing.
     implementation(projects.services.appnavstate.api)

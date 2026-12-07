@@ -42,6 +42,7 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
+import io.element.android.libraries.matrix.api.roles.latticeRolesPermissions
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.join.JoinRule
@@ -49,6 +50,7 @@ import io.element.android.libraries.matrix.api.room.powerlevels.canEditRolesAndP
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
 import io.element.android.libraries.matrix.api.room.roomNotificationSettings
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
+import io.element.android.libraries.matrix.ui.roles.LatticeRolesEditor
 import io.element.android.libraries.matrix.ui.room.getDirectRoomMember
 import io.element.android.libraries.matrix.ui.room.roomMemberIdentityStateChange
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
@@ -80,6 +82,7 @@ class RoomDetailsPresenter(
     private val appPreferencesStore: AppPreferencesStore,
     private val sessionPreferencesStore: SessionPreferencesStore,
     private val notificationCleaner: NotificationCleaner,
+    private val latticeRolesEditor: LatticeRolesEditor,
 ) : Presenter<RoomDetailsState> {
     @AssistedFactory
     interface Factory {
@@ -193,6 +196,8 @@ class RoomDetailsPresenter(
         }
 
         val canReportRoom by produceState(false) { value = client.canReportRoom() }
+        // Lattice: a room in a space takes its roles from the space, so it has no Roles entry of its own
+        val hasLatticeRolesOfItsOwn by produceState(false) { value = latticeRolesEditor.hasRolesOfItsOwn(room.roomId) }
 
         return RoomDetailsState(
             roomId = room.roomId,
@@ -211,6 +216,7 @@ class RoomDetailsPresenter(
             roomNotificationSettings = roomNotificationSettingsState.roomNotificationSettings(),
             isFavorite = isFavorite,
             displayRolesAndPermissionsSettings = !isDm && permissions.canEditRolesAndPermissions,
+            displayLatticeRoles = !isDm && permissions.canEditLatticeRoles && hasLatticeRolesOfItsOwn,
             isPublic = joinRule == JoinRule.Public,
             heroes = roomInfo.heroes,
             pinnedMessagesCount = pinnedMessagesCount,
@@ -251,6 +257,7 @@ class RoomDetailsPresenter(
         val knockRequestsPermissions: KnockRequestPermissions = KnockRequestPermissions.DEFAULT,
         val securityAndPrivacyPermissions: SecurityAndPrivacyPermissions = SecurityAndPrivacyPermissions.DEFAULT,
         val canEditRolesAndPermissions: Boolean = false,
+        val canEditLatticeRoles: Boolean = false,
     )
 
     @Composable
@@ -262,6 +269,7 @@ class RoomDetailsPresenter(
                 knockRequestsPermissions = perms.knockRequestPermissions(),
                 canEditRolesAndPermissions = perms.canEditRolesAndPermissions(),
                 securityAndPrivacyPermissions = perms.securityAndPrivacyPermissions(),
+                canEditLatticeRoles = perms.latticeRolesPermissions().canEditRoles,
             )
         }
     }
