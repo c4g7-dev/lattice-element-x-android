@@ -75,6 +75,9 @@ class LinkPreviewRepository(
     /** The homeserver's preview of [url] if it was fetched already, or null. */
     fun cached(url: String): LinkPreview? = synchronized(cache) { cache[url] }
 
+    /** Whether the homeserver was asked for [url]'s preview already, and answered (with one or with none). */
+    fun isKnown(url: String): Boolean = synchronized(cache) { cache.containsKey(url) }
+
     /** The homeserver's preview of [url], fetched once; null if it has none. A failure is tried again next time. */
     suspend fun fetch(url: String): LinkPreview? {
         synchronized(cache) {

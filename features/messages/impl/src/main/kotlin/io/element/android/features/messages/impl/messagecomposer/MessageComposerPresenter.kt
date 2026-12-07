@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -116,8 +117,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
@@ -126,13 +129,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
 
-/** Lattice: how long a message may wait for its links' previews before it is sent without them. */
-internal val LINK_PREVIEWS_SEND_BUDGET = 3.seconds
+/**
+ * Lattice: how long the text must stay as it is before the previews of its links are made: they are made while the
+ * message is written, so that it is sent at once, with them.
+ */
+internal val LINK_PREVIEWS_PREPARE_DELAY = 500.milliseconds
 
 @Suppress("LargeClass")
 @AssistedInject
@@ -187,7 +193,7 @@ class MessageComposerPresenter(
 
     private val isInThread = threadRoot != null
 
-    // Lattice: the messages go out in the order they were sent, while the previews of one of them are made.
+    // Lattice: the messages go out in the order they were sent.
     private val sendOrder = Mutex()
     private val mediaSender = mediaSenderFactory.create(timelineMode = timelineController.mainTimelineMode())
 
@@ -277,6 +283,7 @@ class MessageComposerPresenter(
 
         val suggestions = remember { mutableStateListOf<ResolvedSuggestion>() }
         ResolveSuggestionsEffect(suggestions)
+        PrepareLinkPreviewsEffect(markdownTextEditorState, richTextEditorState)
 
         DisposableEffect(Unit) {
             // Declare that the user is not typing anymore when the composer is disposed
@@ -582,13 +589,37 @@ class MessageComposerPresenter(
     }
 
     /**
-     * Lattice: the previews of the message's links, to be sent with it (MSC4095), if they are made in time. Not in a
-     * thread, nor for a reply or an edit: the SDK's sender of extra content does not keep a message's relation.
+     * Lattice: the previews of the message's links that are ready, to be sent with it (MSC4095); the message does not
+     * wait for the others (LinkPreviewBundler). Not in a thread, nor for a reply or an edit: the SDK's sender of extra
+     * content does not keep a message's relation.
      */
-    private suspend fun linkPreviewsFor(body: String, htmlBody: String?): String? {
+    private fun linkPreviewsFor(body: String, htmlBody: String?): String? {
         if (isInThread) return null
-        return withTimeoutOrNull(LINK_PREVIEWS_SEND_BUDGET) {
-            linkPreviewBundler.bundleFor(body, htmlBody, isEncrypted = room.info().isEncrypted != false)
+        return linkPreviewBundler.readyBundleFor(body, htmlBody, isEncrypted = room.info().isEncrypted != false)
+    }
+
+    /** Lattice: makes the previews of the links in the message being written, for [linkPreviewsFor]. */
+    @OptIn(FlowPreview::class)
+    @Composable
+    private fun PrepareLinkPreviewsEffect(
+        markdownTextEditorState: MarkdownTextEditorState,
+        richTextEditorState: RichTextEditorState,
+    ) {
+        if (isInThread) return
+        LaunchedEffect(Unit) {
+            snapshotFlow {
+                val mode = messageComposerContext.composerMode
+                val sendsPreviews = mode is MessageComposerMode.Normal || mode is MessageComposerMode.Attachment
+                if (sendsPreviews) currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false) else null
+            }
+                .distinctUntilChanged()
+                .debounce(LINK_PREVIEWS_PREPARE_DELAY)
+                .collectLatest { message ->
+                    if (message == null || message.markdown.isBlank()) return@collectLatest
+                    runCatchingExceptions {
+                        linkPreviewBundler.prepare(message.markdown, message.html, isEncrypted = room.info().isEncrypted != false)
+                    }.onFailure { Timber.w(it, "The previews of the message's links could not be made") }
+                }
         }
     }
 

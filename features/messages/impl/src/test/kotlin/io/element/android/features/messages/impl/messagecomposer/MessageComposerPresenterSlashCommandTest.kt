@@ -19,6 +19,7 @@ import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
+import io.element.android.features.messages.impl.linkpreview.FakeLinkPreviewBundler
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
@@ -335,7 +336,7 @@ class MessageComposerPresenterSlashCommandTest {
         insertedContentCopier = { uri -> InsertedContent { InsertedContentCopy(uri, null) } },
         sharedMediaInbox = FakeSharedMediaInbox(),
         attachmentTrays = ComposerAttachmentTrays(),
-        linkPreviewBundler = { _, _, _ -> null },
+        linkPreviewBundler = FakeLinkPreviewBundler(),
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = EmptyGetRecentEmojis,
         addRecentEmoji = { Result.success(Unit) },
