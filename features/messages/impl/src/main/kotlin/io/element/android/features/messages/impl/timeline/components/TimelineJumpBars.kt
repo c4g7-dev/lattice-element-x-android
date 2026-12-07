@@ -149,7 +149,8 @@ internal fun JumpToPresentBar(
             text = stringResource(R.string.screen_room_jump_bar_jump_to_present),
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .background(ElementTheme.colors.bgCanvasDefaultLevel1)
+                // A step above the bar, as on the desktop.
+                .background(ElementTheme.colors.bgSubtlePrimary)
                 .border(1.dp, hairline, RoundedCornerShape(8.dp))
                 .clickable(role = Role.Button, onClick = onJumpToPresent)
                 .padding(horizontal = 12.dp, vertical = 8.dp)

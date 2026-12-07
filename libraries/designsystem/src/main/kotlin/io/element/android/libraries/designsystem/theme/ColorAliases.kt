@@ -36,14 +36,16 @@ val SemanticColors.placeholderBackground
     get() = bgSubtleSecondary
 
 // This color is not present in Semantic color, so put hard-coded value for now
+// Lattice: in the dark theme, the palette's selected step (InterComPalette) rather than Compound's bluish grey.
 @OptIn(CoreColorToken::class)
 val SemanticColors.messageFromMeBackground
-    get() = if (isLight) LightColorTokens.colorGray400 else DarkColorTokens.colorGray500
+    get() = if (isLight) LightColorTokens.colorGray400 else bgSubtlePrimary
 
 // This color is not present in Semantic color, so put hard-coded value for now
+// Lattice: in the dark theme, the palette's raised step, as the desktop's link cards and composer have it.
 @OptIn(CoreColorToken::class)
 val SemanticColors.messageFromOtherBackground
-    get() = if (isLight) LightColorTokens.colorGray300 else DarkColorTokens.colorGray400
+    get() = if (isLight) LightColorTokens.colorGray300 else bgSubtleSecondary
 
 // This color is not present in Semantic color, so put hard-coded value for now
 @OptIn(CoreColorToken::class)

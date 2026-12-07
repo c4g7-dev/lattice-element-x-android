@@ -38,10 +38,13 @@ class InterComColorsTest {
     @Test
     fun `the dark theme has the desktop's surfaces, hairline and accent`() {
         with(interComColorsDark) {
-            assertThat(bgSubtleTertiary).isEqualTo(Color(0xff0a0a0c))
-            assertThat(bgCanvasDefault).isEqualTo(Color(0xff101013))
-            assertThat(bgCanvasDefaultLevel1).isEqualTo(Color(0xff151518))
-            assertThat(separatorSecondary).isEqualTo(Color(0xff202025))
+            // The screen, what is raised from it, what is selected; the hairline is the selected step.
+            assertThat(bgCanvasDefault).isEqualTo(Color(0xff0e0e11))
+            assertThat(bgCanvasDefaultLevel1).isEqualTo(Color(0xff17171b))
+            assertThat(bgSubtleSecondary).isEqualTo(Color(0xff17171b))
+            assertThat(bgSubtleTertiary).isEqualTo(Color(0xff17171b))
+            assertThat(bgSubtlePrimary).isEqualTo(Color(0xff212126))
+            assertThat(separatorSecondary).isEqualTo(Color(0xff212126))
             assertThat(bgAccentRest).isEqualTo(Color(0xff6875f5))
             assertThat(textPrimary).isEqualTo(Color(0xfff0f0f3))
             assertThat(textSecondary).isEqualTo(Color(0xff8d8d97))
@@ -108,12 +111,14 @@ class InterComColorsTest {
     }
 
     @Test
-    fun `the surfaces are a step apart and the greys of the dark theme are neutral`() {
+    fun `the dark theme has three surfaces a step apart, and its greys are neutral`() {
         with(interComColorsDark) {
-            assertThat(bgSubtleTertiary.luminance()).isLessThan(bgCanvasDefault.luminance())
-            assertThat(bgCanvasDefault.luminance()).isLessThan(bgCanvasDefaultLevel1.luminance())
-            assertThat(bgCanvasDefaultLevel1.luminance()).isLessThan(bgSubtleSecondary.luminance())
+            val all = surfaces() + listOf(bgActionTertiaryHovered, bgActionTertiarySelected, bgCanvasDisabled)
+            assertThat(all.distinct()).hasSize(3)
+            assertThat(bgCanvasDefault.luminance()).isLessThan(bgSubtleSecondary.luminance())
             assertThat(bgSubtleSecondary.luminance()).isLessThan(bgSubtlePrimary.luminance())
+            assertThat(bgActionTertiaryHovered).isEqualTo(bgSubtleSecondary)
+            assertThat(bgActionTertiarySelected).isEqualTo(bgSubtlePrimary)
             for (grey in surfaces() + listOf(separatorPrimary, separatorSecondary)) {
                 assertThat(grey.blue - grey.red).isLessThan(0.03f)
             }
