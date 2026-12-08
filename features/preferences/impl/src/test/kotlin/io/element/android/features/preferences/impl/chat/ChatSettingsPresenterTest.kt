@@ -11,18 +11,34 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.preferences.api.store.LinkPreviewSettings
 import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.tests.testutils.test
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class ChatSettingsPresenterTest {
     @Test
-    fun `present - the link previews are all on by default`() = runTest {
+    fun `present - the link previews are all on by default, and a playing video does not pop out on leaving its chat`() = runTest {
         val presenter = ChatSettingsPresenter(InMemorySessionPreferencesStore(), backgroundScope)
         presenter.test {
             assertThat(awaitItem().linkPreviews).isNull()
             assertThat(awaitItem().linkPreviews).isEqualTo(
-                LinkPreviewSettings(showPreviews = true, onlySenderPreviewsInEncryptedRooms = true, sendPreviews = true)
+                LinkPreviewSettings(showPreviews = true, onlySenderPreviewsInEncryptedRooms = true, sendPreviews = true, popOutPlayingVideoOnLeave = false)
             )
+        }
+    }
+
+    @Test
+    fun `present - the pop-out of a playing video on leaving its chat goes on and off, and is kept`() = runTest {
+        val store = InMemorySessionPreferencesStore()
+        val presenter = ChatSettingsPresenter(store, backgroundScope)
+        presenter.test {
+            skipItems(1)
+            val state = awaitItem()
+            state.eventSink(ChatSettingsEvent.SetPopOutPlayingVideoOnLeave(true))
+            assertThat(awaitItem().linkPreviews).isEqualTo(LinkPreviewSettings(popOutPlayingVideoOnLeave = true))
+            assertThat(store.getLinkPreviewSettings().first().popOutPlayingVideoOnLeave).isTrue()
+            state.eventSink(ChatSettingsEvent.SetPopOutPlayingVideoOnLeave(false))
+            assertThat(awaitItem().linkPreviews).isEqualTo(LinkPreviewSettings())
         }
     }
 

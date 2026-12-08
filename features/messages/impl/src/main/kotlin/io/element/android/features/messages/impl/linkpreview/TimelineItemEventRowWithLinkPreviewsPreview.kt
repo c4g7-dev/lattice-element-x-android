@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.linkpreview
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
 import io.element.android.features.messages.impl.timeline.components.ATimelineItemEventRow
 import io.element.android.features.messages.impl.timeline.model.TimelineItemGroupPosition
@@ -31,6 +32,9 @@ private object PreviewTimelineLinkPreviews : TimelineLinkPreviews {
     override suspend fun load(link: TimelineItemLinkPreview, settings: LinkPreviewSettings) = link.bundled
     override fun hide(eventId: EventId) = Unit
     override fun play(video: VideoEmbed, title: String?, eventId: EventId?, isFullScreen: Boolean) = Unit
+
+    @Composable
+    override fun CardPlayer(video: VideoEmbed, title: String?, eventId: EventId?, modifier: Modifier) = Unit
 }
 
 @PreviewsDayNight

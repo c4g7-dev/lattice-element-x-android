@@ -10,6 +10,8 @@
     <string name="screen_chat_settings_only_sender_link_previews_off">Your server may fetch the previews too, and then sees the links of your encrypted chats.</string>
     <string name="screen_chat_settings_send_link_previews">Send previews with my links</string>
     <string name="screen_chat_settings_send_link_previews_description">Your messages with a link carry its preview, made through your server.</string>
+    <string name="screen_chat_settings_pop_out_playing_video">Pop out a playing video when I leave the chat</string>
+    <string name="screen_chat_settings_pop_out_playing_video_description">Otherwise it pauses, and goes on from the same moment when you play it again. A paused video stays where it is.</string>
 
     <!-- Lattice: the settings of the built-in push connection. These strings are not part of Element's Localazy project; German is in values-de. -->
     <string name="lattice_screen_notification_settings_builtin_push_server_title">Push server</string>

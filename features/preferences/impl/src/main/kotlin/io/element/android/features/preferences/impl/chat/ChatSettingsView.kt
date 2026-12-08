@@ -21,7 +21,8 @@ import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.Text
 
 /**
- * Lattice: Settings, Chat. The link previews, as on the desktop.
+ * Lattice: Settings, Chat. The link previews, and what a video playing in its card does when its chat is left, as on
+ * the desktop.
  */
 @Composable
 fun ChatSettingsView(
@@ -72,6 +73,17 @@ fun ChatSettingsView(
                 supportingContent = { Text(stringResource(R.string.screen_chat_settings_send_link_previews_description)) },
                 trailingContent = ListItemContent.Switch(checked = settings.sendPreviews),
                 onClick = { state.eventSink(ChatSettingsEvent.SetSendLinkPreviews(!settings.sendPreviews)) },
+            )
+            // Videos play in the cards: without cards, nothing to pop out
+            ListItem(
+                content = { Text(stringResource(R.string.screen_chat_settings_pop_out_playing_video)) },
+                supportingContent = { Text(stringResource(R.string.screen_chat_settings_pop_out_playing_video_description)) },
+                trailingContent = ListItemContent.Switch(
+                    checked = settings.popOutPlayingVideoOnLeave,
+                    enabled = settings.showPreviews,
+                ),
+                enabled = settings.showPreviews,
+                onClick = { state.eventSink(ChatSettingsEvent.SetPopOutPlayingVideoOnLeave(!settings.popOutPlayingVideoOnLeave)) },
             )
         }
     }

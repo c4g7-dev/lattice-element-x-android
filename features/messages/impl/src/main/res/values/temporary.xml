@@ -50,4 +50,8 @@
     <string name="screen_room_link_preview_hide">Hide the preview</string>
     <string name="screen_room_link_preview_play">Play the video</string>
     <string name="screen_room_link_preview_full_screen">Watch full screen</string>
+    <string name="screen_room_link_preview_play_from">Play the video from %1$s</string>
+    <string name="screen_room_link_preview_pop_out">Pop out</string>
+    <string name="screen_room_link_preview_playing_in_mini_player">Playing in the mini player</string>
+    <string name="screen_room_link_preview_bring_back">Bring back</string>
 </resources>

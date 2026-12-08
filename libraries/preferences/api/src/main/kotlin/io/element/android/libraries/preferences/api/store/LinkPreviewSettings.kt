@@ -15,9 +15,13 @@ package io.element.android.libraries.preferences.api.store
  *     sent with the message, so that no homeserver learns the links of the chat. Off, the user's homeserver may fetch
  *     them too, and then sees the links.
  * @property sendPreviews whether a message with a link is sent with its preview, made by this app.
+ * @property popOutPlayingVideoOnLeave whether a video playing in its card goes on in the mini player when the user
+ *     leaves its chat. Off, it pauses there, and goes on from the same moment when played again. A paused video stays
+ *     where it is either way.
  */
 data class LinkPreviewSettings(
     val showPreviews: Boolean = true,
     val onlySenderPreviewsInEncryptedRooms: Boolean = true,
     val sendPreviews: Boolean = true,
+    val popOutPlayingVideoOnLeave: Boolean = false,
 )

@@ -11,4 +11,5 @@ sealed interface ChatSettingsEvent {
     data class SetShowLinkPreviews(val enabled: Boolean) : ChatSettingsEvent
     data class SetOnlySenderLinkPreviewsInEncryptedRooms(val enabled: Boolean) : ChatSettingsEvent
     data class SetSendLinkPreviews(val enabled: Boolean) : ChatSettingsEvent
+    data class SetPopOutPlayingVideoOnLeave(val enabled: Boolean) : ChatSettingsEvent
 }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import io.element.android.features.miniplayer.api.PlayerReport
 import timber.log.Timber
 
 /**
@@ -44,11 +45,16 @@ import timber.log.Timber
  *
  * Nothing is loaded from the site before this is shown, that is before the user presses play.
  *
+ * Where its video is, and whether it plays, is read from the page every [REPORT_INTERVAL_MS] (see [WebPlayerControl]) and
+ * given to [onReport]; a page that cannot tell gives nothing.
+ *
  * @param playerUrl the player's page.
  * @param referer the app, as YouTube asks it to be named.
  * @param isFullScreen whether the mini player is over the whole screen.
  * @param onFullScreenChange asks for the mini player over the whole screen, or back in its window.
+ * @param onReport told where the video is, and whether it plays.
  * @param modifier the player's modifier.
+ * @param control what the app does with the page: given the web view while it is shown.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -57,8 +63,12 @@ internal fun EmbedWebPlayer(
     referer: String,
     isFullScreen: Boolean,
     onFullScreenChange: (Boolean) -> Unit,
+    onReport: (PlayerReport) -> Unit,
     modifier: Modifier = Modifier,
+    control: WebPlayerControl? = null,
 ) {
+    val ownControl = remember { WebPlayerControl() }
+    val pageControl = control ?: ownControl
     val pageFullScreen = remember { PageFullScreen() }
     val currentOnFullScreenChange by rememberUpdatedState(onFullScreenChange)
     val currentIsFullScreen by rememberUpdatedState(isFullScreen)
@@ -80,9 +90,11 @@ internal fun EmbedWebPlayer(
                     )
                     webViewClient = PlayerWebViewClient(playerHost = Uri.parse(playerUrl).host)
                     loadUrl(playerUrl, mapOf("Referer" to referer))
+                    pageControl.webView = this
                 }
             },
             onRelease = { webView ->
+                pageControl.webView = null
                 pageFullScreen.end()
                 webView.stopLoading()
                 webView.destroy()
@@ -99,6 +111,7 @@ internal fun EmbedWebPlayer(
     LaunchedEffect(isFullScreen) {
         if (!isFullScreen) pageFullScreen.end()
     }
+    ReportPlayerState(read = pageControl::read, onReport = onReport)
 }
 
 /** The view a page shows full screen, while it does, and how to tell the page it is over. */

@@ -52,6 +52,7 @@ class DefaultSessionPreferencesStore(
     private val showLinkPreviews = booleanPreferencesKey("latticeShowLinkPreviews")
     private val onlySenderLinkPreviewsInEncryptedRooms = booleanPreferencesKey("latticeOnlySenderLinkPreviewsInEncryptedRooms")
     private val sendLinkPreviews = booleanPreferencesKey("latticeSendLinkPreviews")
+    private val popOutPlayingVideoOnLeave = booleanPreferencesKey("latticePopOutPlayingVideoOnLeave")
 
     private val dataStoreFile = storeFile(context, sessionId)
     private val store = PreferenceDataStoreFactory.create(
@@ -104,6 +105,7 @@ class DefaultSessionPreferencesStore(
             prefs[showLinkPreviews] = settings.showPreviews
             prefs[onlySenderLinkPreviewsInEncryptedRooms] = settings.onlySenderPreviewsInEncryptedRooms
             prefs[sendLinkPreviews] = settings.sendPreviews
+            prefs[popOutPlayingVideoOnLeave] = settings.popOutPlayingVideoOnLeave
         }
     }
 
@@ -113,6 +115,7 @@ class DefaultSessionPreferencesStore(
             showPreviews = prefs[showLinkPreviews] ?: defaults.showPreviews,
             onlySenderPreviewsInEncryptedRooms = prefs[onlySenderLinkPreviewsInEncryptedRooms] ?: defaults.onlySenderPreviewsInEncryptedRooms,
             sendPreviews = prefs[sendLinkPreviews] ?: defaults.sendPreviews,
+            popOutPlayingVideoOnLeave = prefs[popOutPlayingVideoOnLeave] ?: defaults.popOutPlayingVideoOnLeave,
         )
     }.distinctUntilChanged()
 

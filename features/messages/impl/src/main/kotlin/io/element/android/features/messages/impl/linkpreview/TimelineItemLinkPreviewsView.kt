@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.miniplayer.api.MiniPlayerVideo
 import io.element.android.libraries.preferences.api.store.LinkPreviewSettings
 
 /**
@@ -37,6 +38,8 @@ internal fun TimelineItemLinkPreviewsView(
     if (event.linkPreviews.isEmpty()) return
     val settings by linkPreviews.settings.collectAsState()
     val hiddenEventIds by linkPreviews.hiddenEventIds.collectAsState()
+    val player by linkPreviews.player.collectAsState()
+    val videoPositions by linkPreviews.videoPositions.collectAsState()
     val currentSettings = settings ?: return
     val eventId = event.eventId
     if (!currentSettings.showPreviews || eventId in hiddenEventIds) return
@@ -55,8 +58,15 @@ internal fun TimelineItemLinkPreviewsView(
                     LinkPreviewCard(
                         preview = preview,
                         onOpen = { uriHandler.openUri(preview.url) },
-                        onPlay = video?.let { { linkPreviews.play(it, preview.title, eventId) } },
+                        onPlay = video?.let { { linkPreviews.playInCard(it, preview.title, eventId) } },
                         onFullScreen = video?.let { { linkPreviews.play(it, preview.title, eventId, isFullScreen = true) } },
+                        onPopOut = video?.let { { linkPreviews.popOut(it, preview.title, eventId) } },
+                        onBringBack = linkPreviews::bringBack,
+                        videoState = video?.let { linkCardVideoState(MiniPlayerVideo.keyOf(eventId, it), player, videoPositions) }
+                            ?: LinkCardVideoState.Idle(),
+                        cardPlayer = { playerModifier ->
+                            if (video != null) linkPreviews.CardPlayer(video, preview.title, eventId, playerModifier)
+                        },
                         onHide = if (event.isMine && eventId != null) {
                             { linkPreviews.hide(eventId) }
                         } else {

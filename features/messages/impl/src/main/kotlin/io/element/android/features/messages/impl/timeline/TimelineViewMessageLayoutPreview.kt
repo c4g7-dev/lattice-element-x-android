@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.timeline
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import io.element.android.features.messages.impl.linkpreview.LocalTimelineLinkPreviews
 import io.element.android.features.messages.impl.linkpreview.TimelineItemLinkPreview
@@ -63,6 +64,9 @@ private object PreviewTimelineLinkPreviews : TimelineLinkPreviews {
     override suspend fun load(link: TimelineItemLinkPreview, settings: LinkPreviewSettings) = link.bundled
     override fun hide(eventId: EventId) = Unit
     override fun play(video: VideoEmbed, title: String?, eventId: EventId?, isFullScreen: Boolean) = Unit
+
+    @Composable
+    override fun CardPlayer(video: VideoEmbed, title: String?, eventId: EventId?, modifier: Modifier) = Unit
 }
 
 private val ADA = UserId("@ada:example.org")

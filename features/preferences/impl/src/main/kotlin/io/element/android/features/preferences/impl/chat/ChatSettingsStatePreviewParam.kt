@@ -16,6 +16,7 @@ open class ChatSettingsStatePreviewParam : PreviewParameterProvider<ChatSettings
             aChatSettingsState(),
             aChatSettingsState(linkPreviews = LinkPreviewSettings(showPreviews = false)),
             aChatSettingsState(linkPreviews = LinkPreviewSettings(onlySenderPreviewsInEncryptedRooms = false, sendPreviews = false)),
+            aChatSettingsState(linkPreviews = LinkPreviewSettings(popOutPlayingVideoOnLeave = true)),
         )
 }
 

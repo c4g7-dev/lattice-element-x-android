@@ -69,6 +69,21 @@ class VideoEmbedsTest {
     }
 
     @Test
+    fun `the players from where a video was left, or from the link's own start time`() {
+        // YouTube: start=, in whole seconds, in place of the link's
+        assertThat(VideoEmbed.YouTube(id, 90).playerUrlFrom(125.7))
+            .isEqualTo("https://www.youtube-nocookie.com/embed/$id?autoplay=1&start=125&rel=0&playsinline=1")
+        assertThat(VideoEmbed.YouTube(id, 90).playerUrlFrom(null)).isEqualTo(VideoEmbed.YouTube(id, 90).playerUrl)
+        // Vimeo: #t= in the address's fragment
+        assertThat(VideoEmbed.Vimeo("123456", "abc123").playerUrlFrom(75.2))
+            .isEqualTo("https://player.vimeo.com/video/123456?autoplay=1&dnt=1&h=abc123#t=75s")
+        assertThat(VideoEmbed.Vimeo("123456", null).playerUrlFrom(0.4)).isEqualTo("https://player.vimeo.com/video/123456?autoplay=1&dnt=1")
+        assertThat(VideoEmbed.Vimeo("123456", null).playerUrlFrom(null)).isEqualTo(VideoEmbed.Vimeo("123456", null).playerUrl)
+        // A file: the app's own player starts there itself
+        assertThat(VideoEmbed.File("https://example.org/a.mp4").playerUrlFrom(30.0)).isNull()
+    }
+
+    @Test
     fun `YouTube rejects`() {
         listOf(
             // Not https.

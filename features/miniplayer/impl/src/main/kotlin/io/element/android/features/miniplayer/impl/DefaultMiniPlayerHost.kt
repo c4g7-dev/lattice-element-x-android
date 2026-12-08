@@ -9,8 +9,10 @@ package io.element.android.features.miniplayer.impl
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,8 +32,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,12 +46,20 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.miniplayer.api.MiniPlayer
 import io.element.android.features.miniplayer.api.MiniPlayerHost
+import io.element.android.features.miniplayer.api.MiniPlayerPlace
 import io.element.android.features.miniplayer.api.MiniPlayerSource
 import io.element.android.features.miniplayer.api.MiniPlayerState
+import io.element.android.features.miniplayer.api.MiniPlayerVideo
+import io.element.android.features.miniplayer.api.PlayerReport
 import io.element.android.features.miniplayer.api.VideoEmbed
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -68,19 +81,32 @@ private val MINI_PLAYER_BAR_PADDING = 8.dp
 /** An upright window lowered for a short area keeps a video at least this high. */
 private val MINI_PLAYER_MIN_VIDEO_HEIGHT = 120.dp
 
+/**
+ * Lattice: the mini player's window over the session's screens, and the player of a video in its card.
+ *
+ * One card has the player at a time, even while a message is shown twice for a moment (a chat and its thread, as one
+ * screen replaces the other): the first card there has it, the other shows black.
+ */
+@SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DefaultMiniPlayerHost(
     private val miniPlayer: MiniPlayer,
     private val matrixClient: MatrixClient,
     private val buildMeta: BuildMeta,
 ) : MiniPlayerHost {
+    /** The card that has the player, while one does. */
+    private var cardPlayerOwner by mutableStateOf<Any?>(null)
+
+    /** The app, as YouTube asks it to be named (see [EmbedWebPlayer]). */
+    private val referer: String get() = "https://${buildMeta.applicationId}"
+
     @Composable
     override fun Render(
         onOpenMessage: (RoomId, EventId?) -> Unit,
         modifier: Modifier,
     ) {
         val state by miniPlayer.state.collectAsState()
-        val playing = state as? MiniPlayerState.Playing ?: return
+        val playing = (state as? MiniPlayerState.Playing)?.takeIf { it.place == MiniPlayerPlace.Window } ?: return
         BackHandler(enabled = playing.isFullScreen) { miniPlayer.setFullScreen(false) }
         // A new video, a new player.
         key(playing.video) {
@@ -96,10 +122,96 @@ class DefaultMiniPlayerHost(
                     videoAspectRatio = videoAspectRatio,
                     onOpenMessage = {
                         miniPlayer.setFullScreen(false)
+                        // A link's video goes back into its card, at its message
+                        miniPlayer.bringBack()
                         onOpenMessage(playing.video.roomId, playing.video.eventId)
                     },
                     modifier = windowModifier,
                 )
+            }
+        }
+    }
+
+    @Composable
+    override fun CardPlayer(
+        video: MiniPlayerVideo,
+        modifier: Modifier,
+    ) {
+        val state by miniPlayer.state.collectAsState()
+        val playing = (state as? MiniPlayerState.Playing)?.takeIf { it.place == MiniPlayerPlace.Card && it.video.key == video.key }
+        Box(modifier = modifier.background(Color.Black)) {
+            if (playing != null && claimCardPlayer()) {
+                CardPlayerContent(playing = playing, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+
+    /** Whether this card has the player: it takes it as soon as no other card has it, and gives it up when it goes. */
+    @Composable
+    private fun claimCardPlayer(): Boolean {
+        val owner = remember { Any() }
+        LaunchedEffect(owner) {
+            snapshotFlow { cardPlayerOwner }.collect { if (it == null) cardPlayerOwner = owner }
+        }
+        DisposableEffect(owner) {
+            onDispose { if (cardPlayerOwner === owner) cardPlayerOwner = null }
+        }
+        return cardPlayerOwner === owner
+    }
+
+    @Composable
+    private fun CardPlayerContent(
+        playing: MiniPlayerState.Playing,
+        modifier: Modifier = Modifier,
+    ) {
+        val video = playing.video
+        val key = video.key
+        val embed = (video.source as? MiniPlayerSource.Embed)?.embed ?: return
+        val onReport: (PlayerReport) -> Unit = { miniPlayer.report(key, it) }
+        if (embed is VideoEmbed.File) {
+            val playback = rememberFileVideoPlayback(Uri.parse(embed.url), playing.startSeconds)
+            ReportPlayerState(read = playback::report, onReport = onReport)
+            if (playback.hasFailed) VideoError(modifier) else FileVideoPlayer(playback, modifier, hasControls = true)
+            WatchCardLeaving(key = key, pauseInPlace = playback::pause)
+        } else {
+            val control = remember { WebPlayerControl() }
+            EmbedWebPlayer(
+                playerUrl = embed.playerUrlFrom(playing.startSeconds).orEmpty(),
+                referer = referer,
+                isFullScreen = false,
+                // The page's own full screen button: the video goes on over the whole screen, as with the card's
+                onFullScreenChange = { isFullScreen -> if (isFullScreen) miniPlayer.play(video, isFullScreen = true) },
+                onReport = onReport,
+                modifier = modifier,
+                control = control,
+            )
+            WatchCardLeaving(key = key, pauseInPlace = control::pause)
+        }
+    }
+
+    /**
+     * Tells the mini player when the card's player goes: when the user leaves its chat (its screen stops while the app
+     * is still shown: another chat, home, the settings), or when the card leaves the timeline (scrolled away). The app
+     * sent to the background only pauses it where it is, [pauseInPlace].
+     */
+    @Composable
+    private fun WatchCardLeaving(key: String, pauseInPlace: () -> Unit) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        val activity = LocalActivity.current as? LifecycleOwner
+        val currentPauseInPlace by rememberUpdatedState(pauseInPlace)
+        DisposableEffect(lifecycleOwner, activity, key) {
+            fun isAppShown() = activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) {
+                    if (isAppShown()) miniPlayer.leaveCard(key, hasLeftChat = true) else currentPauseInPlace()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                // Gone while its chat is shown: scrolled away. Otherwise its chat was left before its screen said so.
+                val isChatShown = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                miniPlayer.leaveCard(key, hasLeftChat = !isChatShown && isAppShown())
             }
         }
     }
@@ -112,6 +224,7 @@ class DefaultMiniPlayerHost(
         modifier: Modifier = Modifier,
     ) {
         val video = playing.video
+        val onReport: (PlayerReport) -> Unit = { miniPlayer.report(video.key, it) }
         when (val source = video.source) {
             is MiniPlayerSource.Embed -> when (val embed = source.embed) {
                 is VideoEmbed.File -> FileWindow(Uri.parse(embed.url), playing, videoAspectRatio, onOpenMessage, modifier)
@@ -126,10 +239,11 @@ class DefaultMiniPlayerHost(
                     videoAspectRatio = videoAspectRatio,
                 ) { videoModifier ->
                     EmbedWebPlayer(
-                        playerUrl = embed.playerUrl.orEmpty(),
-                        referer = "https://${buildMeta.applicationId}",
+                        playerUrl = embed.playerUrlFrom(playing.startSeconds).orEmpty(),
+                        referer = referer,
                         isFullScreen = playing.isFullScreen,
                         onFullScreenChange = miniPlayer::setFullScreen,
+                        onReport = onReport,
                         modifier = videoModifier,
                     )
                 }
@@ -170,7 +284,8 @@ class DefaultMiniPlayerHost(
         onOpenMessage: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
-        val playback = rememberFileVideoPlayback(uri)
+        val playback = rememberFileVideoPlayback(uri, playing.startSeconds)
+        ReportPlayerState(read = playback::report, onReport = { miniPlayer.report(playing.video.key, it) })
         MiniPlayerView(
             title = playing.video.title,
             isFullScreen = playing.isFullScreen,
