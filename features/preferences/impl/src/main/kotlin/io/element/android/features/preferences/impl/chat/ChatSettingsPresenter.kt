@@ -40,6 +40,7 @@ class ChatSettingsPresenter(
                 is ChatSettingsEvent.SetShowLinkPreviews -> update { it.copy(showPreviews = event.enabled) }
                 is ChatSettingsEvent.SetOnlySenderLinkPreviewsInEncryptedRooms -> update { it.copy(onlySenderPreviewsInEncryptedRooms = event.enabled) }
                 is ChatSettingsEvent.SetSendLinkPreviews -> update { it.copy(sendPreviews = event.enabled) }
+                is ChatSettingsEvent.SetPopOutPlayingVideoOnLeave -> update { it.copy(popOutPlayingVideoOnLeave = event.enabled) }
             }
         }
 
