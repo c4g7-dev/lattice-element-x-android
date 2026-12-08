@@ -17,25 +17,50 @@ sealed interface VideoEmbed {
     /** The page that plays it in a web view, or null for a file, which the app's own player plays. */
     val playerUrl: String?
 
+    /** What tells it apart from other videos: the site and its ID, or the file's address. */
+    val id: String
+
     /** Whether it is made to be watched upright (YouTube's Shorts): its card's frame is 9:16, and the mini player is upright. */
     val isPortrait: Boolean get() = this is YouTube && isShort
+
+    /**
+     * The page that plays it from [seconds] on (where it was left), or from its link's own start time when null; null for
+     * a file, which the app's own player starts there itself.
+     */
+    fun playerUrlFrom(seconds: Double?): String?
 
     /**
      * A YouTube video, played from `youtube-nocookie.com`, from [startSeconds]. [isShort] for a Short (`/shorts/ID`),
      * made to be watched upright: see [isPortrait].
      */
     data class YouTube(val videoId: String, val startSeconds: Int, val isShort: Boolean = false) : VideoEmbed {
-        override val playerUrl = "https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&start=$startSeconds&rel=0&playsinline=1"
+        override val playerUrl = playerUrlFrom(null)
+        override val id: String get() = "youtube:$videoId"
+
+        override fun playerUrlFrom(seconds: Double?): String {
+            val start = seconds?.toInt() ?: startSeconds
+            return "https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&start=$start&rel=0&playsinline=1"
+        }
     }
 
     /** A Vimeo video, with the [hash] of an unlisted one, played without tracking. */
     data class Vimeo(val videoId: String, val hash: String?) : VideoEmbed {
-        override val playerUrl = "https://player.vimeo.com/video/$videoId?autoplay=1&dnt=1" + hash?.let { "&h=$it" }.orEmpty()
+        override val playerUrl = playerUrlFrom(null)
+        override val id: String get() = "vimeo:$videoId"
+
+        // Vimeo's player starts at the time in its address's fragment
+        override fun playerUrlFrom(seconds: Double?): String {
+            val start = seconds?.toInt()?.takeIf { it > 0 }?.let { "#t=${it}s" }.orEmpty()
+            return "https://player.vimeo.com/video/$videoId?autoplay=1&dnt=1" + hash?.let { "&h=$it" }.orEmpty() + start
+        }
     }
 
     /** A video file on the web. */
     data class File(val url: String) : VideoEmbed {
         override val playerUrl: String? = null
+        override val id: String get() = url
+
+        override fun playerUrlFrom(seconds: Double?): String? = null
     }
 }
 
