@@ -9,7 +9,9 @@
 
 package io.element.android.features.messages.impl.linkpreview
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -61,6 +63,9 @@ class LinkCardArrivalTest : RobolectricTest() {
             override suspend fun load(link: TimelineItemLinkPreview, settings: LinkPreviewSettings) = fromHomeserver.await()
             override fun hide(eventId: EventId) = Unit
             override fun play(video: VideoEmbed, title: String?, eventId: EventId?, isFullScreen: Boolean) = Unit
+
+            @Composable
+            override fun CardPlayer(video: VideoEmbed, title: String?, eventId: EventId?, modifier: Modifier) = Unit
         }
         // A different sender for each message: a message's row is named after its sender, which tells where it is
         val newest = aTimelineItemEvent(

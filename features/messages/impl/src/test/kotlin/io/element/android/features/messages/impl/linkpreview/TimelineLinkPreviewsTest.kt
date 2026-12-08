@@ -7,12 +7,20 @@
 
 package io.element.android.features.messages.impl.linkpreview
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.miniplayer.api.MiniPlayerHost
+import io.element.android.features.miniplayer.api.MiniPlayerPlace
 import io.element.android.features.miniplayer.api.MiniPlayerSource
 import io.element.android.features.miniplayer.api.MiniPlayerState
+import io.element.android.features.miniplayer.api.MiniPlayerVideo
 import io.element.android.features.miniplayer.api.VideoEmbed
+import io.element.android.features.miniplayer.api.VideoPosition
 import io.element.android.features.miniplayer.test.FakeMiniPlayer
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
@@ -122,6 +130,27 @@ class TimelineLinkPreviewsTest {
         assertThat(playing.video.isPortrait).isTrue()
     }
 
+    @Test
+    fun `a card's video plays in the card, pops out into the mini player, and comes back`() = runTest {
+        val miniPlayer = FakeMiniPlayer()
+        val previews = createPreviews(FakeMatrixClient(), isEncrypted = false, miniPlayer = miniPlayer)
+        val video = VideoEmbed.YouTube("aBc_12-xYz9", 0)
+        previews.playInCard(video, "Bread", AN_EVENT_ID)
+        val inCard = previews.player.value as MiniPlayerState.Playing
+        assertThat(inCard.place).isEqualTo(MiniPlayerPlace.Card)
+        assertThat(inCard.video.key).isEqualTo(MiniPlayerVideo.keyOf(AN_EVENT_ID, video))
+        assertThat(inCard.video.roomId).isEqualTo(A_ROOM_ID)
+        previews.popOut(video, "Bread", AN_EVENT_ID)
+        assertThat(miniPlayer.poppedOut.single().key).isEqualTo(inCard.video.key)
+        assertThat((previews.player.value as MiniPlayerState.Playing).place).isEqualTo(MiniPlayerPlace.Window)
+        previews.bringBack()
+        assertThat(miniPlayer.broughtBack).isEqualTo(1)
+        assertThat((previews.player.value as MiniPlayerState.Playing).place).isEqualTo(MiniPlayerPlace.Card)
+        // The positions kept are the mini player's
+        miniPlayer.mutablePositions.value = mapOf(inCard.video.key to VideoPosition(12.0, null))
+        assertThat(previews.videoPositions.value).isEqualTo(miniPlayer.mutablePositions.value)
+    }
+
     private fun TestScope.createPreviews(
         client: MatrixClient,
         isEncrypted: Boolean,
@@ -130,5 +159,15 @@ class TimelineLinkPreviewsTest {
         room = FakeBaseRoom(initialRoomInfo = aRoomInfo(isEncrypted = isEncrypted)),
         repository = LinkPreviewRepository(client, InMemorySessionPreferencesStore(), backgroundScope),
         miniPlayer = miniPlayer,
+        miniPlayerHost = NoMiniPlayerHost,
     )
+}
+
+/** The cards' players are not drawn here. */
+private object NoMiniPlayerHost : MiniPlayerHost {
+    @Composable
+    override fun Render(onOpenMessage: (RoomId, EventId?) -> Unit, modifier: Modifier) = Unit
+
+    @Composable
+    override fun CardPlayer(video: MiniPlayerVideo, modifier: Modifier) = Unit
 }

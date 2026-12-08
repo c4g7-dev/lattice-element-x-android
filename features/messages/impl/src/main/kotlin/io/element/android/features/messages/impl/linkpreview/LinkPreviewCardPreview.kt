@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.element.android.features.miniplayer.api.VideoEmbed
+import io.element.android.features.miniplayer.api.VideoPosition
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.matrix.api.media.MediaSource
@@ -56,15 +57,30 @@ private fun PlaceholderPicture(modifier: Modifier = Modifier) {
     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF3B6E8F), Color(0xFF9CC5A1)))))
 }
 
+/** A made-up picture in place of a video playing in its card. */
 @Composable
-private fun PreviewCard(preview: LinkPreview, onPlay: (() -> Unit)? = null, onHide: (() -> Unit)? = null) {
+private fun StandInPlayer(modifier: Modifier = Modifier) {
+    Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF1D2149), Color(0xFF7C88F7)))))
+}
+
+@Composable
+private fun PreviewCard(
+    preview: LinkPreview,
+    onPlay: (() -> Unit)? = null,
+    onHide: (() -> Unit)? = null,
+    videoState: LinkCardVideoState = LinkCardVideoState.Idle(),
+) {
     LinkPreviewCard(
         preview = preview,
         onOpen = {},
         onPlay = onPlay,
         onHide = onHide,
-        // A video's card has the full screen button too
+        // A video's card has the full screen and pop-out buttons too
         onFullScreen = onPlay,
+        onPopOut = onPlay,
+        onBringBack = {},
+        videoState = videoState,
+        cardPlayer = { modifier -> StandInPlayer(modifier) },
         image = { _, modifier -> PlaceholderPicture(modifier) },
     )
 }
@@ -152,5 +168,53 @@ internal fun LinkPreviewCardShortPreview() = ElementPreview {
             ),
             onPlay = {},
         )
+    }
+}
+
+private val aVideoLinkPreview = aLinkPreview(
+    url = "https://www.youtube.com/watch?v=aBc_12-xYz9",
+    siteName = "YouTube",
+    title = "Making bread at home: a slow sourdough, step by step",
+    description = null,
+    image = aLinkPreviewImage(width = 1280, height = 720),
+    video = VideoEmbed.YouTube("aBc_12-xYz9", 0),
+)
+
+/** A video playing in its card, with its pop-out and full screen buttons. */
+@PreviewsDayNight
+@Composable
+internal fun LinkPreviewCardVideoInCardPreview() = ElementPreview {
+    Column(Modifier.padding(16.dp)) {
+        PreviewCard(aVideoLinkPreview, onPlay = {}, videoState = LinkCardVideoState.InCard)
+    }
+}
+
+/** A video stopped before its end, whose length is known, and one whose length is not: they go on from there. */
+@PreviewsDayNight
+@Composable
+internal fun LinkPreviewCardVideoResumePreview() = ElementPreview {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PreviewCard(aVideoLinkPreview, onPlay = {}, videoState = LinkCardVideoState.Idle(VideoPosition(83.0, 312.0)))
+        PreviewCard(
+            aLinkPreview(
+                url = "https://example.org/clips/harbour.mp4",
+                siteName = null,
+                title = "harbour.mp4",
+                description = null,
+                image = null,
+                video = VideoEmbed.File("https://example.org/clips/harbour.mp4"),
+            ),
+            onPlay = {},
+            videoState = LinkCardVideoState.Idle(VideoPosition(3723.0, null)),
+        )
+    }
+}
+
+/** A video in the mini player: its card shows its picture dimmed, and "Bring back". */
+@PreviewsDayNight
+@Composable
+internal fun LinkPreviewCardVideoInMiniPlayerPreview() = ElementPreview {
+    Column(Modifier.padding(16.dp)) {
+        PreviewCard(aVideoLinkPreview, onPlay = {}, videoState = LinkCardVideoState.InMiniPlayer)
     }
 }
