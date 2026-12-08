@@ -84,7 +84,7 @@ interface SessionPreferencesStore {
     /** Lattice: the link previews' settings. */
     suspend fun setLinkPreviewSettings(settings: LinkPreviewSettings)
 
-    /** Lattice: the link previews' settings; all on by default. */
+    /** Lattice: the link previews' settings; all on by default, but the pop-out of a playing video on leaving its chat. */
     fun getLinkPreviewSettings(): Flow<LinkPreviewSettings>
 
     /** Erases every preference of this session, so they all fall back to their defaults. */
