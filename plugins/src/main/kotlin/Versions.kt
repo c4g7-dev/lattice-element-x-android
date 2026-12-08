@@ -64,7 +64,7 @@ object Versions {
      * revision installs over the one before it; above 79 the code would reach the next upstream version's. The
      * revision is the same as the desktop release's of the same round. Back to 1 with each new upstream version.
      */
-    const val INTERCOM_REVISION = 24
+    const val INTERCOM_REVISION = 25
 
     /**
      * Lattice: the word before the revision in the version name, `lattice` from 26.11.1-lattice.21 on; it was `intercom`
